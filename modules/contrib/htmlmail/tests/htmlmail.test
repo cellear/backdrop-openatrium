@@ -1,0 +1,225 @@
+<?php
+
+/**
+ * @file
+ * Tests for the HTML Mail module.
+ *
+ * D7 htmlmail 7.x-2.71 shipped only an empty "hello" test. These tests cover
+ * the module's main behaviour instead: registering its mail system, theming
+ * messages through the htmlmail templates, the per-user plaintext preference,
+ * the settings form and the "Send Test" form.
+ */
+
+/**
+ * Test case for the HTML Mail module.
+ */
+class HtmlmailWebTestCase extends BackdropWebTestCase {
+
+  /**
+   * Standard profile: Bartik and the Filtered HTML format are used.
+   *
+   * @var string
+   */
+  protected $profile = 'standard';
+
+  /**
+   * Delegate settings: format with HTML Mail, capture with TestingMailSystem.
+   *
+   * @var array
+   */
+  protected $delegate = array(
+    'format' => 'HTMLMailSystem',
+    'mail' => 'TestingMailSystem',
+  );
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setUp() {
+    parent::setUp('mailsystem', 'htmlmail');
+    config_set('system.core', 'site_name', 'HTML "Mail" Site');
+    config_set('system.core', 'site_mail', 'site@example.com');
+  }
+
+  /**
+   * Routes the given mail keys through HTML Mail into the test collector.
+   */
+  protected function captureHtmlmail(array $ids = array('htmlmail')) {
+    $settings = array();
+    foreach ($ids as $id) {
+      $settings[$id] = $this->delegate;
+    }
+    mailsystem_set($settings);
+    backdrop_static_reset('_mailsystem_delegate_get_mailsystem');
+    backdrop_static_reset('backdrop_mail_system');
+  }
+
+  /**
+   * Formats a message with HTMLMailSystem, the way backdrop_mail() would.
+   */
+  protected function formatMessage($to, $module = 'htmlmail_example', $key = 'example', $body = '<p>Hello <strong>world</strong></p>') {
+    $message = array(
+      'id' => $module . '_' . $key,
+      'module' => $module,
+      'key' => $key,
+      'to' => $to,
+      'from' => 'site@example.com',
+      'subject' => 'Example subject',
+      'body' => array($body),
+      'params' => array(),
+      'language' => language_default(),
+      'headers' => array(
+        'From' => 'site@example.com',
+        'Content-Type' => 'text/plain; charset=UTF-8; format=flowed; delsp=yes',
+      ),
+    );
+    $system = new HTMLMailSystem();
+    return $system->format($message);
+  }
+
+  /**
+   * Tests that enabling the module registers HTMLMailSystem.
+   */
+  public function testInstall() {
+    $this->assertEqual(config_get('system.mail', 'htmlmail'), 'HTMLMailSystem', 'Enabling HTML Mail sets its own mail system.');
+    $weight = db_query("SELECT weight FROM {system} WHERE name = 'htmlmail'")->fetchField();
+    $this->assertEqual($weight, 10, 'HTML Mail module weight is 10.');
+    $this->assertEqual(config_get('htmlmail.settings', 'theme'), '', 'Default config is installed.');
+    $classes = mailsystem_get_classes();
+    $this->assertTrue(isset($classes['labels']['HTMLMailSystem']), 'Mail System lists HTMLMailSystem.');
+
+    module_disable(array('htmlmail'));
+    $this->assertNull(config_get('system.mail', 'htmlmail'), 'Disabling HTML Mail clears its mail system.');
+  }
+
+  /**
+   * Tests HTML formatting and template suggestions.
+   */
+  public function testFormat() {
+    $message = $this->formatMessage('nobody@example.com');
+    $this->assertEqual($message['headers']['Content-Type'], 'text/html; charset=utf-8', 'Message is sent as HTML.');
+    $this->assertEqual($message['headers']['From'], '"HTML Mail Site" <site@example.com>', 'Default From header gets the site name.');
+    $this->assertTrue(strpos($message['body'], '<div class="htmlmail-body">') !== FALSE, 'Body is wrapped by htmlmail.tpl.php.');
+    $this->assertTrue(strpos($message['body'], '<strong>world</strong>') !== FALSE, 'HTML in the body is kept.');
+    $this->assertTrue(strpos($message['body'], 'HTML Mail</a> test message') === FALSE, 'Generic messages do not use the htmlmail--htmlmail template.');
+    $this->assertTrue(strpos($message['body'], 'htmlmail-debug') === FALSE, 'No debug output by default.');
+
+    // Module-specific template suggestion: htmlmail--htmlmail.tpl.php.
+    $message = $this->formatMessage('nobody@example.com', 'htmlmail', 'test');
+    $this->assertTrue(strpos($message['body'], 'HTML Mail</a> test message') !== FALSE, 'htmlmail__htmlmail template suggestion is used.');
+
+    // Module + key suggestion: htmlmail--user--password_reset.tpl.php.
+    $message = $this->formatMessage('nobody@example.com', 'user', 'password_reset');
+    $this->assertTrue(strpos($message['body'], 'htmlmail-user-password-reset-body') !== FALSE, 'htmlmail__user__password_reset template suggestion is used.');
+
+    // Debug output.
+    config_set('htmlmail.settings', 'debug', 1);
+    $message = $this->formatMessage('nobody@example.com');
+    $this->assertTrue(strpos($message['body'], 'htmlmail-debug') !== FALSE, 'Debug output added when enabled.');
+    config_set('htmlmail.settings', 'debug', 0);
+
+    // Plain-text alternative.
+    config_set('htmlmail.settings', 'html_with_plain', TRUE);
+    $message = $this->formatMessage('nobody@example.com');
+    $this->assertTrue(strpos($message['headers']['Content-Type'], 'multipart/alternative;boundary=') === 0, 'Plain-text alternative makes a multipart message.');
+    $this->assertTrue(strpos($message['body'], 'Content-Type: text/plain;charset=utf-8') !== FALSE, 'Multipart message has a text part.');
+    $this->assertTrue(strpos($message['body'], 'Content-Type: text/html;charset=utf-8') !== FALSE, 'Multipart message has an HTML part.');
+    config_set('htmlmail.settings', 'html_with_plain', FALSE);
+
+    // Post-filter: plain_text escapes the themed HTML.
+    config_set('htmlmail.settings', 'postfilter', 'plain_text');
+    $message = $this->formatMessage('nobody@example.com');
+    $this->assertTrue(strpos($message['body'], '&lt;strong&gt;world&lt;/strong&gt;') !== FALSE, 'Post-filter text format is applied after theming.');
+    config_set('htmlmail.settings', 'postfilter', '');
+  }
+
+  /**
+   * Tests the per-user plaintext preference.
+   */
+  public function testPlaintextPreference() {
+    $account = $this->backdropCreateUser(array('choose htmlmail_plaintext'));
+    $this->backdropLogin($account);
+    $this->backdropGet('user/' . $account->uid . '/edit');
+    $this->assertFieldByName('htmlmail_plaintext', NULL, 'Plaintext checkbox is on the account form.');
+    $this->backdropPost(NULL, array('htmlmail_plaintext' => TRUE), t('Save'));
+    $this->assertText(t('The changes have been saved.'));
+
+    entity_get_controller('user')->resetCache();
+    $loaded = user_load($account->uid);
+    $this->assertEqual($loaded->data['htmlmail_plaintext'], 1, 'Plaintext preference is stored in the user data.');
+    $this->assertFalse(htmlmail_is_allowed($account->mail), 'htmlmail_is_allowed() is FALSE for the user.');
+    $this->assertTrue(htmlmail_is_allowed('stranger@example.com'), 'htmlmail_is_allowed() is TRUE for unknown addresses.');
+
+    $message = $this->formatMessage($account->mail);
+    $this->assertEqual($message['headers']['Content-Type'], 'text/plain; charset=utf-8', 'Message to a plaintext user is plain text.');
+    $this->assertTrue(strpos($message['body'], '<') === FALSE, 'Plain text body has no HTML tags.');
+    $this->assertTrue(strpos($message['body'], 'world') !== FALSE, 'Plain text body keeps the text.');
+
+    // Users without the permission don't get the checkbox.
+    $other = $this->backdropCreateUser(array());
+    $this->backdropLogin($other);
+    $this->backdropGet('user/' . $other->uid . '/edit');
+    $this->assertNoFieldByName('htmlmail_plaintext', NULL, 'No plaintext checkbox without permission.');
+  }
+
+  /**
+   * Tests the settings form and the Send Test form.
+   */
+  public function testAdminForms() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access administration pages'));
+    $this->backdropLogin($admin);
+
+    theme_enable(array('bartik'));
+    backdrop_static_reset('htmlmail_get_allowed_themes');
+    $this->backdropGet('admin/config/system/htmlmail');
+    $this->assertResponse(200);
+    $edit = array(
+      'debug' => TRUE,
+      'theme' => 'bartik',
+      'postfilter' => 'filtered_html',
+      'html_with_plain' => TRUE,
+    );
+    $this->backdropPost(NULL, $edit, t('Save configuration'));
+    $this->assertText(t('The configuration options have been saved.'));
+    $config = config('htmlmail.settings');
+    $this->assertEqual($config->get('debug'), 1, 'Debug setting saved.');
+    $this->assertEqual($config->get('theme'), 'bartik', 'Theme setting saved.');
+    $this->assertEqual($config->get('postfilter'), 'filtered_html', 'Post-filter setting saved.');
+    $this->assertEqual($config->get('html_with_plain'), 1, 'Plain-text alternative setting saved.');
+    $this->assertEqual(htmlmail_get_selected_theme(), 'bartik', 'Enabled theme can be selected.');
+    $message = array('theme' => 'no_such_theme');
+    $this->assertEqual(htmlmail_get_selected_theme($message), '', 'Unknown theme is not selected.');
+    config_set('htmlmail.settings', 'debug', 0);
+    config_set('htmlmail.settings', 'html_with_plain', FALSE);
+
+    // Send Test, formatted by HTML Mail and captured by TestingMailSystem.
+    // The form saves its class choice for the 'htmlmail' key; the delegate
+    // isn't listed, so route the site default through the delegate and pick
+    // that via the current value.
+    $this->captureHtmlmail(array(mailsystem_default_id(), 'htmlmail'));
+    state_set('test_email_collector', array());
+    $this->backdropGet('admin/config/system/htmlmail/test');
+    $this->assertResponse(200);
+    $edit = array(
+      'to' => 'recipient@example.com',
+      'subject' => 'Test subject',
+      'body[value]' => '<p>Test <em>body</em></p>',
+      'body[format]' => 'filtered_html',
+    );
+    $this->backdropPost(NULL, $edit, t('Send test message'));
+    $this->assertText(t('HTML Mail test message sent.'));
+    $mails = $this->backdropGetMails(array('id' => 'htmlmail_test'));
+    $this->assertEqual(count($mails), 1, 'One test message was sent.');
+    if ($mails) {
+      $mail = $mails[0];
+      $this->assertEqual($mail['to'], 'recipient@example.com', 'Recipient is right.');
+      $this->assertEqual($mail['subject'], 'Test subject', 'Subject is right.');
+      $this->assertEqual($mail['headers']['Content-Type'], 'text/html; charset=utf-8', 'Test message is HTML.');
+      $this->assertTrue(strpos($mail['body'], '<em>body</em>') !== FALSE, 'Body is filtered HTML.');
+      $this->assertTrue(strpos($mail['body'], 'HTML Mail</a> test message') !== FALSE, 'Test message uses htmlmail--htmlmail.tpl.php.');
+    }
+    $saved = config_get('htmlmail.settings', 'test');
+    $this->assertEqual($saved['to'], 'recipient@example.com', 'Test form values are saved for re-use.');
+  }
+
+}

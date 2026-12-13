@@ -1,0 +1,10 @@
+name = HTML Mail
+description = Enables HTML in system emails.
+package = Mail
+type = module
+backdrop = 1.x
+dependencies[] = mailsystem
+configure = admin/config/system/htmlmail
+
+; Ported from Drupal 7 htmlmail 7.x-2.71 (as shipped in Open Atrium 7.x-2.652).
+version = 1.x-2.71
