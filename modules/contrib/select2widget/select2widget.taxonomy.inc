@@ -3,20 +3,12 @@
  * Process callback: 'select2widget' element type.
  */
 function select2widget_taxonomy_process_callback($element, &$form_state, $form) {
-  // Send Drupal.settings a reference to this form element.
+  // Send Backdrop.settings a reference to this form element.
 
-  $settings = $element['#settings']['select2widgetajax'];
-  $field_name = $element['#field_name'];
-  $langcode = $element['#language'];
-
-  if (!empty($form_state['field'][$field_name])) {
-    $cardinality = $form_state['field'][$field_name][$langcode]['field']['cardinality'];
-  }
-  else {
-    $parents = array_merge($element['#parents'], array($field_name));
-    $field = drupal_array_get_nested_value($form_state, $parents, $langcode);
-    $cardinality = $field['field']['cardinality'];
-  }
+  $settings = _select2widget_ajax_settings($element);
+  // D7 dug the field out of $form_state by hand (and missed it when the
+  // field had #parents); field_widget_field() does this properly.
+  $cardinality = _select2widget_element_cardinality($element, $form_state);
 
   $data['select2widgetajax']['elements'][$element['#id']] = array(
     'id' => $element['#id'],
@@ -25,7 +17,7 @@ function select2widget_taxonomy_process_callback($element, &$form_state, $form) 
     'allow_new' => $settings['allow_new'],
     'separator' => $settings['separator'],
     'cardinality' => $cardinality,
-    'delay' => variable_get('select2_delay', '100'),
+    'delay' => select2widget_delay(),
     'set_level' => $settings['set_level'],
     'min_char' => $settings['min_char'],
     'placeholder' => $settings['placeholder'],
@@ -35,6 +27,8 @@ function select2widget_taxonomy_process_callback($element, &$form_state, $form) 
 
   // Attaching library, integration script, and settings array.
   $element['#attached']['library'][] = array('select2widget', 'select2');
+  // Keep the select2 module's site-wide integration off this element.
+  $element['#attributes']['class'][] = 'no-select2';
   $element['#attached']['js'][] = array(
     'type' => 'setting',
     'data' => $data,
@@ -137,9 +131,12 @@ function select2widget_taxonomy_term_reference_widget_settings_form($field, $ins
 
 function select2widget_taxonomy_term_reference_get_matches($field, $instance, $entity_type, $string, $entity_id = '') {
   $voc_name = $field['settings']['allowed_values'][0]['vocabulary'];
+  // D7 read set_level and match_operator from the widget settings' top level,
+  // where they never are (they live under 'select2widgetajax'); read both.
   $settings = $instance['widget']['settings'];
-  $voc = taxonomy_vocabulary_machine_name_load($voc_name);
-  $vid = (int)$voc->vid;
+  if (isset($settings['select2widgetajax'])) {
+    $settings = $settings['select2widgetajax'] + $settings;
+  }
   $set_level = isset($settings['set_level']) && $settings['set_level'];
 
   $query = db_select('taxonomy_term_data', 't')
@@ -155,14 +152,15 @@ function select2widget_taxonomy_term_reference_get_matches($field, $instance, $e
     $query->condition('h.tid', NULL);
   }
 
-  $query->condition('t.vid', (int)$vid)
+  // Backdrop stores the vocabulary machine name on the term (no vid).
+  $query->condition('t.vocabulary', $voc_name)
         ->range(0, 10);
 
-  if ($settings['match_operator'] === 'CONTAINS') {
-    $query->condition('t.name', '%' . $string . '%', 'LIKE');
+  if (isset($settings['match_operator']) && $settings['match_operator'] === 'CONTAINS') {
+    $query->condition('t.name', '%' . db_like($string) . '%', 'LIKE');
   }
   else {
-    $query->condition('t.name', $string . '%', 'LIKE');
+    $query->condition('t.name', db_like($string) . '%', 'LIKE');
   }
 
   $results = $query->execute()->fetchAllAssoc('tid');
@@ -207,7 +205,7 @@ function select2widget_taxonomy_term_reference_get_matches($field, $instance, $e
     );
   }
 
-  drupal_json_output($matches);
+  backdrop_json_output($matches);
 }
 
 /**
@@ -219,7 +217,7 @@ function select2widget_taxonomy_term_reference_get_matches($field, $instance, $e
  */
 function select2widget_validate_field(&$element, &$form_state, $form) {
   $field = field_widget_field($element, $form_state);
-  $settings = $element['#settings']['select2widgetajax'];
+  $settings = _select2widget_ajax_settings($element);
   $vocabularies = array();
   $default = array();
 
@@ -231,8 +229,6 @@ function select2widget_validate_field(&$element, &$form_state, $form) {
     $vocabularies[] = $vocabulary_name;
   }
 
-  $vid = taxonomy_vocabulary_machine_name_load($vocabulary_name)->vid;
-
   $terms = $element['#value'];
   $terms = str_replace('id' . chr(2), '', $terms);
   $terms = explode($settings['separator'], $terms);
@@ -240,19 +236,26 @@ function select2widget_validate_field(&$element, &$form_state, $form) {
 
   $value = array();
   foreach ($terms as $term) {
+    $term = trim($term);
     // In case we received a tid
-    $taxonomy = taxonomy_term_load($term);
+    $taxonomy = is_numeric($term) ? taxonomy_term_load($term) : FALSE;
 
-    if ($taxonomy !== FALSE && in_array($taxonomy->vocabulary_machine_name, $vocabularies)) {
+    if ($taxonomy && in_array($taxonomy->vocabulary, $vocabularies)) {
       $value[] = array('tid' => $taxonomy->tid);
     }
+    elseif (empty($settings['allow_new'])) {
+      // D7 created the term even when new terms were denied; the client side
+      // only stopped offering them.
+      form_error($element, t('%name: new terms are not allowed.', array('%name' => $element['#title'])));
+      continue;
+    }
     else { //We don't have the term in our taxonomy, so we have to create it
-      $taxonomy = (object) array(
-        'vid' => $vid,
+      // D7 also set 'status' => 0 for the termstatus module, which has no
+      // Backdrop port.
+      $taxonomy = entity_create('taxonomy_term', array(
         'name' => $term,
-        'status' => 0,
-        'vocabulary_machine_name' => $vocabulary_name,
-      );
+        'vocabulary' => $vocabulary_name,
+      ));
       taxonomy_term_save($taxonomy);
       $value[] = array('tid' => $taxonomy->tid);
     }

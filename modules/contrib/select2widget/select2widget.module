@@ -9,6 +9,52 @@ module_load_include("inc", "select2widget", "select2widget.entityreference");
 module_load_include("inc", "select2widget", "select2widget.taxonomy");
 
 /**
+ * Implements hook_config_info().
+ */
+function select2widget_config_info() {
+  $prefixes['select2widget.settings'] = array(
+    'label' => t('Select2Widget settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Returns the AJAX request delay in milliseconds.
+ *
+ * D7 read the select2_delay variable; Backdrop keeps it in
+ * select2widget.settings:delay.
+ */
+function select2widget_delay() {
+  $delay = config_get('select2widget.settings', 'delay');
+  return $delay ? $delay : 100;
+}
+
+/**
+ * Returns the AJAX widget settings of an element, completed with defaults.
+ *
+ * Field API merges default widget settings only at the top level, so an
+ * instance that sets some of the nested 'select2widgetajax' settings loses
+ * the others (D7 then raised notices).
+ */
+function _select2widget_ajax_settings($element) {
+  $settings = isset($element['#settings']['select2widgetajax']) ? $element['#settings']['select2widgetajax'] : array();
+  $info = field_info_widget_types('select2widgetajax');
+  return $settings + $info['settings']['select2widgetajax'];
+}
+
+/**
+ * Returns the cardinality of the field a widget element belongs to.
+ */
+function _select2widget_element_cardinality($element, $form_state) {
+  $field = field_widget_field($element, $form_state);
+  if (!$field) {
+    $field = field_info_field($element['#field_name']);
+  }
+  return $field ? $field['cardinality'] : 1;
+}
+
+/**
  * Implements hook_help().
  */
 function select2widget_help($path, $arg) {
@@ -44,6 +90,9 @@ function select2widget_field_widget_info() {
       'list',
       'list_text',
       'list_number',
+      'list_integer',
+      'list_float',
+      'list_boolean',
       'node_reference',
       'taxonomy_term_reference',
       'user_reference',
@@ -128,11 +177,8 @@ function select2widget_field_widget_form(&$form, &$form_state, $field, $instance
 
 
     $id = 'NULL';
-    if ($entity) {
-      list($entity_id) = entity_extract_ids($entity_type, $entity);
-      if ($entity_id) {
-        $id = $entity_id;
-      }
+    if ($entity && ($entity_id = $entity->id())) {
+      $id = $entity_id;
     }
 
     // Prepare the autocomplete path.
@@ -145,7 +191,7 @@ function select2widget_field_widget_form(&$form, &$form_state, $field, $instance
         $separator = $settings['select2widgetajax']['separator'];
 
         foreach ($items as $item) {
-          $term = taxonomy_term_load($item['tid']);
+          $term = !empty($item['tid']) ? taxonomy_term_load($item['tid']) : FALSE;
           if ($term) {
             $tags['id' . chr(2) . $term->tid] = $term->name;
           }
@@ -177,10 +223,12 @@ function select2widget_field_widget_form(&$form, &$form_state, $field, $instance
 
         // Build an array of entities ID.
         foreach ($items as $item) {
-          $entity_ids[] = $item['target_id'];
+          if (!empty($item['target_id'])) {
+            $entity_ids[] = $item['target_id'];
+          }
         }
         // Load those entities and loop through them to extract their labels.
-        $entities = entity_load($field['settings']['target_type'], $entity_ids);
+        $entities = $entity_ids ? entity_load_multiple($field['settings']['target_type'], $entity_ids) : array();
         foreach ($entities as $entity_id => $entity_item) {
           $label = $handler->getLabel($entity_item);
           $key = "$label ($entity_id)";
@@ -204,7 +252,6 @@ function select2widget_field_widget_form(&$form, &$form_state, $field, $instance
           '#element_validate' => array('select2widget_entity_validate_field'),
           '#settings' => $instance['widget']['settings'],
           '#process' => array('select2widget_entity_process_callback', 'ajax_process_form'),
-          '#maxlength' => 1024,
           '#init' => $entity_labels
         );
 
@@ -268,65 +315,33 @@ function theme_select2widget_options_none($variables) {
 
 
 /**
- * Implements hook_library().
+ * Implements hook_library_info().
+ *
+ * D7 loaded the Select2 3.x library from sites/all/libraries through the
+ * Libraries API. The Backdrop select2 module ships Select2 3.5.4, so this
+ * library only adds the widget's integration script and styles on top of it.
+ * The library keeps its D7 name (select2widget/select2) for callers that
+ * attach it.
  */
-function select2widget_library() {
-  module_load_include('module', 'libraries');
-  $path = libraries_get_path('select2');
-  $module_path = drupal_get_path("module", "select2widget");
+function select2widget_library_info() {
+  $module_path = backdrop_get_path('module', 'select2widget');
 
   $libraries['select2'] = array(
-    'title' => 'select2',
-    'website' => 'http://ivaynberg.github.io/select2/',
-    'version' => '3.5.2',
+    'title' => 'Select2Widget',
+    'website' => 'https://backdropcms.org/project/select2widget',
+    'version' => '1.x-2.9',
     'js' => array(
-      $path . '/select2.js' => array(),
       $module_path . '/js/select2widget.js' => array(),
     ),
     'css' => array(
-      $path . '/select2.css' => array(),
       $module_path . '/css/select2widget.css' => array(),
+    ),
+    'dependencies' => array(
+      array('select2', 'select2'),
     ),
   );
 
   return $libraries;
-}
-
-
-/**
- * Implements hook_libraries_info().
- */
-function select2widget_libraries_info() {
-  return array(
-    'select2' => array(
-      'name' => 'select2',
-      'vendor url' => 'http://ivaynberg.github.io/select2/',
-      'download url' => 'https://github.com/ivaynberg/select2/archive/3.4.1.zip',
-      'versions' => array(
-        '3.4.1' => array(
-          'variants' => array(
-            'minified' => array(
-              'files' => array(
-                'js' => array('select2.min.js'),
-                'css' => array('select2.css'),
-              ),
-            ),
-            'source' => array(
-              'files' => array(
-                'js' => array('select2.js'),
-                'css' => array('select2.css'),
-              ),
-            ),
-          ),
-          'integration files' => array(
-            'select2widget' => array(
-              'js' => array('js/select2widget.js'),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }
 
 /**
@@ -349,7 +364,7 @@ function select2widget_autocomplete_access($field_name, $entity_type, $bundle_na
   $field = field_info_field($field_name);
   $entity = NULL;
   if ($entity_id && $entity_id !== 'NULL') {
-    $entity = entity_load_single($entity_type, $entity_id);
+    $entity = entity_load($entity_type, $entity_id);
     if (!$entity || !entity_access('view', $entity_type, $entity)) {
       return FALSE;
     }
@@ -383,6 +398,10 @@ function select2widget_ajax_callback($field_name, $entity_type, $bundle_name, $e
   $field = field_info_field($field_name);
   $instance = field_info_instance($entity_type, $field_name, $bundle_name);
 
+  if (!$field || !$instance) {
+    return MENU_NOT_FOUND;
+  }
+
   if (($instance['widget']['module'] == 'og_vocab') && (module_exists('og_vocab'))) {
     $vid = $_GET['vid'];
     $og_vocab = og_vocab_load_og_vocab($vid, $entity_type, $instance['bundle'], NULL, TRUE);
@@ -397,11 +416,20 @@ function select2widget_ajax_callback($field_name, $entity_type, $bundle_name, $e
   $type = $field['type'];
   $function = "select2widget_" . $type . '_get_matches';
 
-  drupal_alter('select2widget_get_matches', $function, $field, $instance, $entity_type);
+  backdrop_alter('select2widget_get_matches', $function, $field, $instance, $entity_type);
 
   if (function_exists($function)) {
-    return $function($field, $instance, $entity_type, $string, $entity_id);
+    $result = $function($field, $instance, $entity_type, $string, $entity_id);
+    // The match functions print JSON and return NULL. D7 treated a NULL page
+    // callback result as "already delivered"; Backdrop renders a page for it,
+    // so end the request here. Other results (MENU_ACCESS_DENIED) are
+    // delivered normally.
+    if (!isset($result)) {
+      backdrop_exit();
+    }
+    return $result;
   }
+  return MENU_NOT_FOUND;
 }
 
 /**

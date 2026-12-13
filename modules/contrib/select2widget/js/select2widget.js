@@ -5,15 +5,19 @@
  * Time: 20:14
  */
 (function ($) {
-  Drupal.behaviors.select2widget = {
+  Backdrop.behaviors.select2widget = {
     attach: function (context, settings) {
       this.overwriteSelect2Defaults();
 
-      if (checkjQueryRequirements()) {
+      if (typeof $.fn.select2 === 'function') {
         var config = settings.select2widget2;
         if (typeof config != 'undefined' && typeof config.elements != 'undefined') {
             for (var el in config.elements) {
-                var e = $('#' + config.elements[el].id, context);
+                var e = $('#' + config.elements[el].id + ':not(.select2widget-processed)', context);
+                if (e.length == 0) {
+                  continue;
+                }
+                e.addClass('select2widget-processed');
                 e.select2({
                   width: 'element'
                 });
@@ -28,7 +32,7 @@
           for (var el in config.elements) {
             var e = $('#' + config.elements[el].id + ':not(.select2widget-processed)', context);
 
-            var url = Drupal.settings.basePath + settings[el].url;
+            var url = Backdrop.settings.basePath + settings[el].url;
 
             if(e.length == 0) {
               continue;
@@ -39,7 +43,7 @@
             e.select2({
               width: (settings[el].width) ? settings[el].width : 'element',
               separator: settings[el].separator,
-              placeholder: Drupal.t(settings[el].placeholder),
+              placeholder: Backdrop.t(settings[el].placeholder),
               allowClear: true,
               minimumInputLength: settings[el].min_char,
               maximumSelectionSize: settings[el].cardinality,
@@ -96,10 +100,10 @@
                   element.val('');
                 }
 
-                // Drupal settings get merged on ajax, so empty out init so
+                // Backdrop settings get merged on ajax, so empty out init so
                 // has new value when updated via ajax.
-                if (typeof Drupal.settings.select2widgetajax != 'undefined' && typeof Drupal.settings.select2widgetajax.elements[el] != 'undefined') {
-                  Drupal.settings.select2widgetajax.elements[el].init = {};
+                if (typeof Backdrop.settings.select2widgetajax != 'undefined' && typeof Backdrop.settings.select2widgetajax.elements[el] != 'undefined') {
+                  Backdrop.settings.select2widgetajax.elements[el].init = {};
                 }
 
                 callback(data);
@@ -118,9 +122,7 @@
           }
         }
       }
-      else {
-        alert('Select2 widget required jQuery version >=1.7.1 \nGo to "Configuration -> Development -> jQuery update" and choose "jQuery Version" 1.7 or 1.8.')
-      }
+
     },
     completedCallback: function () {
         // Do nothing. But it's here in case other modules/themes want to override it.
@@ -128,32 +130,22 @@
 
     overwriteSelect2Defaults: function() {
       $.fn.select2.defaults.formatInputTooShort = function(input, min) {
-         return Drupal.t('Please enter one more character');
+         return Backdrop.t('Please enter one more character');
       }
 
       $.fn.select2.defaults.formatNoMatches = function () {
-        return Drupal.t("No matches found");
+        return Backdrop.t("No matches found");
       }
 
       $.fn.select2.defaults.formatLoadMore = function (pageNumber) {
-        return Drupal.t("Loading more results...");
+        return Backdrop.t("Loading more results...");
       }
 
       $.fn.select2.defaults.formatSearching = function () {
-        return Drupal.t("Searching...");
+        return Backdrop.t("Searching...");
       }
     }
   };
-
-  function checkjQueryRequirements(version) {
-    var version = $.fn.jquery.split('.');
-
-    if (version[0] < 1 || version[1] < 7) {
-      return false;
-    }
-
-    return true;
-  }
 
   function select2widgetFormatResult(data) {
     return data.data;

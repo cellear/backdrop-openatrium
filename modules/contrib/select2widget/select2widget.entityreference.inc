@@ -103,36 +103,31 @@ function _element_width_validate($element, &$form_state) {
  * Process callback: 'select2widget' element type.
  */
 function select2widget_entity_process_callback($element, &$form_state, $form) {
-  // Send Drupal.settings a reference to this form element.
-  $field_name = $element['#field_name'];
-  $langcode = $element['#language'];
+  // Send Backdrop.settings a reference to this form element.
+  // D7 dug the field out of $form_state by hand (and missed it when the
+  // field had #parents); field_widget_field() does this properly.
+  $cardinality = _select2widget_element_cardinality($element, $form_state);
 
-  if (!empty($form_state['field'][$field_name])) {
-    $cardinality = $form_state['field'][$field_name][$langcode]['field']['cardinality'];
-  }
-  else {
-    $parents = array_merge($element['#parents'], array($field_name));
-    $field = drupal_array_get_nested_value($form_state, $parents, $langcode);
-    $cardinality = $field['field']['cardinality'];
-  }
-
+  $settings = _select2widget_ajax_settings($element);
   $data['select2widgetajax']['elements'][$element['#id']] = array(
     'id' => $element['#id'],
     'url' => $element['#autocomplete_path'],
     'cardinality' => $cardinality,
     'init' => $element['#init'],
-    'placeholder' => isset($element['#settings']['select2widgetajax']['placeholder']) ? $element['#settings']['select2widgetajax']['placeholder'] : '',
-    'min_char' => $element['#settings']['select2widgetajax']['min_char']
+    'placeholder' => $settings['placeholder'],
+    'min_char' => $settings['min_char'],
   );
 
-  if(isset($element['#settings']['select2widgetajax']['width'])){
-    $data['select2widgetajax']['elements'][$element['#id']]['width'] = $element['#settings']['select2widgetajax']['width'];
+  if(!empty($settings['width'])){
+    $data['select2widgetajax']['elements'][$element['#id']]['width'] = $settings['width'];
   }
 
-  $data['select2widgetajax']['elements'][$element['#id']]['delay'] = variable_get('select2_delay', '100');
+  $data['select2widgetajax']['elements'][$element['#id']]['delay'] = select2widget_delay();
 
   // Attaching library, integration script, and settings array.
   $element['#attached']['library'][] = array('select2widget', 'select2');
+  // Keep the select2 module's site-wide integration off this element.
+  $element['#attributes']['class'][] = 'no-select2';
   $element['#attached']['js'][] = array(
     'type' => 'setting',
     'data' => $data,
@@ -165,8 +160,8 @@ function select2widget_entityreference_get_matches($field, $instance, $entity_ty
   $options = array();
 
   $entity = NULL;
-  if ($entity_id !== 'NULL') {
-    $entity = entity_load_single($entity_type, $entity_id);
+  if ($entity_id !== 'NULL' && $entity_id !== '') {
+    $entity = entity_load($entity_type, $entity_id);
     if (!$entity || !entity_access('view', $entity_type, $entity)) {
       return MENU_ACCESS_DENIED;
     }
@@ -182,12 +177,13 @@ function select2widget_entityreference_get_matches($field, $instance, $entity_ty
   else {
     $settings = $instance['widget']['settings']['select2widgetajax'];
   }
+  $settings += array('match_operator' => 'STARTS_WITH', 'view_mode' => 'default');
 
   $handler = entityreference_get_selection_handler($field, $instance, $entity_type, $entity);
   $entity_labels = $handler->getReferencableEntities($string, $settings['match_operator'], 20);
   $matches = select2widget_render_modes($entity_labels, $settings['view_mode'], $field['settings']['target_type']);
 
-  drupal_json_output($matches);
+  backdrop_json_output($matches);
 }
 
 
@@ -203,7 +199,7 @@ function select2widget_render_modes($entity_labels, $view_mode = "full", $entity
 
   foreach ($entity_labels as $values) {
     $ids = array_keys($values);
-    $entities = entity_load_multiple_by_name($entity_type, $ids);
+    $entities = entity_load_multiple($entity_type, $ids);
     foreach ($entities as $entity) {
       $entity_array = select2widget_render_entity($entity_type, $entity, $view_mode);
       $matches[] = array(
@@ -235,8 +231,8 @@ function select2widget_render_entity($entity_type, $entity, $view_mode = 'full')
 
   // Allow just the entity label to be returned.
   if ($view_mode == 'select2widget_labels') {
-    $entity_id = entity_id($entity_type, $entity);
-    $entity_label = entity_label($entity_type, $entity);
+    $entity_id = $entity->id();
+    $entity_label = $entity->label();
     $entity_array['id'] = $entity_id;
     $entity_array['title'] = $entity_label . " - " . $entity_id;
     $entity_array['data'] = array('#markup' => $entity_label);
@@ -260,11 +256,11 @@ function select2widget_render_entity($entity_type, $entity, $view_mode = 'full')
         $entity_array['data'] = taxonomy_term_view($entity, $view_mode);
       break;
     default:
-        $entity_id = entity_id($entity_type, $entity);
-        $entity_label = entity_label($entity_type, $entity);
+        $entity_id = $entity->id();
+        $entity_label = $entity->label();
         $entity_array['id'] = $entity_id;
         $entity_array['title'] =  $entity_label . " - " . $entity_id;
-        $entity_array['data'] = entity_view($entity_type, array($entity), $view_mode);
+        $entity_array['data'] = entity_view($entity, $view_mode);
   }
 
   return $entity_array;
@@ -280,7 +276,6 @@ function select2widget_render_entity($entity_type, $entity, $view_mode = 'full')
 function select2widget_entity_validate_field(&$element, &$form_state, $form) {
   $value = array();
   $entity_labels = array();
-  $settings = $element['#settings']['select2widgetajax'];
 
   $field = field_widget_field($element, $form_state);
   $instance = field_info_instance($element['#entity_type'], $element['#field_name'], $element['#bundle']);
@@ -288,12 +283,13 @@ function select2widget_entity_validate_field(&$element, &$form_state, $form) {
   $target_entities = explode(',', $element['#value']);
 
   foreach ($target_entities as &$target_entity) {
+    $target_entity = trim($target_entity);
     if (is_numeric($target_entity)) {
       $value[] = array('target_id' => $target_entity);
-      $entity = entity_load_single($field['settings']['target_type'], $target_entity);
+      $entity = entity_load($field['settings']['target_type'], $target_entity);
 
-      if($entity !== FALSE) {
-        $label = entity_label($field['settings']['target_type'], $entity);
+      if($entity) {
+        $label = $entity->label();
         $key = "$label ($target_entity)";
       }
       else {

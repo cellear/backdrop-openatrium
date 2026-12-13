@@ -1,17 +1,16 @@
 name = Select2Widget
 description = Module provides widget for select fields that allow to use Select2 (is a jQuery based replacement for select boxes).
-core = 7.x
+backdrop = 1.x
+type = module
 package = Fields
 
 dependencies[] = field
 dependencies[] = options
-dependencies[] = libraries
-dependencies[] = jquery_update
-dependencies[] = entity
+dependencies[] = select2
 
-; Information added by Drupal.org packaging script on 2015-12-16
-version = "7.x-2.9"
-core = "7.x"
-project = "select2widget"
-datestamp = "1450259642"
+test_dependencies[] = entityreference
+test_dependencies[] = taxonomy
 
+; Ported from Drupal 7 select2widget 7.x-2.9 (as shipped with Open Atrium 7.x-2.652).
+version = 1.x-2.9
+project = select2widget

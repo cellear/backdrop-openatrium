@@ -34,7 +34,7 @@ function select2widget_process_callback($element) {
       $element['#options'] = $empty_option + $element['#options'];
     }
   }
-  // Send Drupal.settings a reference to this form element.
+  // Send Backdrop.settings a reference to this form element.
   $data['select2widget2']['elements'][$element['#id']] = array(
     'id' => $element['#id'],
     'multiple' => $element['#multiple']
@@ -42,6 +42,8 @@ function select2widget_process_callback($element) {
 
   // Attaching library, integration script, and settings array.
   $element['#attached']['library'][] = array('select2widget', 'select2');
+  // Keep the select2 module's site-wide integration off this element.
+  $element['#attributes']['class'][] = 'no-select2';
   $element['#attached']['js'][] = array(
     'type' => 'setting',
     'data' => $data,
