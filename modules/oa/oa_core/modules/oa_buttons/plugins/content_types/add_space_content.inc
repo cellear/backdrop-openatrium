@@ -27,6 +27,10 @@ function oa_buttons_add_space_content_render($subtype, $conf, $args, $context) {
     return;
   }
   $cache_key = 'oa_section_buttons:' . $context['gid'] . ':' . $section . ':' . $user->uid;
+  // Backdrop port: the pane's settings change the markup (caption, classes,
+  // direction), and oa_toolbar's mini panels render this pane too, so panes
+  // with other settings on the same page must not share a cache entry.
+  $cache_key .= ':' . md5(serialize(array_intersect_key((array) $conf, array_flip(array('caption', 'btn_title', 'btn_class', 'direction', 'icon', 'caret')))));
   // Lets cache this, since it can be expensive.
   if ($cache = cache_get($cache_key, 'cache_oa_section_buttons')) {
     $content = $cache->data;

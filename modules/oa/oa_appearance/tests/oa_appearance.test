@@ -76,7 +76,9 @@ class OaAppearanceTestCase extends oa_coreBaseWebTest {
 
     // Hidden by default.
     $this->backdropGet('node/' . $space->nid);
-    $this->assertNoRaw('class=\'oa-banner ', 'No banner by default.');
+    // (oa_toolbar's navigation pane shows its own menu banner, the default
+    // banner image next to the main menu, as on Drupal 7.)
+    $this->assertFalse($this->xpath('//div[contains(@class, "pane-oa-space-banner")]//div[contains(@class, "oa-banner")]'), 'No banner by default.');
 
     $this->backdropGet('admin/openatrium/setting');
     $this->assertFieldByName('oa_site_banner_position', 0);

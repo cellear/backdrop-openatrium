@@ -263,3 +263,9 @@ dependencies[] = oa_clone
 ; P3 task 8: work tracker (needs oa_clone for "Copy for multiple").
 dependencies[] = comment_alter
 dependencies[] = oa_worktracker
+
+; P3 task 11: toolbar and contextual tabs. contextual_tabs is a contrib port
+; in modules/contrib/.
+dependencies[] = contextual_tabs
+dependencies[] = oa_contextual_tabs
+dependencies[] = oa_toolbar

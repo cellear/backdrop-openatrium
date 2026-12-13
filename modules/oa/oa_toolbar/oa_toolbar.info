@@ -1,0 +1,13 @@
+name = Open Atrium Toolbar
+description = Generates toolbar widgets for the header region
+package = Open Atrium
+type = module
+backdrop = 1.x
+dependencies[] = ctools
+dependencies[] = oa_core
+dependencies[] = og_session_context
+dependencies[] = panels_mini
+stylesheets[all][] = css/oa_toolbar.css
+
+; Ported from the Drupal 7 app oa_toolbar 7.x-2.19.
+version = 1.x-2.19.0

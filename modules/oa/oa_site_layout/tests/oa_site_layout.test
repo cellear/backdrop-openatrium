@@ -49,7 +49,8 @@ class OaSiteLayoutWebTestCase extends oa_coreBaseWebTest {
     $this->backdropGet('<front>');
     $this->assertTrue($this->xpath('//div[contains(@class, "oa-site-layout-default")]'), 'The front page uses the OA site layout.');
     $this->assertTrue($this->xpath('//header[contains(@class, "oa-layout-header")]//div[contains(@class, "oa-toolbar-style")]'), 'The header is a toolbar slice.');
-    $this->assertTrue($this->xpath('//header//div[contains(@class, "pane-pane-oa-site-header")]//*[@id="site-name"]'), 'Without oa_toolbar the header shows the site header pane.');
+    $this->assertTrue($this->xpath('//header//div[contains(@class, "pane-oa-toolbar-modern-panel")]//*[@id="oa-user-badge"]'), 'The header shows the oa_toolbar Modern toolbar mini panel.');
+    $this->assertFalse($this->xpath('//header//div[contains(@class, "pane-pane-oa-site-header")]'), 'The site header stand-in is not used once oa_toolbar is enabled.');
     $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-sidebar1")]/div/div[contains(@class, "oa-responsive-region-left")]'), 'The left tray is a responsive region.');
     $this->assertTrue($this->xpath('//footer[contains(@class, "oa-layout-footer")]'), 'The site footer region is shown.');
 
@@ -60,13 +61,14 @@ class OaSiteLayoutWebTestCase extends oa_coreBaseWebTest {
     $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-content")]//div[contains(@class, "pane-page-content")]'), 'The page content is in the content region.');
 
     // Logged in. The D7 Modern variant shows primary tabs only on admin*
-    // paths (node tabs come from the oa_contextual_tabs app); until that app
-    // is ported they show on every page. Status messages are in the content
-    // header.
+    // paths: node tabs come from the oa_contextual_tabs app (the Edit button
+    // in the bottom tray's oa_edit_minipanel). Status messages are in the
+    // content header.
     $this->backdropLogin($admin);
     $this->backdropGet('node/' . $node->nid);
-    $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//ul[contains(@class, "primary")]//a[contains(@href, "/node/' . $node->nid . '/edit")]'), 'Primary tabs (Edit) in the content header on node pages.');
-    $this->assertTrue($this->xpath('//header//div[contains(@class, "pane-pane-oa-site-header")]'), 'Logged-in header shows the site header pane.');
+    $this->assertFalse($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//ul[contains(@class, "primary")]'), 'No primary tabs in the content header on node pages.');
+    $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-traybottom")]//ul[@id="contextual-tabs"]//a[contains(@href, "/node/' . $node->nid . '/edit")]'), 'The Edit tab is a contextual tab button.');
+    $this->assertTrue($this->xpath('//header//div[@id="oa-user-badge"]//a[contains(@href, "/user/logout")]'), 'Logged-in header shows the user badge.');
     $this->backdropPost('node/' . $node->nid . '/edit', array('title' => 'Chrome test page 2'), t('Save'));
     $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//div[contains(@class, "messages")]'), 'Status messages are in the content header.');
     $this->assertText('Chrome test page 2 has been updated.');

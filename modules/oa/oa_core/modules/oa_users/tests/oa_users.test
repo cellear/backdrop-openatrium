@@ -73,7 +73,8 @@ class oa_usersWebTest extends oa_coreBaseWebTest {
     $this->assertResponse(403, 'Another user\'s dashboard is not accessible.');
     $this->backdropGet('user/' . $account->uid);
     $this->assertResponse(200, 'Another user\'s activity page is accessible.');
-    $this->assertNoLink('Dashboard');
+    // (The toolbar's user badge links to the viewer's own Dashboard.)
+    $this->assertNoLinkByHref('user/' . $account->uid . '/view');
   }
 
   /**

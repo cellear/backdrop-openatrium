@@ -1783,7 +1783,9 @@ function oa_core_get_banner_default() {
     $uri = $base_url . '/' . $filename;
   }
   else {
-    $uri = theme_get_setting('logo');
+    // Backdrop port: D7's theme_get_setting('logo') is NULL on Backdrop; the
+    // site logo comes from backdrop_get_logo().
+    $uri = backdrop_get_logo();
     $filename = str_replace($base_url .'/', '', $uri);
   }
   if (file_exists($filename)) {

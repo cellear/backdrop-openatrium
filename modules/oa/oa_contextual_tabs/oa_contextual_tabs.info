@@ -1,0 +1,11 @@
+name = Open Atrium Contextual Tabs
+description = Moves page "tabs" into buttons and drop-down menu in the upper-right of the page.
+package = Open Atrium
+type = module
+backdrop = 1.x
+dependencies[] = contextual_tabs
+dependencies[] = ctools
+dependencies[] = oa_core
+
+; Ported from the Drupal 7 app oa_contextual_tabs 7.x-2.33.
+version = 1.x-2.33.0
