@@ -1,0 +1,48 @@
+<?php
+/**
+ * @file
+ * Install, update and uninstall functions for the og_variables module.
+ */
+
+/**
+ * Implements hook_schema().
+ */
+function og_variables_schema() {
+  $schema['og_variables'] = array(
+    'description' => 'Per-group overrides of variables (configuration values).',
+    'fields' => array(
+      'group_type' => array(
+        'description' => 'The entity type of the group.',
+        'type' => 'varchar',
+        'length' => 32,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+      'gid' => array(
+        'description' => 'The entity ID of the group.',
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+      ),
+      'name' => array(
+        'description' => 'The variable name (D7 variable name, e.g. site_name).',
+        'type' => 'varchar',
+        'length' => 128,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+      'value' => array(
+        'description' => 'The serialized value.',
+        'type' => 'blob',
+        'size' => 'big',
+        'not null' => TRUE,
+      ),
+    ),
+    'primary key' => array('group_type', 'gid', 'name'),
+    'indexes' => array(
+      'name' => array('name'),
+    ),
+  );
+  return $schema;
+}
