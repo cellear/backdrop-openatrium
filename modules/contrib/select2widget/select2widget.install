@@ -1,0 +1,19 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for the Select2Widget module.
+ *
+ * D7 checked for the Select2 library in sites/all/libraries; on Backdrop the
+ * select2 module ships the library, so there is no requirement to check.
+ */
+
+/**
+ * Move the select2_delay variable to config.
+ */
+function select2widget_update_1000() {
+  $config = config('select2widget.settings');
+  $config->set('delay', (int) update_variable_get('select2_delay', 100));
+  $config->save();
+  update_variable_del('select2_delay');
+}

@@ -1,0 +1,5 @@
+[FullcalendarCreateTestCase]
+name = FullCalendar Create
+description = Tests the add-content callback, date prepopulation and FullCalendar options.
+group = FullCalendar
+file = fullcalendar_create.test

@@ -1,0 +1,12 @@
+name = Trash Flag
+description = Provides a trashbin functionality using the flag module
+backdrop = 1.x
+type = module
+package = Flags
+dependencies[] = flag
+dependencies[] = og_context
+dependencies[] = views
+
+; Ported from Drupal 7 trash_flag 7.x-1.0 (as shipped with Open Atrium 7.x-2.652).
+version = 1.x-1.0
+project = trash_flag

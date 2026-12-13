@@ -1,0 +1,5 @@
+[Select2WidgetTestCase]
+name = Select2Widget
+description = Select and AJAX widgets on list, entity reference and taxonomy fields.
+group = Select2Widget
+file = select2widget.test

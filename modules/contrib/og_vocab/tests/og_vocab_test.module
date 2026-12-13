@@ -1,0 +1,32 @@
+<?php
+
+/**
+ * @file
+ * Test module for OG vocabulary.
+ *
+ * D7 set the context with og_context('node', $node) in hook_init(). OG keys
+ * its static context cache by group ID, so a later og_context() call doesn't
+ * see a context set that way; use a context negotiation provider instead.
+ */
+
+/**
+ * Implements hook_og_context_negotiation_info().
+ */
+function og_vocab_test_og_context_negotiation_info() {
+  $providers['og_vocab_test'] = array(
+    'name' => t('OG vocabulary test'),
+    'description' => t('Use the group set by the OG vocabulary tests.'),
+    'callback' => 'og_vocab_test_context_handler',
+  );
+  return $providers;
+}
+
+/**
+ * Context handler; Return the group the test asked for.
+ */
+function og_vocab_test_context_handler() {
+  if ($nid = state_get('og_vocab_test_context_nid', FALSE)) {
+    return array('node' => array($nid));
+  }
+  return array();
+}

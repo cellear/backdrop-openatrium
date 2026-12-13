@@ -1,0 +1,296 @@
+<?php
+
+/**
+ * @file
+ * Tests for the Date Facets module.
+ *
+ * Backdrop port: date_facets 7.x-1.0 shipped no tests. These cover its main
+ * API (default ranges, range to timestamp conversion, facet info alter), the
+ * Search API "date_range" query type against a database index, and the facet
+ * display form.
+ */
+
+class DateFacetsTestCase extends BackdropWebTestCase {
+
+  protected $profile = 'testing';
+
+  protected $serverId = 'date_facets_server';
+  protected $indexId = 'date_facets_index';
+  protected $searcher = 'search_api@date_facets_index';
+
+  /**
+   * Node IDs keyed by age label.
+   */
+  protected $nids = array();
+
+  public function setUp() {
+    parent::setUp(array('node', 'search_api', 'search_api_db', 'search_api_facetapi', 'facetapi', 'date_facets'));
+    $this->backdropCreateContentType(array('type' => 'page', 'name' => 'Page'));
+
+    // Nodes of known ages: 30 minutes, 3 hours, 3 days, 20 days, 200 days,
+    // 3 years.
+    $ages = array(
+      'half_hour' => 1800,
+      'three_hours' => 3 * 3600,
+      'three_days' => 3 * 86400,
+      'twenty_days' => 20 * 86400,
+      'two_hundred_days' => 200 * 86400,
+      'three_years' => 3 * 365 * 86400,
+    );
+    foreach ($ages as $label => $age) {
+      $node = $this->backdropCreateNode(array(
+        'type' => 'page',
+        'title' => $label,
+        'created' => REQUEST_TIME - $age,
+      ));
+      $this->nids[$label] = $node->nid;
+    }
+
+    global $databases;
+    $database = 'default:default';
+    foreach ($databases as $key => $targets) {
+      foreach ($targets as $target => $info) {
+        $database = "$key:$target";
+        break;
+      }
+    }
+    entity_create('search_api_server', array(
+      'name' => 'Date facets server',
+      'machine_name' => $this->serverId,
+      'enabled' => 1,
+      'class' => 'search_api_db_service',
+      'options' => array(
+        'min_chars' => 3,
+        'database' => $database,
+        'partial_matches' => FALSE,
+      ),
+    ))->save();
+    entity_create('search_api_index', array(
+      'name' => 'Date facets index',
+      'machine_name' => $this->indexId,
+      'item_type' => 'node',
+      'enabled' => 1,
+      'server' => $this->serverId,
+      'options' => array(
+        'cron_limit' => -1,
+        'index_directly' => TRUE,
+        'fields' => array(
+          'nid' => array('type' => 'integer'),
+          'type' => array('type' => 'string'),
+          'created' => array('type' => 'date'),
+          'search_api_language' => array('type' => 'string'),
+        ),
+      ),
+    ))->save();
+    search_api_index_items(search_api_index_load($this->indexId));
+  }
+
+  /**
+   * Resets Facet API's static caches so new settings are picked up.
+   */
+  protected function resetFacetapi() {
+    backdrop_static_reset('facetapi_adapter_load');
+    backdrop_static_reset('facetapi_get_searcher_settings');
+    backdrop_static_reset('facetapi_get_enabled_facets');
+    backdrop_static_reset('facetapi_get_facet_info');
+    backdrop_static_reset('facetapi_get_searcher_info');
+    backdrop_static_reset('search_api_facetapi_active_facets');
+    backdrop_static_reset('search_api_current_search');
+    cache_clear_all('facetapi:', 'cache', TRUE);
+  }
+
+  /**
+   * Enables the "created" facet in the block realm with the date_range type.
+   */
+  protected function enableCreatedFacet() {
+    $this->resetFacetapi();
+    $adapter = facetapi_adapter_load($this->searcher);
+    $facet = facetapi_facet_load('created', $this->searcher);
+    $realm = facetapi_realm_load('block');
+    $this->assertTrue(facetapi_save_facet_enabled($adapter, $realm, $facet), 'Enabled the created facet in the block realm.');
+
+    $settings = $adapter->getFacet($facet)->getSettings($realm);
+    $settings->settings['widget'] = 'date_range';
+    facetapi_export_crud_save('facetapi', $settings);
+    $global = $adapter->getFacet($facet)->getSettings();
+    $global->settings['query_type'] = 'date_range';
+    facetapi_export_crud_save('facetapi', $global);
+    $this->resetFacetapi();
+  }
+
+  /**
+   * Runs a search on the test index with the given facet filter params.
+   *
+   * @return array
+   *   array($results, $adapter).
+   */
+  protected function search(array $active = array()) {
+    $this->resetFacetapi();
+    $adapter = facetapi_adapter_load($this->searcher);
+    $adapter->setParams(array('f' => $active));
+    $query = search_api_query($this->indexId, array('search id' => 'date_facets_test'));
+    $results = $query->execute();
+    return array($results, $adapter);
+  }
+
+  /**
+   * Tests default ranges and their render arrays.
+   */
+  public function testDefaultRanges() {
+    $ranges = date_facets_default_ranges();
+    $this->assertEqual(array_keys($ranges), array('past_hour', 'past_24_hours', 'past_week', 'past_month', 'past_year'), 'Five default ranges.');
+
+    // Render arrays are sorted by weight and carry the label as markup.
+    $shuffled = array_reverse($ranges, TRUE);
+    $build = date_facets_get_ranges_render_arrays($shuffled);
+    $this->assertEqual(array_keys($build), array_keys($ranges), 'Render arrays are sorted by weight.');
+    $this->assertEqual($build['past_week']['#markup'], 'Past week', 'Label is used as markup.');
+    $this->assertNull($build['past_week']['#count'], 'Count starts empty.');
+  }
+
+  /**
+   * Tests conversion of range settings to timestamps and filters.
+   */
+  public function testRangeConversion() {
+    $class = 'Drupal_SearchApi_Facetapi_QueryType_DateRangeQueryType';
+    $ranges = date_facets_default_ranges();
+    $this->assertEqual($class::rangeToString($ranges['past_week'], 'end'), REQUEST_TIME, 'NOW maps to the request time.');
+    $start = $class::rangeToString($ranges['past_week'], 'start');
+    $this->assertTrue(abs($start - (time() - 7 * 86400)) < 3700, 'Past week starts 7 days ago (DST tolerance).');
+    $start = $class::rangeToString($ranges['past_hour'], 'start');
+    $this->assertTrue(abs($start - (time() - 3600)) < 5, 'Past hour starts an hour ago.');
+
+    $future = array(
+      'date_range_start_op' => 'NOW',
+      'date_range_start_amount' => '',
+      'date_range_start_unit' => '',
+      'date_range_end_op' => '+',
+      'date_range_end_amount' => '2',
+      'date_range_end_unit' => 'DAY',
+    );
+    $end = $class::rangeToString($future, 'end');
+    $this->assertTrue(abs($end - (time() + 2 * 86400)) < 3700, 'Future range ends in two days.');
+
+    // Configured ranges are only looked up for searchers active in this
+    // request (as during a search).
+    facetapi_add_active_searcher($this->searcher);
+    $facet = facetapi_facet_load('created', $this->searcher);
+    $filter = $class::mapFacetItemToFilter('past_hour', $facet);
+    $this->assertTrue((bool) preg_match('/^\[\d+ TO \d+\]$/', $filter), 'Filter for a known range is a [start TO end] range.');
+    $this->assertFalse($class::mapFacetItemToFilter('no_such_range', $facet), 'Unknown range gives no filter.');
+  }
+
+  /**
+   * Tests that date fields of Search API searchers get the date_range type.
+   */
+  public function testFacetInfo() {
+    $facets = facetapi_get_facet_info($this->searcher);
+    $this->assertTrue(in_array('date_range', $facets['created']['query types']), 'Date field supports the date_range query type.');
+    $this->assertEqual(count(array_keys($facets['created']['query types'], 'date_range')), 1, 'date_range is added once.');
+    $this->assertEqual($facets['created']['map options']['value callback'], '_date_facets_api_facet_create_label', 'Date field uses the date_facets label callback.');
+    $this->assertFalse(in_array('date_range', $facets['type']['query types']), 'String field does not get date_range.');
+
+    module_load_include('inc', 'facetapi', 'facetapi.admin');
+    $widgets = facetapi_get_widgets(facetapi_realm_load('block'), $facets['created']);
+    $this->assertTrue(isset($widgets['date_range']), 'Date range widget is available.');
+    $this->assertTrue(isset($widgets['date_range_checkboxes']), 'Date range checkboxes widget is available.');
+
+    $query_types = facetapi_get_plugins('facetapi', 'query_types');
+    $this->assertEqual($query_types['search_api_date_range']['handler']['class'], 'Drupal_SearchApi_Facetapi_QueryType_DateRangeQueryType', 'Search API date_range query type is registered.');
+
+    $labels = _date_facets_api_facet_create_label(array('past_week', 'past_year'), $facets['created']['map options']);
+    $this->assertEqual($labels, array('past_week' => 'Past week', 'past_year' => 'Past year'), 'Label callback maps range keys to labels.');
+  }
+
+  /**
+   * Tests counts per range and filtering by an active range.
+   */
+  public function testSearch() {
+    $this->enableCreatedFacet();
+
+    // No active filter: all six nodes, counts per range.
+    list($results, $adapter) = $this->search();
+    $this->assertEqual($results['result count'], 6, 'Unfiltered search finds all nodes.');
+    $facet = facetapi_facet_load('created', $this->searcher);
+    $query_type = new Drupal_SearchApi_Facetapi_QueryType_DateRangeQueryType($adapter, $facet);
+    $build = $query_type->build();
+    $counts = array();
+    foreach ($build as $key => $item) {
+      $counts[$key] = $item['#count'];
+    }
+    $expected = array(
+      'past_hour' => 1,
+      'past_24_hours' => 2,
+      'past_week' => 3,
+      'past_month' => 4,
+      'past_year' => 5,
+    );
+    $this->assertEqual($counts, $expected, 'Range counts: ' . var_export($counts, TRUE));
+
+    // Active "past week" filter: only the three newest nodes.
+    list($results) = $this->search(array('created:past_week'));
+    $this->assertEqual($results['result count'], 3, 'Past week filter finds three nodes.');
+    $nids = array_keys($results['results']);
+    sort($nids);
+    $expected_nids = array($this->nids['half_hour'], $this->nids['three_hours'], $this->nids['three_days']);
+    sort($expected_nids);
+    $this->assertEqual($nids, $expected_nids, 'Past week filter finds the right nodes.');
+
+    list($results) = $this->search(array('created:past_hour'));
+    $this->assertEqual($results['result count'], 1, 'Past hour filter finds one node.');
+
+    // Custom ranges stored in the facet settings replace the defaults.
+    $adapter = facetapi_adapter_load($this->searcher);
+    $settings = $adapter->getFacet($facet)->getSettings(facetapi_realm_load('block'));
+    $settings->settings['ranges'] = array(
+      'older' => array(
+        'machine_name' => 'older',
+        'label' => 'Two to ten years ago',
+        'date_range_start_op' => '-',
+        'date_range_start_amount' => '10',
+        'date_range_start_unit' => 'YEAR',
+        'date_range_end_op' => '-',
+        'date_range_end_amount' => '2',
+        'date_range_end_unit' => 'YEAR',
+        'weight' => 0,
+      ),
+    );
+    facetapi_export_crud_save('facetapi', $settings);
+    list($results) = $this->search(array('created:older'));
+    $this->assertEqual($results['result count'], 1, 'Custom range filter finds the three year old node.');
+    $this->assertEqual(array_keys($results['results']), array($this->nids['three_years']), 'Custom range finds the right node.');
+  }
+
+  /**
+   * Tests the facet display form with the date range widget.
+   */
+  public function testDisplayForm() {
+    $admin = $this->backdropCreateUser(array('administer facets', 'access administration pages'));
+    $this->backdropLogin($admin);
+    $path = 'admin/config/search/facetapi/' . $this->searcher . '/block/created/edit';
+    $this->backdropGet($path);
+    $this->assertResponse(200);
+    $this->assertRaw('<option value="date_range">Date range</option>', 'Date range widget is offered.');
+    $this->assertText('Configured Date Ranges', 'Date range settings are on the form.');
+    $this->assertFieldByName('ranges[past_week][label]', 'Past week', 'Default range labels are shown.');
+
+    $edit = array(
+      'widget' => 'date_range',
+      'global[query_type]' => 'date_range',
+      'ranges[past_week][label]' => 'Last seven days',
+      'ranges[past_year][delete]' => TRUE,
+    );
+    $this->backdropPost(NULL, $edit, t('Save configuration'));
+    $this->assertText('The configuration options have been saved.');
+
+    $this->resetFacetapi();
+    $adapter = facetapi_adapter_load($this->searcher);
+    $facet = facetapi_facet_load('created', $this->searcher);
+    $settings = $adapter->getFacet($facet)->getSettings(facetapi_realm_load('block'));
+    $this->assertEqual($settings->settings['widget'], 'date_range', 'Widget saved.');
+    $this->assertEqual($settings->settings['ranges']['past_week']['label'], 'Last seven days', 'Range label saved.');
+    $this->assertFalse(isset($settings->settings['ranges']['past_year']), 'Deleted range removed.');
+    $this->assertEqual($adapter->getFacet($facet)->getSettings()->settings['query_type'], 'date_range', 'Query type saved.');
+  }
+
+}

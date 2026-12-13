@@ -1,0 +1,120 @@
+<?php
+
+/**
+ * @file
+ * Provides a base unit test class.
+ */
+
+abstract class trash_flag_trashytests_base extends BackdropWebTestCase {
+  /**
+   * One using of this function is to enable the module used for testing, any dependencies
+   * or anything else that might be universal for all tests
+   */
+  public function setUp() {
+    parent::setUp(array('node', 'flag', 'trash_flag'));
+    // Node grants changed: rebuild so the trash_flag realm is in effect.
+    node_access_rebuild();
+    $types = node_type_get_names();
+    if (empty($types['article'])) {
+      $this->backdropCreateContentType(array('type' => 'article', 'name' => 'Article'));
+    }
+  }
+}
+
+class trash_flag_trashytests_simple_test extends trash_flag_trashytests_base {
+  /**
+   * Test skipping OgBehaviorHandler.
+   */
+  function testFlagTrashAccess() {
+    $account_no_permission = $this->backdropCreateUser(array());
+    $account_trash_own = $this->backdropCreateUser(array('trash own article content'));
+    $account_trash_any = $this->backdropCreateUser(array('trash any article content'));
+    $account_view_trash = $this->backdropCreateUser(array("view trash content"));
+    $account_untrash = $this->backdropCreateUser(array("view trash content", "untrash any content"));
+
+    $node_normal = $this->backdropCreateNode(array('type' => 'article'));
+    $node_account_trash_own = $this->backdropCreateNode(array('type' => 'article', 'uid' => $account_trash_own->uid));
+    $flag = flag_load('trash');
+    $this->assertFalse($flag->is_flagged($node_normal->nid), t('Node is not trashed'));
+    $this->assertFalse($flag->is_flagged($node_account_trash_own->nid), t('Node own is not trashed'));
+    flag('flag', 'trash', $node_normal->nid, $account_trash_own);
+    flag('flag', 'trash', $node_normal->nid, $account_no_permission);
+    $this->assertFalse($flag->is_flagged($node_normal->nid), t('Node is still not trashed after user without permission tries trashing it'));
+    flag('flag', 'trash', $node_normal->nid, $account_trash_any);
+    $this->assertTrue($flag->is_flagged($node_normal->nid), t('Node is finally trashed after user with permission trashes it'));
+    flag('flag', 'trash', $node_account_trash_own->nid, $account_trash_own);
+    $this->assertTrue($flag->is_flagged($node_account_trash_own->nid), t('Node is trashed after user with own permission trashes own node'));
+    $this->assertFalse(node_access('view', $node_normal, $account_no_permission), t('User without permission cannot view trashed node.'));
+    $this->assertFalse(node_access('view', $node_normal, $account_trash_own), t('User without permission cannot view trashed node.'));
+    $this->assertFalse(node_access('view', $node_normal, $account_trash_any), t('User without permission cannot view trashed node.'));
+    $this->assertTrue(node_access('view', $node_normal, $account_view_trash), t('User with permission can view trashed node.'));
+    $this->assertTrue(node_access('view', $node_normal, $account_untrash), t('User with permission can view trashed node.'));
+    flag('unflag', 'trash', $node_normal->nid, $account_trash_any);
+    $this->assertTrue($flag->is_flagged($node_normal->nid), t('Node is still trashed after user with/o permission removes it from trash.'));
+    flag('unflag', 'trash', $node_account_trash_own->nid, $account_trash_own);
+    $this->assertTrue($flag->is_flagged($node_account_trash_own->nid), t('Node is still trashed after user with/o permission removes it from trash.'));
+    flag('unflag', 'trash', $node_normal->nid, $account_view_trash);
+    $this->assertTrue($flag->is_flagged($node_normal->nid), t('Node is still trashed after user with/o permission removes it from trash.'));
+    flag('unflag', 'trash', $node_normal->nid, $account_untrash);
+    $this->assertFalse($flag->is_flagged($node_normal->nid), t('Node is still untrashed after user with permission removes it from trash.'));
+  }
+}
+
+/**
+ * Tests the Trash Bin view, node page access and grants after untrashing.
+ *
+ * New in the Backdrop port: covers the flag hooks that replaced D7's
+ * hook_flag() and the view converted to config.
+ */
+class TrashFlagBinTestCase extends trash_flag_trashytests_base {
+
+  function testTrashBin() {
+    // Default flag is saved to config.
+    $this->assertTrue(config_get('flag.flag.trash', 'name') == 'trash' || flag_get_flag('trash'), 'Trash flag exists.');
+    $flag = flag_get_flag('trash');
+    $this->assertTrue($flag->global, 'Trash flag is global.');
+    $this->assertTrue(views_get_view('trash_flag_bin'), 'Trash Bin view is available.');
+
+    $author = $this->backdropCreateUser(array('access content', 'trash own article content', 'untrash own article content'));
+    $reader = $this->backdropCreateUser(array('access content'));
+    $bin_viewer = $this->backdropCreateUser(array('access content', 'view trash bin'));
+
+    $node = $this->backdropCreateNode(array('type' => 'article', 'uid' => $author->uid, 'title' => 'Trashable article'));
+    $other = $this->backdropCreateNode(array('type' => 'article', 'title' => 'Kept article'));
+
+    // Before trashing, everyone with access content sees the node.
+    $this->backdropLogin($reader);
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertResponse(200, 'Reader can view untrashed node.');
+    $this->backdropGet('trash-bin');
+    $this->assertResponse(403, 'Reader cannot see the trash bin.');
+
+    // Trash via the flag API as the author.
+    $this->assertTrue(flag('flag', 'trash', $node->nid, $author), 'Author trashed own node.');
+    $records = db_query('SELECT realm FROM {node_access} WHERE nid = :nid', array(':nid' => $node->nid))->fetchCol();
+    $this->assertEqual($records, array('trash_flag'), 'Trashed node only has the trash_flag grant.');
+
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertResponse(403, 'Reader cannot view trashed node.');
+
+    $this->backdropLogin($bin_viewer);
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertResponse(200, 'Trash bin viewer can view trashed node page.');
+    $this->backdropGet('trash-bin');
+    $this->assertResponse(200, 'Trash bin viewer can see the trash bin.');
+    $this->assertText('Trashable article', 'Trashed node is listed in the trash bin.');
+    $this->assertNoText('Kept article', 'Untrashed node is not listed in the trash bin.');
+
+    // Untrash: grants are rebuilt, the node is visible again.
+    $this->assertTrue(flag('unflag', 'trash', $node->nid, $author), 'Author untrashed own node.');
+    $records = db_query('SELECT realm FROM {node_access} WHERE nid = :nid', array(':nid' => $node->nid))->fetchCol();
+    $this->assertFalse(in_array('trash_flag', $records), 'Untrashed node lost the trash_flag grant.');
+    $this->backdropLogin($reader);
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertResponse(200, 'Reader can view the node again after untrashing.');
+    $this->backdropLogin($bin_viewer);
+    $this->backdropGet('trash-bin');
+    $this->assertText('No content has been sent to the trash.', 'Trash bin is empty again.');
+  }
+
+}
