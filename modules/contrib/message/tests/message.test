@@ -249,7 +249,9 @@ class MessageShowMessage extends BackdropWebTestCase {
     $partial3_pos = strpos($text, 'third partial');
     $partial4_pos = strpos($text, 'fourth partial');
 
-    $this->assertNoText('first partial', 'First partial successfully hidden from rendered text using Full view mode.');
+    // D7 used assertNoText(), which checks the (here empty) page content, not
+    // $text. Check the rendered text itself.
+    $this->assertTrue(strpos($text, 'first partial') === FALSE, 'First partial successfully hidden from rendered text using Full view mode.');
     $this->assertTrue($partial2_pos && $partial3_pos && $partial4_pos, 'All partials configured to be visible were rendered.');
     $this->assertTrue(($partial4_pos < $partial2_pos) && ($partial2_pos < $partial3_pos), 'All partials are rendered in the correct order after re-ordering.');
 
@@ -379,11 +381,17 @@ class MessageTokens extends BackdropWebTestCase {
       'some text !{wrong:token} ' . $random_text
     );
 
+    // Open Atrium ships message with the patch from
+    // https://www.drupal.org/node/2046591, which turns hardcoded tokens that
+    // weren't expanded on save into live tokens when rendering. So an
+    // unknown hardcoded token renders as a plain unknown token: the upstream
+    // expectation 'some text !{wrong:token}' doesn't hold on D7 Open Atrium
+    // either.
     $replaced_messages = array(
       'some text ' . $name . ' ' . $random_text,
       'some text ' . $name . ' ' . $random_text,
       'some text <em class="placeholder">' . $name . '</em> ' . $random_text,
-      'some text !{wrong:token} ' . $random_text
+      'some text [wrong:token] ' . $random_text
     );
 
     $message_type = message_type_create('foo');

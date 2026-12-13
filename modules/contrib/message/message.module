@@ -588,23 +588,12 @@ function _message_delete_messages($field_names, $entity_id, $last_mid = 0, $rang
     $messages = message_load_multiple(array_keys($check_mids));
     foreach ($messages as $message) {
       foreach ($check_mids[$message->mid] as $field_name) {
-        $field = field_info_field($field_name);
-        $wrapper = entity_metadata_wrapper('message', $message);
-        $count = $field['cardinality'] == 1 ? 1 : $wrapper->{$field_name}->count();
-
-        // The amount of entities actually referenced with this field.
-        // Would have been nicer to use $count to determine the amount of
-        // referenced entities, but it isn't necessary updated. So we have to
-        // check each entity.
-        $refrences_count = 0;
-        for ($i = 0; $i < $count; $i++) {
-          if ($wrapper->{$field_name}->get($i)->value()) {
-            $refrences_count++;
-          }
-        }
-
-        // Check if the message references exactly one entity with this field.
-        if ($refrences_count == 1) {
+        // Backdrop: hook_entity_delete() runs after the entity's rows are
+        // gone (D7 ran it before), so the deleted entity can't be loaded any
+        // more. Instead of counting loadable references and comparing with 1
+        // as D7 did, count the references to entities other than the deleted
+        // one that still exist.
+        if (!_message_count_other_references($message, $field_name, $entity_id)) {
           $deletable_mids[] = $message->mid;
         }
       }
@@ -615,6 +604,37 @@ function _message_delete_messages($field_names, $entity_id, $last_mid = 0, $rang
     message_delete_multiple($deletable_mids);
     return reset($deletable_mids);
   }
+}
+
+/**
+ * Counts a message's references to existing entities other than one ID.
+ *
+ * @param Message $message
+ *   The message.
+ * @param string $field_name
+ *   An entityreference or taxonomy_term_reference field on the message.
+ * @param int $entity_id
+ *   The ID of the entity that is being deleted.
+ *
+ * @return int
+ *   The number of referenced entities, other than $entity_id, that exist.
+ */
+function _message_count_other_references(Message $message, $field_name, $entity_id) {
+  $field = field_info_field($field_name);
+  $columns = array_keys($field['columns']);
+  $target_type = $field['type'] == 'taxonomy_term_reference' ? 'taxonomy_term' : $field['settings']['target_type'];
+
+  $count = 0;
+  $items = field_get_items('message', $message, $field_name);
+  foreach ((array) $items as $item) {
+    if (!isset($item[$columns[0]]) || $item[$columns[0]] == $entity_id) {
+      continue;
+    }
+    if (entity_load($target_type, $item[$columns[0]])) {
+      $count++;
+    }
+  }
+  return $count;
 }
 
 /**
