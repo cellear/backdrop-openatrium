@@ -6,7 +6,7 @@
  */
 
 /**
- * Date range query type plugin for the Apache Solr Search Integration adapter.
+ * Date range query type plugin for the Search API adapter.
  */
 class Drupal_SearchApi_Facetapi_QueryType_DateRangeQueryType extends SearchApiFacetapiDate implements FacetapiQueryTypeInterface {
 
@@ -53,12 +53,15 @@ class Drupal_SearchApi_Facetapi_QueryType_DateRangeQueryType extends SearchApiFa
    */
   public function build() {
     $facet = $this->adapter->getFacet($this->facet);
-    $search_ids = drupal_static('search_api_facetapi_active_facets', array());
-
-    if (empty($search_ids[$facet['name']]) || !search_api_current_search($search_ids[$facet['name']])) {
+    $search_ids = backdrop_static('search_api_facetapi_active_facets', array());
+    // Backdrop port: search_api_facetapi 1.x-1.29 keys the active searches by
+    // "facet@searcher" and the facet results by facet name (D7 1.16 used the
+    // facet name and the field).
+    $facet_key = $facet['name'] . '@' . $this->adapter->getSearcher();
+    if (empty($search_ids[$facet_key]) || !search_api_current_search($search_ids[$facet_key])) {
       return array();
     }
-    $search_id = $search_ids[$facet['name']];
+    $search_id = $search_ids[$facet_key];
 
     $build = array();
     $search = search_api_current_search($search_id);
@@ -69,8 +72,8 @@ class Drupal_SearchApi_Facetapi_QueryType_DateRangeQueryType extends SearchApiFa
     }
 
     // Executes query, iterates over results.
-    if (isset($results['search_api_facets']) && isset($results['search_api_facets'][$this->facet['field']])) {
-      $values = $results['search_api_facets'][$this->facet['field']];
+    if (isset($results['search_api_facets']) && isset($results['search_api_facets'][$this->facet['name']])) {
+      $values = $results['search_api_facets'][$this->facet['name']];
 
       $realm = facetapi_realm_load('block');
       $settings = $this->adapter->getFacetSettings($this->facet, $realm);
@@ -89,6 +92,9 @@ class Drupal_SearchApi_Facetapi_QueryType_DateRangeQueryType extends SearchApiFa
         $value['filter'] = str_replace('"', '', $value['filter']);
 
         foreach ($ranges_timestamps as $key => $interval) {
+          // Backdrop port: D7 tested the ops of $item, which after the loop
+          // above is always the last configured range; use each range's own.
+          $item = $ranges[$key];
           $future_interval = ($item['date_range_end_op'] == '+' && $interval['start'] <= $value['filter'] && $value['filter'] <= $interval['end']);
           $past_interval = $item['date_range_start_op'] == '-' && $interval['start'] <= $value['filter'] && $value['filter'] <= $interval['end'];
           if ($future_interval || $past_interval) {

@@ -21,7 +21,7 @@ class Drupal_Apachesolr_Facetapi_Widget_DateRangeCheckBoxesWidget extends Drupal
   public function init() {
     parent::init();
     $this->jsSettings['makeCheckboxes'] = 1;
-    drupal_add_css(drupal_get_path('module', 'facetapi') . '/facetapi.css');
+    backdrop_add_css(backdrop_get_path('module', 'facetapi') . '/facetapi.css');
   }
 
   /**

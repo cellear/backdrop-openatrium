@@ -1,17 +1,9 @@
 name = Date Facets
 description = Provides date range facets that are similar to implementations in major search engines.
-dependencies[] = facetapi
+type = module
+backdrop = 1.x
 package = Search Toolkit
-core = 7.x
-files[] = lib/Drupal/Apachesolr/Facetapi/QueryType/DateRangeQueryType.php
-files[] = lib/Drupal/Facetapi/Widget/DateRangeWidget.php
-files[] = lib/Drupal/Facetapi/Widget/DateRangeCheckBoxesWidget.php
-files[] = lib/Drupal/Search/Facetapi/QueryType/DateRangeQueryType.php
-files[] = lib/Drupal/SearchApi/Facetapi/QueryType/DateRangeQueryType.php
+dependencies[] = facetapi
 
-; Information added by Drupal.org packaging script on 2015-12-22
-version = "7.x-1.0"
-core = "7.x"
-project = "date_facets"
-datestamp = "1450811940"
-
+; Ported to Backdrop from date_facets 7.x-1.0 (as shipped in Open Atrium 7.x-2.652).
+version = 1.x-1.0.0

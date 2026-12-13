@@ -15,12 +15,11 @@ define('DATE_RANGE_UNIT_YEAR', 60 * 60 * 24 * 365);
  * @see date_facets_add_widget()
  */
 function date_facets_facetapi_facet_info_alter(array &$facet_info, array $searcher_info) {
-  switch ($searcher_info['adapter']) {
-    case 'apachesolr':
-    case 'search':
-    case 'search_api':
-      date_facets_associate_widget($facet_info);
-      break;
+  // Backdrop port: only the Search API adapter exists on Backdrop (no Apache
+  // Solr Search Integration or core Search facet adapter), so the D7 query
+  // types for those were dropped.
+  if ($searcher_info['adapter'] == 'search_api') {
+    date_facets_associate_widget($facet_info);
   }
 }
 
@@ -44,7 +43,6 @@ function date_facets_associate_widget(array &$facet_info) {
       // This widget needs a different way to set labels
       // so we add our own callback.
       $facet_info[$name]['map options']['value callback'] = '_date_facets_api_facet_create_label';
-      $facet_info[$name]['query types'][] = 'date_range';
     }
   }
 }
@@ -68,7 +66,9 @@ function _date_facets_api_facet_create_label(array $values, array $options) {
   // Loop through all the values to create a map.
   // Pull the correct display value from the range definitions.
   foreach ($values as $value) {
-    $map[$value] = $ranges[$value]['#markup'];
+    if (isset($ranges[$value])) {
+      $map[$value] = $ranges[$value]['#markup'];
+    }
   }
 
   return $map;
@@ -107,7 +107,7 @@ function date_facets_get_ranges($facet_name, $index_id) {
 function date_facets_get_ranges_render_arrays($ranges) {
   $build = array();
 
-  uasort($ranges, 'drupal_sort_weight');
+  backdrop_sort($ranges, array('weight' => SORT_NUMERIC));
   foreach ($ranges as $range_data) {
     $markup = $range_data['label'];
     // Translate through i18n if it's possible.
@@ -150,7 +150,7 @@ function theme_date_facets_tabledrag_form($variables) {
       array('data' => t('Weight')),
       array('data' => t('Delete'))
     );
-    drupal_add_tabledrag('facetapi-date-range-query-date-ranges', 'order', 'self', 'date-range-weight');
+    backdrop_add_tabledrag('facetapi-date-range-query-date-ranges', 'order', 'self', 'date-range-weight');
     $rows = array();
     foreach (element_children($form['widget']['widget_settings']['ranges']) as $range_key) {
       $row = array();
@@ -158,22 +158,22 @@ function theme_date_facets_tabledrag_form($variables) {
       // already in the table's header row.
       unset($form['widget']['widget_settings']['ranges'][$range_key]['label']['#title']);
       // We want the label and machine name fields in the same cell.
-      $row[] = drupal_render($form['widget']['widget_settings']['ranges'][$range_key]['label'])
-        . drupal_render($form['widget']['widget_settings']['ranges'][$range_key]['machine_name']);
+      $row[] = backdrop_render($form['widget']['widget_settings']['ranges'][$range_key]['label'])
+        . backdrop_render($form['widget']['widget_settings']['ranges'][$range_key]['machine_name']);
       foreach (array('date_range_start', 'date_range_end') as $element) {
         $temp_row = '';
         // We want the op, amount, and unit fields in the same cell for both
         // start and end date ranges.
         foreach (array('op', 'amount', 'unit') as $item) {
           unset($form['widget']['widget_settings']['ranges'][$range_key][$element . '_' . $item]['#title']);
-          $temp_row .= drupal_render($form['widget']['widget_settings']['ranges'][$range_key][$element . '_' . $item]);
+          $temp_row .= backdrop_render($form['widget']['widget_settings']['ranges'][$range_key][$element . '_' . $item]);
         }
         $row[] = $temp_row;
       }
       // Add the weight and delete checkbox fields.
       foreach (array('weight', 'delete') as $element) {
         unset($form['widget']['widget_settings']['ranges'][$range_key][$element]['#title']);
-        $row[] = drupal_render($form['widget']['widget_settings']['ranges'][$range_key][$element]);
+        $row[] = backdrop_render($form['widget']['widget_settings']['ranges'][$range_key][$element]);
       }
       $rows[] = array(
         'data' => $row,
@@ -187,7 +187,7 @@ function theme_date_facets_tabledrag_form($variables) {
       '#weight' => 0,
     );
   }
-  return drupal_render_children($form);
+  return backdrop_render_children($form);
 }
 
 /**
@@ -258,7 +258,7 @@ function date_facets_date_range_exists($label) {
  */
 function date_facets_tabledrag_form_new_range($form, &$form_state) {
   $form_state['add_new_range'] = TRUE;
-  return drupal_rebuild_form($form['#form_id'], $form_state, $form);
+  return backdrop_rebuild_form($form['#form_id'], $form_state, $form);
 }
 
 /**
@@ -337,4 +337,14 @@ function date_facets_i18n_string_info() {
     'list' => TRUE,
   );
   return $groups;
+}
+/**
+ * Implements hook_autoload_info().
+ */
+function date_facets_autoload_info() {
+  return array(
+    'Drupal_Apachesolr_Facetapi_Widget_DateRangeWidget' => 'lib/Drupal/Facetapi/Widget/DateRangeWidget.php',
+    'Drupal_Apachesolr_Facetapi_Widget_DateRangeCheckBoxesWidget' => 'lib/Drupal/Facetapi/Widget/DateRangeCheckBoxesWidget.php',
+    'Drupal_SearchApi_Facetapi_QueryType_DateRangeQueryType' => 'lib/Drupal/SearchApi/Facetapi/QueryType/DateRangeQueryType.php',
+  );
 }

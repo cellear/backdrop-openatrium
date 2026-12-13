@@ -44,7 +44,7 @@ class Drupal_Apachesolr_Facetapi_Widget_DateRangeWidget extends FacetapiWidgetLi
     if (!isset($this->settings->settings['ranges'])) {
       $this->settings->settings['ranges'] = date_facets_default_ranges();
     }
-    uasort($this->settings->settings['ranges'], 'drupal_sort_weight');
+    backdrop_sort($this->settings->settings['ranges'], array('weight' => SORT_NUMERIC));
     foreach($this->settings->settings['ranges'] as $range_data) {
       $form['widget']['widget_settings']['ranges'][$range_data['machine_name']]['label'] = array(
         '#type' => 'textfield',
