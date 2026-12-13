@@ -58,7 +58,7 @@ class FeedsHooksTestCase extends FeedsWebTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Created 1 node');
     $this->assertText('Updated 1 node');
 

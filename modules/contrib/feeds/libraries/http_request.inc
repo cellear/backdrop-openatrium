@@ -210,6 +210,11 @@ function feeds_http_request($url, array $options = array()) {
 
   if ($curl) {
     $user_agent = config_get('feeds.settings', 'user_agent');
+    // As backdrop_http_request() does: inside a SimpleTest, send the test's
+    // user agent so requests to this site reach the test's database.
+    if ($test_prefix = backdrop_valid_test_ua()) {
+      $user_agent = backdrop_generate_test_ua($test_prefix);
+    }
     $headers[] = 'User-Agent: ' . $user_agent;
     $result = new stdClass();
     $result->headers = array();

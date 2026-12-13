@@ -86,7 +86,7 @@ class FeedsRulesTest extends FeedsWebTestCase {
     $rule->integrityCheck()->save();
 
     // Set source file to import.
-    $source_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/content.csv';
+    $source_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/content.csv';
     $edit = array(
       'feeds[FeedsHTTPFetcher][source]' => $source_url,
     );
@@ -116,7 +116,7 @@ class FeedsRulesTest extends FeedsWebTestCase {
     $rule->integrityCheck()->save();
 
     // Set source file to import.
-    $source_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/content.csv';
+    $source_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/content.csv';
     $edit = array(
       'feeds[FeedsHTTPFetcher][source]' => $source_url,
     );
@@ -147,7 +147,7 @@ class FeedsRulesTest extends FeedsWebTestCase {
     $rule->integrityCheck()->save();
 
     // Set source file to import.
-    $source_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/content.csv';
+    $source_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/content.csv';
     $edit = array(
       'feeds[FeedsHTTPFetcher][source]' => $source_url,
     );
@@ -181,7 +181,7 @@ class FeedsRulesTest extends FeedsWebTestCase {
     $rule->integrityCheck()->save();
 
     // Set source file to import.
-    $source_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/content.csv';
+    $source_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/content.csv';
     $edit = array(
       'feeds[FeedsHTTPFetcher][source]' => $source_url,
     );
@@ -205,7 +205,7 @@ class FeedsRulesTest extends FeedsWebTestCase {
     ));
 
     // Create a feed node.
-    $source_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/content.csv';
+    $source_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/content.csv';
     $this->createFeedNode('node', $source_url, 'Feed node 1', 'page');
 
     // Assert that nothing has been imported yet.
@@ -237,7 +237,7 @@ class FeedsRulesTest extends FeedsWebTestCase {
 
     // Save data on import form.
     $edit = array(
-      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/content.csv',
+      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/content.csv',
     );
     $this->backdropPost('import/node', $edit, 'Save');
 
@@ -270,7 +270,7 @@ class FeedsRulesTest extends FeedsWebTestCase {
     ));
 
     // Create a feed node.
-    $source_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/content.csv';
+    $source_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/content.csv';
     $this->createFeedNode('node', $source_url, 'Feed node 1', 'page');
 
     // Assert that nothing has been imported yet.

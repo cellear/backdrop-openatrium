@@ -80,7 +80,7 @@ class FeedsMapperFieldTestCase extends FeedsMapperTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Created 2 nodes');
 
     // Check the two imported files.
@@ -159,7 +159,7 @@ class FeedsMapperFieldTestCase extends FeedsMapperTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Created 2 nodes');
 
     // Check the two imported nodes.
@@ -177,7 +177,7 @@ class FeedsMapperFieldTestCase extends FeedsMapperTestCase {
     $this->assertFieldByName('body[und][0][value]', 'Ut wisi enim ad minim veniam, quis nostrud exerci tation ullamcorper suscipit lobortis nisl ut aliquip ex ea commodo consequat.');
 
     // Import CSV file with empty values.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content_empty.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content_empty.csv');
     $this->assertText('Updated 2 nodes');
 
     // Check if all values were cleared out for node 1.
@@ -209,7 +209,7 @@ class FeedsMapperFieldTestCase extends FeedsMapperTestCase {
     $this->assertText('delta_number_float_label');
 
     // Re-import the first file again.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Updated 2 nodes');
 
     // Check if the two imported nodes have content again.
@@ -227,7 +227,7 @@ class FeedsMapperFieldTestCase extends FeedsMapperTestCase {
     $this->assertFieldByName('body[und][0][value]', 'Ut wisi enim ad minim veniam, quis nostrud exerci tation ullamcorper suscipit lobortis nisl ut aliquip ex ea commodo consequat.');
 
     // Import CSV file with non-existent values.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content_non_existent.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content_non_existent.csv');
     $this->assertText('Updated 2 nodes');
 
     // Check if all values were cleared out for node 1.
@@ -281,7 +281,7 @@ class FeedsMapperFieldTestCase extends FeedsMapperTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Created 1 node');
     $this->assertText('Failed importing 1 node.');
     $this->assertText("Field validation errors in item 'Ut wisi enim ad minim veniam'");
@@ -324,7 +324,7 @@ class FeedsMapperFieldTestCase extends FeedsMapperTestCase {
         'target' => 'field_beta',
       ),
     ));
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Created 1 node');
     $this->assertText('Failed importing 1 node.');
     $this->assertText("Field validation errors in item 'Lorem ipsum'");
@@ -370,7 +370,7 @@ class FeedsMapperFieldTestCase extends FeedsMapperTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Created 1 node');
     $this->assertText('Failed importing 1 node.');
     $this->assertText("Field validation errors in item '2'");
@@ -428,7 +428,7 @@ class FeedsMapperFieldTestCase extends FeedsMapperTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Created 1 taxonomy term.');
     $this->assertText('Failed importing 1 taxonomy term.');
     $this->assertText("Field validation errors in item 'Ut wisi enim ad minim veniam'");
@@ -479,7 +479,7 @@ class FeedsMapperFieldTestCase extends FeedsMapperTestCase {
 
     // Import CSV file. Users should fail to import because mail address is
     // missing.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Failed importing 2 user accounts.');
     $this->assertText('User name or email missing.');
     $this->assertText("Field validation errors in item 'Ut wisi enim ad minim veniam'");
@@ -526,7 +526,7 @@ class FeedsMapperFieldTestCase extends FeedsMapperTestCase {
     // are mapped to field_alpha and field_alpha may only hold 6 values, they
     // should fail to import.
     $edit = array(
-      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed.rss2',
+      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed.rss2',
     );
     $this->backdropPost('import/syndication', $edit, 'Import');
     $this->assertText('Created 7 nodes');
@@ -592,7 +592,7 @@ class FeedsMapperFieldTestCase extends FeedsMapperTestCase {
         'target' => 'field_alpha',
       ),
     ));
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Updated 1 node');
     $this->assertNoText('Field validation errors');
   }

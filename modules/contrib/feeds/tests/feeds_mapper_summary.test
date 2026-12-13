@@ -50,7 +50,7 @@ class FeedsMapperNodeSummaryTestCase extends FeedsMapperTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('syndication', $this->absolutePath() . '/tests/feeds/node_summary.csv');
+    $this->importFile('syndication', $this->absolutePath() . '/tests/resources/node_summary.csv');
     $this->assertText('Created 3 nodes');
     $this->assertNodeSummaryValues();
 
@@ -72,7 +72,7 @@ class FeedsMapperNodeSummaryTestCase extends FeedsMapperTestCase {
     $this->backdropPost('node/3/edit', $edit, t('Save'));
 
     // Import the same CSV file again.
-    $this->importFile('syndication', $this->absolutePath() . '/tests/feeds/node_summary.csv');
+    $this->importFile('syndication', $this->absolutePath() . '/tests/resources/node_summary.csv');
     $this->assertText('Updated 3 nodes');
     $this->assertNodeSummaryValues();
     $this->assertNodeTeaserValues();
@@ -103,7 +103,7 @@ class FeedsMapperNodeSummaryTestCase extends FeedsMapperTestCase {
     $this->setSettings('syndication', 'FeedsNodeProcessor', array(
       'input_format' => 'plain_text',
     ));
-    $this->importFile('syndication', $this->absolutePath() . '/tests/feeds/node_summary.csv');
+    $this->importFile('syndication', $this->absolutePath() . '/tests/resources/node_summary.csv');
     $this->assertText('Updated 3 nodes');
 
     // Check that text format remains at its previous value.

@@ -91,7 +91,7 @@ class Feedsi18nNodeTestCase extends Feedsi18nTestCase {
 
     // Import csv file. The first item has a language specified (Dutch), the second
     // one has no language specified and should be imported in the processor's language (German).
-    $this->importFile('i18n', $this->absolutePath() . '/tests/feeds/content_i18n.csv');
+    $this->importFile('i18n', $this->absolutePath() . '/tests/resources/content_i18n.csv');
 
     // The first node should be Dutch.
     $node = node_load(1);
@@ -112,7 +112,7 @@ class Feedsi18nNodeTestCase extends Feedsi18nTestCase {
     backdrop_static_reset();
 
     // Import content.
-    $this->importFile('i18n', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('i18n', $this->absolutePath() . '/tests/resources/content.csv');
 
     // Assert that the content has no language assigned.
     for ($i = 1; $i <= 2; $i++) {
@@ -133,7 +133,7 @@ class Feedsi18nNodeTestCase extends Feedsi18nTestCase {
     backdrop_static_reset();
 
     // Import content.
-    $this->importFile('i18n', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('i18n', $this->absolutePath() . '/tests/resources/content.csv');
 
     // Assert that the content has no language assigned.
     for ($i = 1; $i <= 2; $i++) {
