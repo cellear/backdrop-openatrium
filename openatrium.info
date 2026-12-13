@@ -195,5 +195,8 @@ dependencies[] = oa_messages
 dependencies[] = oa_river
 dependencies[] = oa_news
 
-; P3 apps.
+; P3 task 5: media.
+dependencies[] = oa_media
+
+; P3 task 2: comments.
 dependencies[] = oa_comment

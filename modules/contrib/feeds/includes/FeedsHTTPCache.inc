@@ -25,7 +25,8 @@ class FeedsHTTPCache extends BackdropDatabaseCache {
       // A different cache class could be used for the cache_feeds_http bin that
       // does not extend FeedsHTTPCache. In this case, just instantiate the
       // FeedsHTTPCache class.
-      $cache_object = new self($bin);
+      // BackdropDatabaseCache prefixes the bin with "cache_" itself.
+      $cache_object = new self(preg_replace('/^cache_/', '', $bin));
     }
     return $cache_object;
   }
@@ -188,52 +189,81 @@ class FeedsHTTPCache extends BackdropDatabaseCache {
   }
 
   /**
-   * {@inheritdoc}
+   * Clears cache entries and their files (D7 cache API).
+   *
+   * Backdrop's cache classes have no clear(): cache_clear_all() calls
+   * delete(), deletePrefix(), flush() or garbageCollection(), which this
+   * class overrides to remove the cached files too. Kept for callers that
+   * use the D7 signature.
    */
   public function clear($cid = NULL, $wildcard = FALSE) {
     if (empty($cid)) {
-      // Clean up expired cached files.
-      $cache_lifetime = config_get('system.core', 'page_cache_maximum_age');
-
-      // Check if expired cached files should be cleaned up now.
-      if ($cache_lifetime) {
-        $flush_expired = REQUEST_TIME > $cache_lifetime;
+      $this->garbageCollection();
+    }
+    elseif ($wildcard) {
+      if ($cid == '*') {
+        $this->flush();
       }
       else {
-        $flush_expired = TRUE;
+        $this->deletePrefix($cid);
       }
-
-      if ($flush_expired) {
-        // Clear files for which the cache entries are expired.
-        $result = db_select($this->bin)
-          ->fields($this->bin, array('cid'))
-          ->condition('expire', CACHE_PERMANENT, '<>')
-          ->condition('expire', REQUEST_TIME, '<')
-          ->execute()
-          ->fetchAllAssoc('cid');
-        $cids = array_keys($result);
-
-        $this->deleteMultipleFiles($cids);
-      }
+    }
+    elseif (is_array($cid)) {
+      $this->deleteMultiple($cid);
     }
     else {
-      if ($wildcard) {
-        if ($cid == '*') {
-          $this->deleteAllFiles();
-        }
-        else {
-          $this->deleteFilesStartingWith($cid);
-        }
-      }
-      elseif (is_array($cid)) {
-        $this->deleteMultipleFiles($cid);
-      }
-      else {
-        $this->deleteFile($cid);
-      }
+      $this->delete($cid);
     }
+  }
 
-    parent::clear($cid, $wildcard);
+  /**
+   * {@inheritdoc}
+   */
+  public function delete($cid) {
+    $this->deleteFile($cid);
+    parent::delete($cid);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function deleteMultiple(array $cids) {
+    $this->deleteMultipleFiles($cids);
+    parent::deleteMultiple($cids);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function deletePrefix($prefix) {
+    $this->deleteFilesStartingWith($prefix);
+    parent::deletePrefix($prefix);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function flush() {
+    $this->deleteAllFiles();
+    parent::flush();
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Also removes the files of expired cache entries.
+   */
+  public function garbageCollection() {
+    // Clear files for which the cache entries are expired. (D7 waited for
+    // cache_lifetime here; Backdrop has no such setting.)
+    $result = db_select($this->bin)
+      ->fields($this->bin, array('cid'))
+      ->condition('expire', CACHE_PERMANENT, '<>')
+      ->condition('expire', REQUEST_TIME, '<')
+      ->execute()
+      ->fetchAllAssoc('cid');
+    $this->deleteMultipleFiles(array_keys($result));
+    parent::garbageCollection();
   }
 
   /**
