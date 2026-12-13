@@ -85,8 +85,15 @@ class oa_sectionsTeamsWeb extends oa_coreBaseWebTest {
     $this->oaMakeManager($this->insider);
     $this->backdropLogin($this->insider);
 
-    // With one Section Type, node/add/oa-section jumps to it.
-    $this->assertEqual(count(taxonomy_get_tree('section_type')), 1, 'The profile creates one Section Type.');
+    // With one Section Type, node/add/oa-section jumps to it. Apps in the
+    // profile add their own types (e.g. oa_events' Calendar Section): keep
+    // only "Default" for this part.
+    foreach (taxonomy_get_tree('section_type') as $term) {
+      if ($term->name != 'Default') {
+        taxonomy_term_delete($term->tid);
+      }
+    }
+    $this->assertEqual(count(taxonomy_get_tree('section_type')), 1, 'Only the Default Section Type is left.');
     $this->backdropGet('node/' . $this->space->nid);
     $this->backdropGet('node/add/oa-section');
     $this->assertTrue(preg_match('@/node/add/oa-section/\d+$@', $this->getUrl()), 'With one section type the chooser goes straight to its form.');
