@@ -85,7 +85,7 @@ class oa_worktrackerWeb extends oa_coreBaseWebTest {
     $this->assertText('Name');
 
     // Only space members are offered in "Assigned to", plus "Copy for
-    // multiple" when oa_clone is enabled.
+    // multiple".
     $this->assertOption('edit-field-oa-worktracker-assigned-to-und', $this->worker->uid);
     $this->assertOption('edit-field-oa-worktracker-assigned-to-und', $this->pm->uid);
     $this->assertNoOption('edit-field-oa-worktracker-assigned-to-und', $this->outsider->uid);
@@ -161,6 +161,42 @@ class oa_worktrackerWeb extends oa_coreBaseWebTest {
     $this->assertFalse(db_query("SELECT COUNT(*) FROM {message} WHERE type = 'oa_comment'")->fetchField(), 'No generic comment message is created for tasks.');
     $message = message_load(reset($mids));
     $this->assertEqual($message->field_oa_comment_ref[LANGUAGE_NONE][0]['target_id'], db_query('SELECT cid FROM {comment} WHERE nid = :nid', array(':nid' => $task->nid))->fetchField(), 'The message references the comment.');
+  }
+
+  /**
+   * "Copy for multiple": one Task per assignee, copied with oa_clone.
+   */
+  public function testCopyForMultiple() {
+    $third = $this->backdropCreateUser();
+    og_group('node', $this->space, array('entity' => $third));
+    $this->backdropLogin($this->pm);
+    $this->backdropGet('node/' . $this->space->nid);
+    $this->backdropGet('node/add/oa-worktracker-task');
+    $this->assertOption('edit-field-oa-worktracker-assigned-to-und', '_multiple');
+    $this->assertFieldByName('oa_worktracker_assigned_to_multiple[]');
+    $this->backdropPost(NULL, array(
+      'title' => 'Sign the form',
+      'oa_section_ref[' . LANGUAGE_NONE . ']' => $this->section->nid,
+      'field_oa_worktracker_assigned_to[' . LANGUAGE_NONE . ']' => '_multiple',
+      'oa_worktracker_assigned_to_multiple[]' => array($this->worker->uid, $third->uid),
+      'body[' . LANGUAGE_NONE . '][0][value]' => 'Both of you, please.',
+    ), t('Publish'));
+    $this->assertText('Created 2 Tasks in total.');
+
+    $nids = db_query('SELECT nid FROM {node} WHERE title = :title ORDER BY nid', array(':title' => 'Sign the form'))->fetchCol();
+    $this->assertEqual(count($nids), 2, 'Two Tasks were created.');
+    $assignees = array();
+    foreach ($nids as $nid) {
+      $task = node_load($nid, NULL, TRUE);
+      $assignees[] = $task->field_oa_worktracker_assigned_to[LANGUAGE_NONE][0]['target_id'];
+      $this->assertEqual($task->{OA_SPACE_FIELD}[LANGUAGE_NONE][0]['target_id'], $this->space->nid, 'The copy is in the space.');
+      $this->assertEqual($task->oa_section_ref[LANGUAGE_NONE][0]['target_id'], $this->section->nid, 'The copy is in the section.');
+      $this->assertEqual($task->field_oa_worktracker_task_status[LANGUAGE_NONE][0]['value'], 'open', 'The copy is Open.');
+    }
+    sort($assignees);
+    $expected = array($this->worker->uid, $third->uid);
+    sort($expected);
+    $this->assertEqual($assignees, $expected, 'Each assignee has their own Task.');
   }
 
   /**

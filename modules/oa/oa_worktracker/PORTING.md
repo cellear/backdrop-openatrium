@@ -60,8 +60,8 @@ this module is the unmodified Drupal 7 code.
   D7 Entity API; this module carries a port in `plugins/content_types/`.
 - Form alters read field languages from the widgets (`#language`); Backdrop
   forms have `langcode`, not `language`.
-- "Copy for multiple" needs oa_clone (P3 task 9): until it is enabled the
-  option isn't offered.
+- "Copy for multiple" copies Tasks with oa_clone (a dependency, as in D7);
+  `testCopyForMultiple` covers it.
 - The comment_alter diff theme override renders its table with
   `backdrop_render()` (D7 passed render-array keys to `theme('table')`).
 - `hook_node_view()` themes the author account (Backdrop nodes have no

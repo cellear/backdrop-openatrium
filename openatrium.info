@@ -217,10 +217,6 @@ dependencies[] = oa_wiki
 dependencies[] = oa_angular
 dependencies[] = oa_files
 
-; P3 task 8: work tracker (oa_clone, task 9, goes before it once on main).
-dependencies[] = comment_alter
-dependencies[] = oa_worktracker
-
 ; P3 task 10: search, wizard, site map.
 dependencies[] = oa_wizard
 dependencies[] = oa_search
@@ -263,3 +259,7 @@ dependencies[] = oa_markdown
 dependencies[] = oa_subspaces
 dependencies[] = clone
 dependencies[] = oa_clone
+
+; P3 task 8: work tracker (needs oa_clone for "Copy for multiple").
+dependencies[] = comment_alter
+dependencies[] = oa_worktracker

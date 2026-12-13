@@ -22,6 +22,7 @@ dependencies[] = media
 dependencies[] = options
 dependencies[] = message
 dependencies[] = node
+dependencies[] = oa_clone
 dependencies[] = oa_core
 dependencies[] = oa_layouts
 dependencies[] = oa_media

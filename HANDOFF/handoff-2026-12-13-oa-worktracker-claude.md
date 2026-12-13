@@ -28,3 +28,8 @@ Open / for later tasks:
 - Any CTools pane on a group content page now has a working comment form
   (PR 71/72).
 - Not ported: oa_worktracker_duedate (legacy/).
+
+## Update: oa_clone landed
+- Merged main after PR 33 (oa_subspaces + oa_clone). oa_worktracker now depends on oa_clone and sits after it in openatrium.info.
+- New `testCopyForMultiple` (one Task per assignee via oa_clone); oa_worktrackerWeb 180/0.
+- All 45 openatrium-profile oa_* classes: 0 fails (exceptions only the known views numeric filter ones in OpenAtriumAccess*/oa_usersWebTest).
