@@ -1,0 +1,535 @@
+<?php
+
+/**
+ * @file
+ * Provides an API to match selectors with a color configuration.
+ *
+ * Ported from Drupal 7 colors 7.x-1.0-rc1 (as shipped in Open Atrium
+ * 7.x-2.652, with its og and entityreference-taxonomy patches). See
+ * PORTING.md. CTools is no longer needed: integration files are included by
+ * colors_include_api() and generated CSS is stored in public://colors/.
+ * D7 variables (colors_TYPE_enabled, colors_weight_TYPE,
+ * colors_process_order_enabled) are keys of the colors.settings config; use
+ * colors_variable_get() and colors_variable_set().
+ */
+
+/**
+ * Implements hook_config_info().
+ */
+function colors_config_info() {
+  $prefixes['colors.settings'] = array(
+    'label' => t('Colors settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Reads a Colors setting (a D7 variable name, such as colors_node_type_enabled).
+ */
+function colors_variable_get($name, $default = NULL) {
+  $value = config_get('colors.settings', $name);
+  return isset($value) ? $value : $default;
+}
+
+/**
+ * Saves a Colors setting (a D7 variable name, such as colors_node_type_enabled).
+ */
+function colors_variable_set($name, $value) {
+  config_set('colors.settings', $name, $value);
+}
+
+/**
+ * Returns the entity type and bundle of an entity passed to the hooks.
+ *
+ * Callers such as FullCalendar set ->entity_type (and ->bundle) on the
+ * entity, as in D7; Backdrop entity objects also know their own.
+ */
+function colors_entity_type_bundle($entity) {
+  $type = isset($entity->entity_type) ? $entity->entity_type : NULL;
+  $bundle = isset($entity->bundle) && is_string($entity->bundle) ? $entity->bundle : NULL;
+  if ($entity instanceof EntityInterface) {
+    $type = $type ? $type : $entity->entityType();
+    $bundle = $bundle ? $bundle : $entity->bundle();
+  }
+  return array($type, $bundle);
+}
+
+/**
+ * Implements hook_menu().
+ */
+function colors_menu() {
+  $items = array();
+
+  $base = array(
+    'file' => 'colors.admin.inc',
+    'file path' => backdrop_get_path('module', 'colors') . '/includes',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('colors_admin_settings'),
+    'access arguments' => array('administer site configuration'),
+  );
+
+  $items['admin/config/user-interface/colors'] = array(
+    'title' => 'Colors',
+    'description' => 'Adjust Colors settings.',
+    'type' => MENU_NORMAL_ITEM,
+  ) + $base;
+
+  $items['admin/config/user-interface/colors/settings'] = array(
+    'title' => 'Settings',
+    'type' => MENU_DEFAULT_LOCAL_TASK,
+    'weight' => -10,
+  ) + $base;
+
+  // Create a local task for each plugin.
+  colors_include_api();
+  foreach (module_implements('colors_info') as $module) {
+    // Because a module can provide more than one color type, the first becomes
+    // the default, and the rest are secondary tabs.
+    $first = TRUE;
+    foreach (module_invoke($module, 'colors_info') as $type => $info) {
+      if ($first) {
+        $items["admin/config/user-interface/colors/$module"] = array(
+          'title' => backdrop_ucfirst($module),
+          'page arguments' => array('colors_generate_settings_form', $type),
+          'type' => MENU_LOCAL_TASK,
+        ) + $base;
+      }
+
+      $items["admin/config/user-interface/colors/$module/$type"] = array(
+        'title' => $info['title'],
+        'page arguments' => array('colors_generate_settings_form', $type),
+        'type' => $first ? MENU_DEFAULT_LOCAL_TASK : MENU_LOCAL_TASK,
+      ) + $base;
+
+      $first = FALSE;
+    }
+  }
+
+  return $items;
+}
+
+/**
+ * Implements hook_theme().
+ */
+function colors_theme() {
+  return array(
+    'colors_admin_settings' => array(
+      'render element' => 'form',
+      'file' => 'includes/colors.admin.inc',
+    ),
+  );
+}
+
+/**
+ * Implements hook_help().
+ */
+function colors_help($path, $arg) {
+  switch ($path) {
+    case 'admin/help#colors':
+      return '<p>' . t('You can configure colors for your events based on taxonomy terms, node types, etc. on the <a href="@link">Colors administration page</a>.', array('@link' => url('admin/config/user-interface/colors'))) . '</p>';
+  }
+}
+
+/**
+ * Includes all Colors API plugins.
+ *
+ * Replaces D7's ctools_plugin_api_include(): for each module implementing
+ * hook_colors_api() with a compatible 'api' version, includes
+ * PATH/MODULE.colors.inc. Colors' own integrations for node, user, taxonomy
+ * and og are included when colors.module loads (see the end of this file),
+ * so that module_implements() always sees them.
+ *
+ * @return array
+ *   The files included, keyed by module.
+ */
+function colors_include_api() {
+  $included = &backdrop_static(__FUNCTION__);
+  if (!isset($included)) {
+    $included = array();
+    foreach (module_implements('colors_api') as $module) {
+      $info = module_invoke($module, 'colors_api');
+      if (empty($info['path']) || !isset($info['api'])) {
+        continue;
+      }
+      if (version_compare($info['api'], colors_api_minimum_version(), '<') || version_compare($info['api'], colors_api_version(), '>')) {
+        continue;
+      }
+      $file = BACKDROP_ROOT . '/' . $info['path'] . '/' . $module . '.colors.inc';
+      if (is_file($file)) {
+        require_once $file;
+        $included[$module] = $file;
+      }
+    }
+  }
+  return $included;
+}
+
+/**
+ * Returns the integrations Colors provides on behalf of other modules.
+ */
+function colors_builtin_integrations() {
+  return array('node', 'user', 'taxonomy', 'og');
+}
+
+/**
+ * Declares the current Colors API version.
+ */
+function colors_api_version() {
+  return '1';
+}
+
+/**
+ * Declares the minimum Colors API version.
+ */
+function colors_api_minimum_version() {
+  return '1';
+}
+
+/**
+ * Gets an array of all the selectors.
+ *
+ * @return
+ *   Array containing all the selectors.
+ */
+function colors_get_selectors() {
+  return db_select('colors', 'c')
+    ->fields('c', array('selector'))
+    ->execute()
+    ->fetchAllAssoc('selector', PDO::FETCH_ASSOC);
+}
+
+/**
+ * Gets the color of a given selector.
+ *
+ * @param $selector
+ *   The name of the selector.
+ * @param $module
+ *   The name of the module.
+ * @param $default
+ *   If this function is being called for the default selector.
+ *
+ * @return
+ *   Color configuration for the giving selector, or the default.
+ */
+function colors_get_colors($selector, $module = 'colors', $default = FALSE) {
+  $result = db_select('colors', 'c')
+    ->fields('c', array('color'))
+    ->condition('selector', $selector)
+    ->execute()
+    ->fetchField();
+
+  if (!empty($result)) {
+    return unserialize($result);
+  }
+
+  if (!$default) {
+    return colors_get_colors($module . '_default', $module, TRUE);
+  }
+  return NULL;
+}
+
+/**
+ * Checks if there is a color configuration for this selector.
+ *
+ * @param $selector
+ *   The name of the selector.
+ *
+ * @return
+ *   TRUE if the selector has a color configuration
+ *   FALSE if the selector doesn't have a color configuration
+ */
+function colors_colors_exist($selector) {
+  $result = db_select('colors', 'c')
+    ->fields('c', array('color'))
+    ->condition('selector', $selector)
+    ->execute()
+    ->fetchField();
+
+  return (!empty($result));
+}
+
+/**
+ * Gets all the color configurations of a given module.
+ *
+ * @param $module
+ *   The name of the given module.
+ *
+ * @return
+ *   Color configuration for the selectors created by the given module.
+ */
+function colors_get_module_colors($module) {
+  return array_map('unserialize',
+    db_select('colors', 'c')
+      ->fields('c', array('selector', 'color'))
+      ->condition('module', $module)
+      ->execute()
+      ->fetchAllKeyed()
+  );
+}
+
+/**
+ * Sets the color configuration for a given selector.
+ *
+ * @param $selector
+ *   The name of the selector.
+ * @param $color
+ *   The updated color configuration.
+ */
+function colors_set_colors($selector, $color, $module = 'colors') {
+  db_merge('colors')
+    ->key(array('selector' => $selector))
+    ->fields(array(
+      'color' => serialize($color),
+      'module' => $module,
+    ))
+    ->execute();
+}
+
+/**
+ * Deletes a selector.
+ *
+ * @param $selector
+ *   The selector to remove.
+ */
+function colors_delete_selector($selector) {
+  db_delete('colors')
+    ->condition('selector', $selector)
+    ->execute();
+}
+
+/**
+ * Deletes all the selectors from a specfic module.
+ *
+ * @param $module
+ *   The module the selectors should be removed from.
+ */
+function colors_delete_selectors($module) {
+  db_delete('colors')
+    ->condition('module', $module)
+    ->execute();
+}
+
+/**
+ * Renames a given selector.
+ *
+ * @param $oldselector
+ *   The name of the given selector.
+ * @param $newselector
+ *   The new name for the selector.
+ */
+function colors_rename_selector($old_selector, $new_selector) {
+  db_update('colors')
+    ->fields(array(
+      'selector' => $new_selector,
+    ))
+    ->condition('selector', $old_selector)
+    ->execute();
+}
+
+/**
+ * Gets all the color options.
+ *
+ * @return
+ *   Array containing all the possible colorable features.
+ */
+function colors_get_color_options($module = 'colors') {
+  return array_keys(colors_invoke($module, 'colors_get_color_mapping'));
+}
+
+/**
+ * Implements hook_colors_get_color_mapping().
+ *
+ * Gets the color configuration mapping.
+ *
+ * @return
+ *   Mapping between the colorable features and the CSS input.
+ */
+function colors_colors_get_color_mapping() {
+  return array(
+    'background' => 'background-color',
+    'text' =>  'color',
+    'border' => 'border-color',
+  );
+}
+
+/**
+ * Returns the URI of the generated CSS file for a caller.
+ */
+function colors_css_uri($caller) {
+  return 'public://colors/' . preg_replace('/[^a-z0-9_]+/i', '_', $caller) . '.css';
+}
+
+/**
+ * Retrieves or generates a CSS file with a given module's selector.
+ *
+ * @param string $caller
+ *   A module that implements hook_colors_build_selector().
+ *
+ * @return string
+ *   The URI of the generated CSS (D7 returned a CTools-managed file URI).
+ */
+function colors_create_css($caller) {
+  $filename = colors_css_uri($caller);
+  if (!file_exists($filename)) {
+    colors_include_api();
+    $css = array();
+    $delta = 0;
+    foreach (module_invoke_all('colors_info') as $module => $info) {
+      if (!colors_variable_get('colors_' . $module . '_enabled', FALSE)) {
+        continue;
+      }
+      $weight = colors_variable_get('colors_weight_' . $module, $delta - 100);
+      if (!isset($css[$weight])) {
+        $css[$weight] = '';
+      }
+      foreach (colors_get_module_colors($module) as $selector => $colors) {
+        $css[$weight] .= colors_build_css($selector, $colors, $caller);
+      }
+      $delta++;
+    }
+    ksort($css);
+    $directory = 'public://colors';
+    file_prepare_directory($directory, FILE_CREATE_DIRECTORY | FILE_MODIFY_PERMISSIONS);
+    if (!file_unmanaged_save_data(implode("\n", $css), $filename, FILE_EXISTS_REPLACE)) {
+      watchdog('colors', 'Could not write %file.', array('%file' => $filename), WATCHDOG_ERROR);
+    }
+  }
+  return $filename;
+}
+
+/**
+ * Builds a CSS string based on a selector and a color configuration.
+ *
+ * @param $selector
+ *   The selector used to build the CSS string.
+ * @param $colors
+ *   The color configuration used to build the CSS string.
+ *
+ * @return
+ *   The constructed CSS string.
+ */
+function colors_build_css($selector, $colors, $module = 'colors', $default_colors = array()) {
+  // Fetch color mapping.
+  $color_mapping = colors_invoke($module, 'colors_get_color_mapping');
+
+  if (empty($colors)) {
+    if (empty($default_colors)) {
+      return '';
+    }
+    $colors = $default_colors;
+  }
+
+  // Rewrite the selector if needed
+  $css = colors_invoke($module, 'colors_build_selector', backdrop_html_class($selector));
+  $css .= ' {';
+  foreach ($colors as $option => $color) {
+    // D7 ran the CSS through ctools_css_filter(); accept only plain color
+    // values (hex, color names, rgb()/hsl()) so nothing else reaches the CSS.
+    if (isset($color_mapping[$option]) && preg_match('/^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([0-9.,%\s]+\))$/i', trim($color))) {
+      $css .= $color_mapping[$option] . ': ' . $color . ';';
+    }
+  }
+  $css .= ' } ';
+
+  return $css;
+}
+
+/**
+ * Implements hook_colors_build_selector().
+ *
+ * Builds a selector string.
+ *
+ * @param $class
+ *   Class name used for the new selector string.
+ *
+ * @return
+ *   The built selector.
+ */
+function colors_colors_build_selector($class) {
+  return $class;
+}
+
+/**
+ * Loads a farbtastic colorpicker.
+ */
+function colors_load_colorpicker() {
+  return array(
+    'color_picker' => array(
+      '#prefix' => '<div id="colors-colorpicker">',
+      '#suffix' => '</div>',
+      '#attached' => array(
+        // CSS and JS for Farbtastic color picker.
+        'library' => array(array('system', 'farbtastic')),
+        // JS for our Farbtastic integration.
+        'js' => array(backdrop_get_path('module', 'colors') . '/js/colors.admin.js'),
+      ),
+    ),
+  );
+}
+
+/**
+ * Wrapper function for module_invoke() providing a fallback.
+ *
+ * @param $module
+ *   The name of the module.
+ * @param $hook
+ *   The name of the hook to invoke.
+ *
+ * @return
+ *   The return value of the hook implementation.
+ */
+function colors_invoke($module, $hook) {
+  $args = func_get_args();
+  if ($module != 'colors' && !module_hook($module, $hook)) {
+    $args[0] = 'colors';
+  }
+  return call_user_func_array('module_invoke', $args);
+}
+
+/**
+ * Removes the generated CSS file, optionally recreating it.
+ */
+function colors_css_clear() {
+  foreach (module_implements('colors_rebuild') as $module) {
+    file_unmanaged_delete(colors_css_uri($module));
+    if (module_invoke($module, 'colors_rebuild')) {
+      colors_create_css($module);
+    }
+  }
+}
+
+/**
+ * Wrapper function for colors_set_colors()
+ *
+ * @todo Remove when border and color are exposed.
+ */
+function _colors_set_colors($classes, $module = 'colors', $background = '#000000', $border = '#000000', $text = '#ffffff') {
+  $border = $background;
+  $colors = array(
+    'background' => $background,
+    'border' => $border,
+    'text' => $text,
+  );
+  colors_set_colors($classes, $colors, $module);
+}
+
+/**
+ * Implements hook_flush_caches().
+ */
+function colors_flush_caches() {
+  colors_css_clear();
+  return array();
+}
+
+// Colors' own integrations, on behalf of other modules (D7 declared
+// node_colors_api() etc. here and let CTools include the files). Loading them
+// with this file keeps hook_colors_info() and hook_colors_classes()
+// implementations visible to module_implements() on every request. They are
+// loaded whether or not the module is enabled (module_implements() ignores
+// disabled modules), because during module_enable() Colors may load before
+// the module it integrates with.
+foreach (colors_builtin_integrations() as $colors_module) {
+  require_once __DIR__ . '/includes/' . $colors_module . '.colors.inc';
+}
+unset($colors_module);

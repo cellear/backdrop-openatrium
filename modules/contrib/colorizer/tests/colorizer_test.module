@@ -1,0 +1,25 @@
+<?php
+/**
+ * @file
+ * Test module for Colorizer.
+ */
+
+/**
+ * Implements hook_system_theme_info().
+ */
+function colorizer_test_system_theme_info() {
+  $themes['colorizer_test_theme'] = backdrop_get_path('module', 'colorizer') . '/tests/colorizer_test_theme/colorizer_test_theme.info';
+  return $themes;
+}
+
+/**
+ * Implements hook_colorizer_instance_alter().
+ *
+ * Like oa_appearance does per space, switch to another instance name when
+ * the 'colorizer_test_instance' state is set.
+ */
+function colorizer_test_colorizer_instance_alter(&$instance) {
+  if ($alt = state_get('colorizer_test_instance', '')) {
+    $instance = $alt;
+  }
+}

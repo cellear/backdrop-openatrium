@@ -1,0 +1,1750 @@
+<?php
+
+/**
+ * @file
+ * Give each group its own system controlled vocabularies.
+ *
+ * Backdrop port of og_vocab 7.x-1.2 (with Open Atrium's patches). Backdrop
+ * vocabularies are config items keyed by machine name, so every "$vid" in
+ * this module's API, tables and form element keys is a vocabulary machine
+ * name. Callers that passed $vocabulary->vid on D7 pass
+ * $vocabulary->machine_name, and terms carry it in $term->vocabulary.
+ * See PORTING.md.
+ */
+
+/**
+ * OG-vocab default field name.
+ */
+define('OG_VOCAB_FIELD', 'og_vocabulary');
+
+/**
+ * Implements hook_config_info().
+ */
+function og_vocab_config_info() {
+  $prefixes['og_vocab.settings'] = array(
+    'label' => t('OG vocabulary settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Implements hook_autoload_info().
+ */
+function og_vocab_autoload_info() {
+  return array(
+    'OgVocab' => 'includes/og_vocab.og_vocab.inc',
+    'OgVocabException' => 'includes/og_vocab.exception.inc',
+    'OgVocabBehaviorHandler' => 'plugins/behavior/OgVocabBehaviorHandler.class.php',
+  );
+}
+
+/**
+ * Implements hook_menu().
+ */
+function og_vocab_menu() {
+  $items = array();
+
+  // Add our own autocomplete callback to pass also the group and
+  // vocabulary info.
+  $items['og-vocab/autocomplete/single/%og_vocab'] = array(
+    'title' => 'Entity Reference Autocomplete',
+    'description' => 'Autocomplete a reference for the vocabulary and the group',
+    'page callback' => 'og_vocab_autocomplete_callback',
+    'page arguments' => array(2, 3),
+    'access callback' => TRUE,
+    'type' => MENU_CALLBACK,
+    'delivery callback' => 'backdrop_json_deliver',
+  );
+  $items['og-vocab/autocomplete/tags/%og_vocab'] = array(
+    'title' => 'Entity Reference Autocomplete',
+    'description' => 'Autocomplete a reference for the vocabulary and the group',
+    'page callback' => 'og_vocab_autocomplete_callback',
+    'page arguments' => array(2, 3),
+    'access callback' => TRUE,
+    'type' => MENU_CALLBACK,
+    'delivery callback' => 'backdrop_json_deliver',
+  );
+
+  $items['admin/config/group/og-vocab'] = array(
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('og_vocab_admin_settings'),
+    'title' => 'OG vocabulary settings',
+    'access arguments' => array('administer group'),
+    'description' => 'OG vocabulary module settings.',
+    'file' => 'includes/og_vocab.admin.inc',
+  );
+
+  return $items;
+}
+
+/**
+ * Menu loader; Load an OG vocab entity.
+ */
+function og_vocab_load($id) {
+  return is_numeric($id) ? entity_load('og_vocab', $id) : FALSE;
+}
+
+/**
+ * Implements hook_menu_alter().
+ *
+ * Copy the taxonomy admin pages to group/%/%/admin/taxonomy, with group
+ * access. Backdrop names the D7 "edit" vocabulary page "configure"; the
+ * group pages offer both.
+ */
+function og_vocab_menu_alter(&$callbacks) {
+  // Array keyed by the group path suffix, and the original Backdrop path as
+  // the value.
+  $items = array(
+    'taxonomy' => 'taxonomy',
+    'taxonomy/add' => 'taxonomy/add',
+    'taxonomy/%taxonomy_vocabulary' => 'taxonomy/%taxonomy_vocabulary',
+    'taxonomy/%taxonomy_vocabulary/list' => 'taxonomy/%taxonomy_vocabulary/list',
+    'taxonomy/%taxonomy_vocabulary/edit' => 'taxonomy/%taxonomy_vocabulary/configure',
+    'taxonomy/%taxonomy_vocabulary/configure' => 'taxonomy/%taxonomy_vocabulary/configure',
+    'taxonomy/%taxonomy_vocabulary/add' => 'taxonomy/%taxonomy_vocabulary/add',
+  );
+
+  $path = backdrop_get_path('module', 'taxonomy');
+  foreach ($items as $key => $original) {
+    $item_path = 'group/%/%/admin/' . $key;
+    $original_path = 'admin/structure/' . $original;
+    if (!isset($callbacks[$original_path])) {
+      continue;
+    }
+
+    $callback = $callbacks[$original_path];
+    $has_vocabulary = strpos($key, '%taxonomy_vocabulary') !== FALSE;
+
+    // The vocabulary is argument 3 of the original path, and 5 of ours.
+    foreach (array('page arguments', 'title arguments') as $property) {
+      if (!empty($callback[$property])) {
+        foreach ($callback[$property] as $i => $argument) {
+          if ($argument === 3) {
+            $callback[$property][$i] = 5;
+          }
+        }
+      }
+    }
+
+    if ($key == 'taxonomy') {
+      // Backdrop's overview is a page listing every vocabulary the user has
+      // site-wide access to; list the group's vocabularies instead.
+      $callback['page callback'] = 'og_vocab_group_vocabularies_page';
+      $callback['page arguments'] = array(1, 2);
+      $callback['file'] = 'includes/og_vocab.pages.inc';
+      $callback['file path'] = backdrop_get_path('module', 'og_vocab');
+    }
+    elseif (isset($callback['page callback'])) {
+      // Grant the group's taxonomy permissions for the page's vocabulary
+      // while the core page or form runs.
+      $callback['page arguments'] = array_merge(array(1, 2, $callback['page callback']), isset($callback['page arguments']) ? $callback['page arguments'] : array());
+      $callback['page callback'] = 'og_vocab_group_admin_page';
+      $callback += array('file path' => $path);
+    }
+
+    $callback['access callback'] = 'og_vocab_vocabulary_access';
+    $callback['access arguments'] = array(1, 2, 'administer taxonomy');
+    if ($has_vocabulary) {
+      $callback['access arguments'][] = 5;
+    }
+    if (isset($callback['file']) && !isset($callback['file path'])) {
+      $callback['file path'] = $path;
+    }
+
+    $callbacks[$item_path] = $callback;
+  }
+
+  // The group "taxonomy" item is a normal page, not a default local task.
+  $callbacks['group/%/%/admin/taxonomy/%taxonomy_vocabulary/edit']['type'] = MENU_CALLBACK;
+
+  // Change the access callbacks of term edit and delete, and grant the group
+  // permissions while their forms run.
+  foreach (array('edit' => 'og_vocab_taxonomy_term_edit_access', 'delete' => 'og_vocab_taxonomy_term_delete_access') as $op => $access_callback) {
+    $term_path = "taxonomy/term/%taxonomy_term/$op";
+    if (!isset($callbacks[$term_path])) {
+      continue;
+    }
+    $callbacks[$term_path]['access callback'] = $access_callback;
+    $callbacks[$term_path]['access arguments'] = array(2);
+    $callbacks[$term_path]['page arguments'] = array_merge(array($callbacks[$term_path]['page callback']), $callbacks[$term_path]['page arguments']);
+    $callbacks[$term_path]['page callback'] = 'og_vocab_term_admin_page';
+    $callbacks[$term_path] += array('file path' => $path);
+  }
+
+  if (config_get('og_vocab.settings', 'term_page_access')) {
+    $callbacks['taxonomy/term/%taxonomy_term']['access callback'] = 'og_vocab_term_page_access';
+    $callbacks['taxonomy/term/%taxonomy_term']['access arguments'] = array(2);
+
+    $callbacks['taxonomy/term/%taxonomy_term/feed']['access callback'] = 'og_vocab_term_page_access';
+    $callbacks['taxonomy/term/%taxonomy_term/feed']['access arguments'] = array(2);
+  }
+}
+
+/**
+ * Page callback wrapper for the group copies of the taxonomy admin pages.
+ *
+ * Backdrop's taxonomy pages and forms check site-wide permissions such as
+ * "edit terms in VOCABULARY" internally. Grant the current user the ones that
+ * its group permissions give for the vocabulary, for this request only, then
+ * run the original page callback.
+ */
+function og_vocab_group_admin_page($group_type, $gid, $page_callback) {
+  $args = array_slice(func_get_args(), 3);
+  foreach ($args as $arg) {
+    if ($arg instanceof TaxonomyVocabulary) {
+      og_vocab_grant_vocabulary_permissions($arg->machine_name, array($group_type . '_' . $gid => (object) array('group_type' => $group_type, 'gid' => $gid)));
+    }
+  }
+  return call_user_func_array($page_callback, $args);
+}
+
+/**
+ * Page callback wrapper for the term edit and delete pages.
+ *
+ * @see og_vocab_group_admin_page()
+ */
+function og_vocab_term_admin_page($page_callback) {
+  $args = array_slice(func_get_args(), 1);
+  foreach ($args as $arg) {
+    if ($arg instanceof TaxonomyTerm) {
+      og_vocab_grant_vocabulary_permissions($arg->vocabulary);
+    }
+  }
+  return call_user_func_array($page_callback, $args);
+}
+
+/**
+ * Grant the current user, for this request, the site-wide taxonomy
+ * permissions on a vocabulary that its group permissions give it.
+ *
+ * Group "administer taxonomy" gives create, edit and delete; "edit terms"
+ * gives edit; "delete terms" gives delete.
+ *
+ * @param string $vid
+ *   The vocabulary machine name.
+ * @param array $relations
+ *   (optional) The group relations to check, as returned by
+ *   og_vocab_relation_get(). Defaults to all the vocabulary's groups.
+ */
+function og_vocab_grant_vocabulary_permissions($vid, $relations = NULL) {
+  global $user;
+  if (!isset($relations)) {
+    $relations = og_vocab_relation_get($vid);
+  }
+
+  $grant = array();
+  foreach ($relations as $relation) {
+    if (og_user_access($relation->group_type, $relation->gid, 'administer taxonomy')) {
+      $grant += array_flip(array('create', 'edit', 'delete'));
+    }
+    if (og_user_access($relation->group_type, $relation->gid, 'edit terms')) {
+      $grant['edit'] = TRUE;
+    }
+    if (og_user_access($relation->group_type, $relation->gid, 'delete terms')) {
+      $grant['delete'] = TRUE;
+    }
+  }
+  if (!$grant) {
+    return;
+  }
+
+  // Prime user_access()'s static cache, then add the permissions to it.
+  user_access('access content');
+  $perm = &backdrop_static('user_access');
+  foreach (array_keys($grant) as $op) {
+    $perm[$user->uid][] = "$op terms in $vid";
+  }
+}
+
+/**
+ * Determine access to term page if term belongs to a vocabulary owned by
+ * OG-vocab.
+ *
+ * @param TaxonomyTerm $term
+ *   The taxonomy term object.
+ */
+function og_vocab_term_page_access($term) {
+  if (!user_access('access content')) {
+    return FALSE;
+  }
+
+  $relations = og_vocab_relation_get($term->vocabulary);
+  // If term doesn't belong to OG-vocab, allow access.
+  if (!$relations) {
+    return TRUE;
+  }
+
+  foreach ($relations as $relation) {
+    // Check if user has access to the group.
+    $group = entity_load($relation->group_type, $relation->gid);
+    if ($group && entity_access('view', $relation->group_type, $group)) {
+      return TRUE;
+    }
+  }
+  return FALSE;
+}
+
+/**
+ * Implements hook_og_ui_get_group_admin().
+ */
+function og_vocab_og_ui_get_group_admin($group_type, $gid) {
+  $items = array();
+  if (og_user_access($group_type, $gid, 'administer taxonomy')) {
+    $items['taxonomy'] = array(
+      'title' => t('Taxonomy'),
+      'description' => t('Show vocabularies related to this group.'),
+      'href' => 'admin/taxonomy',
+    );
+  }
+
+  return $items;
+}
+
+/**
+ * Implements hook_og_permission().
+ */
+function og_vocab_og_permission() {
+  $permissions = array(
+    'administer taxonomy' => array(
+      'title' => t('Administer vocabularies and terms'),
+    ),
+    'edit terms' => array(
+      'title' => t('Edit terms in group'),
+    ),
+    'delete terms' => array(
+      'title' => t('Delete terms in group'),
+    ),
+  );
+  return $permissions;
+}
+
+/**
+ * Implements hook_entity_info().
+ */
+function og_vocab_entity_info() {
+  $items['og_vocab'] = array(
+    'label' => t('OG vocab'),
+    'label callback' => 'og_vocab_label',
+    'uri callback' => 'og_vocab_uri',
+    'controller class' => 'EntityPlusController',
+    'entity class' => 'OgVocab',
+    'base table' => 'og_vocab',
+    'fieldable' => FALSE,
+    'entity keys' => array(
+      'id' => 'id',
+      'label' => FALSE,
+    ),
+    'bundles' => array(
+      'og_vocab' => array(
+        'label' => t('OG vocab'),
+      ),
+    ),
+    'module' => 'og_vocab',
+  );
+
+  return $items;
+}
+
+/**
+ * Label callback.
+ *
+ * Return the taxonomy name for privleged users, otherwise the OG vocab ID.
+ */
+function og_vocab_label($og_vocab) {
+  foreach (og_vocab_relation_get($og_vocab->vid) as $relation) {
+    if (og_user_access($relation->group_type, $relation->gid, 'administer taxonomy')) {
+      $entity_info = entity_get_info($og_vocab->entity_type);
+      $vocab = taxonomy_vocabulary_load($og_vocab->vid);
+      $params = array(
+        '@id' => $og_vocab->id,
+        '@bundle' => $entity_info['bundles'][$og_vocab->bundle]['label'],
+        '@name' => $vocab->name,
+      );
+      return t('@bundle bundle in @name vocabulary (OG Vocabulary ID @id)', $params);
+    }
+  }
+  return t('OG Vocabulary ID @id', array('@id' => $og_vocab->id));
+}
+
+/**
+ * URI callback.
+ *
+ * Return the link of admin/structure/taxonomy for privileged users,
+ * otherwise the group's admin link. If user can't access any of these,
+ * return nothing.
+ */
+function og_vocab_uri($og_vocab) {
+  $url = array();
+
+  $vocab = taxonomy_vocabulary_load($og_vocab->vid);
+  if (user_access('administer taxonomy')) {
+    // URL to taxonomy administration (Backdrop: "configure", D7: "edit").
+    $url = array(
+      'path' => "admin/structure/taxonomy/$vocab->machine_name/configure",
+    );
+  }
+  elseif ($relation = og_vocab_relation_owner_get($og_vocab->vid)) {
+    if (og_user_access($relation->group_type, $relation->gid, 'administer taxonomy')) {
+      // URL to taxonomy administration in the group context.
+      $url = array(
+        'path' => "group/$relation->group_type/$relation->gid/admin/taxonomy/$vocab->machine_name/edit",
+      );
+    }
+  }
+
+  if ($url) {
+    $entity_type = $og_vocab->entity_type;
+    $bundle = $og_vocab->bundle;
+    $url['options']['fragment'] = backdrop_clean_css_identifier("og-vocab-$entity_type-$bundle");
+  }
+
+  return $url;
+}
+
+/**
+ * Helper to create an OG vocab entity (not saved).
+ *
+ * @param string $vid
+ *   The vocabulary machine name.
+ */
+function og_vocab_create_og_vocab($vid, $entity_type, $bundle, $field_name = OG_VOCAB_FIELD, $settings = array()) {
+  $values = array(
+    'vid' => $vid,
+    'entity_type' => $entity_type,
+    'bundle' => $bundle,
+    'field_name' => $field_name,
+    'settings' => $settings,
+  );
+
+  $values['settings'] += array(
+    'required' => FALSE,
+    'widget_type' => 'options_select',
+    'cardinality' => FIELD_CARDINALITY_UNLIMITED,
+  );
+
+  return entity_create('og_vocab', $values);
+}
+
+/**
+ * Get OG vocabulary settings by vocabulary machine name.
+ */
+function og_vocab_load_og_vocab($vid, $entity_type, $bundle, $field_name = NULL, $defaults = FALSE) {
+  $query = db_select('og_vocab', 'ov')
+    ->fields('ov', array('id'))
+    ->condition('vid', $vid)
+    ->condition('entity_type', $entity_type)
+    ->condition('bundle', $bundle)
+    ->orderBy('id')
+    ->range(0, 1);
+
+  if (!empty($field_name)) {
+    $query->condition('field_name', $field_name);
+  }
+
+  $id = $vid !== '' && $vid !== NULL ? $query->execute()->fetchField() : FALSE;
+
+  if (!$id) {
+    if (!$defaults) {
+      return NULL;
+    }
+    if (empty($field_name)) {
+      // Get the field name from the bundle, or default to OG_VOCAB_FIELD.
+      $field_names = og_vocab_get_og_vocab_fields($entity_type, $bundle);
+      $field_name = !empty($field_names) ? key($field_names) : OG_VOCAB_FIELD;
+    }
+    return og_vocab_create_og_vocab($vid, $entity_type, $bundle, $field_name);
+  }
+
+  return entity_load('og_vocab', $id);
+}
+
+/**
+ * Implements hook_og_fields_info().
+ */
+function og_vocab_og_fields_info() {
+  $items[OG_VOCAB_FIELD] = array(
+    'type' => array('group content'),
+    'description' => t('Complex widget to reference taxonomy terms related to accessible groups.'),
+    // Allow multiple OG-vocab fields on the same bundle.
+    'multiple' => TRUE,
+    'field' => array(
+      'settings' => array(
+        'handler' => 'base',
+        'target_type' => 'taxonomy_term',
+        'handler_settings' => array(
+          'target_bundles' => array(),
+          'behaviors' => array(
+            'og_vocab' => array('status' => TRUE),
+          ),
+        ),
+      ),
+      'field_name' => OG_VOCAB_FIELD,
+      'type' => 'entityreference',
+      'cardinality' => FIELD_CARDINALITY_UNLIMITED,
+    ),
+    'instance' => array(
+      'label' => t('OG vocabulary'),
+      'settings' => array(
+        'behaviors' => array(
+          // D7 entityreference's "taxonomy-index" behavior; Backdrop core
+          // names it "taxonomy" and makes it an instance behavior.
+          'taxonomy' => array('status' => TRUE),
+        ),
+      ),
+      'widget' => array(
+        'module' => 'og_vocab',
+        'settings' => array(),
+        'type' => 'og_vocab_complex',
+      ),
+      'display' => array(
+        'default' => array(
+          'type' => 'og_vocab',
+        ),
+      ),
+    ),
+  );
+
+  return $items;
+}
+
+/**
+ * Implements hook_entityreference_behavior_plugins().
+ */
+function og_vocab_entityreference_behavior_plugins() {
+  return array(
+    'og_vocab' => array(
+      'title' => t('OG Vocab'),
+      'class' => 'OgVocabBehaviorHandler',
+      'behavior type' => 'field',
+      'force enabled' => TRUE,
+    ),
+  );
+}
+
+/**
+ * Return TRUE if field is associated with OG-vocab.
+ *
+ * @param string $entity_type
+ *   The entity type.
+ * @param string $field_name
+ *   The field name.
+ * @param string $bundle_name
+ *   The bundle name to be checked.
+ *
+ * @see og_is_group_audience_field()
+ */
+function og_vocab_is_og_vocab_field($entity_type, $field_name, $bundle_name) {
+  $field = field_info_field($field_name);
+  $instance = field_info_instance($entity_type, $field_name, $bundle_name);
+  return $field && $instance && $field['type'] == 'entityreference' && $field['settings']['target_type'] == 'taxonomy_term' && $instance['widget']['type'] == 'og_vocab_complex';
+}
+
+/**
+ * Get the name of the group-audience type field.
+ *
+ * @param string $entity_type
+ *   The entity type.
+ * @param string $bundle_name
+ *   The bundle name to be checked.
+ *
+ * @return array
+ *   Array keyed with the field name and the field label as the value.
+ *
+ * @see og_get_group_audience_fields()
+ */
+function og_vocab_get_og_vocab_fields($entity_type, $bundle_name) {
+  $return = &backdrop_static(__FUNCTION__, array());
+  $identifier = $entity_type . ':' . $bundle_name;
+  if (isset($return[$identifier])) {
+    return $return[$identifier];
+  }
+  $return[$identifier] = array();
+  // field_info_instances() doesn't give the field type, so we have to use
+  // field_info_fields().
+  foreach (field_info_instances($entity_type, $bundle_name) as $field_name => $instance) {
+    if (!og_vocab_is_og_vocab_field($entity_type, $field_name, $bundle_name)) {
+      continue;
+    }
+
+    $return[$identifier][$field_name] = $instance['label'];
+  }
+  return $return[$identifier];
+}
+
+/**
+ * Implements hook_field_widget_info().
+ */
+function og_vocab_field_widget_info() {
+  $widgets['og_vocab_complex'] = array(
+    'label' => t('OG vocab'),
+    'description' => t('Complex widget to reference taxonomy terms related to accessible groups.'),
+    'field types' => array('entityreference'),
+  );
+
+  return $widgets;
+}
+
+/**
+ * Implements hook_field_widget_form().
+ */
+function og_vocab_field_widget_form(&$form, &$form_state, $field, $instance, $langcode, $items, $delta, $element) {
+  $entity_type = $instance['entity_type'];
+  $entity = isset($element['#entity']) ? $element['#entity'] : NULL;
+  $field_name = $field['field_name'];
+
+  if (!$entity) {
+    return;
+  }
+
+  // Cache the processed entity, to make sure we call the widget only once.
+  $cache = &backdrop_static(__FUNCTION__, array());
+  list($id, , $bundle) = entity_extract_ids($entity_type, $entity);
+  $identifier = $entity_type . ':' . $id . ':' . $field_name;
+
+  if (isset($cache[$identifier])) {
+    return array();
+  }
+  $cache[$identifier] = TRUE;
+
+  if (!$vids = og_vocab_get_accessible_vocabs($entity_type, $bundle, $field_name)) {
+    return;
+  }
+
+  // Iterate over vocabularies and build each one.
+  foreach ($vids as $vid) {
+    $og_vocab = og_vocab_load_og_vocab($vid, $entity_type, $bundle);
+    $element[$vid] = $og_vocab->getFormElement($entity_type, $entity, $form, $form_state);
+  }
+
+  return $element;
+}
+
+/**
+ * Element validate for the autocomplete (tags) sub-widget.
+ *
+ * @see _entityreference_autocomplete_tags_validate()
+ */
+function _og_vocab_autocomplete_tags_validate($element, &$form_state, $form) {
+  $value = array();
+  // If a value was entered into the autocomplete...
+  if (!empty($element['#value'])) {
+    $entities = backdrop_explode_tags($element['#value']);
+    $value = array();
+    foreach ($entities as $entity) {
+      // Indicate if a value was found, or we need to create a new one.
+      $found = FALSE;
+      if ($tid = _og_vocab_term_exists_in_vocab($entity, $element['#vid'])) {
+        // The term name already exists in the vocabulary.
+        $value[] = array('target_id' => $tid);
+        $found = TRUE;
+      }
+      elseif (preg_match("/.+\((\d+)\)/", $entity, $matches)) {
+        // Take "label (entity id)', match the id from parenthesis.
+        $value[] = array('target_id' => $matches[1]);
+        $found = TRUE;
+      }
+      if (!$found) {
+        $value[] = array(
+          'target_id' => 'autocreate',
+          'vocabulary' => $element['#vid'],
+          'name' => $entity,
+        );
+      }
+    }
+  }
+
+  form_set_value($element, $value, $form_state);
+}
+
+/**
+ * Checks if the term already exists in the vocabulary.
+ *
+ * @param string $name
+ *   The term name.
+ * @param string $vid
+ *   The vocabulary machine name.
+ *
+ * @return int|false
+ *   The term ID if found, or FALSE.
+ */
+function _og_vocab_term_exists_in_vocab($name, $vid) {
+  $tid = db_select('taxonomy_term_data', 't')
+    ->fields('t', array('tid'))
+    ->condition('vocabulary', $vid)
+    ->condition('name', $name)
+    ->orderBy('tid')
+    ->range(0, 1)
+    ->execute()
+    ->fetchField();
+  return $tid ? $tid : FALSE;
+}
+
+/**
+ * Menu callback: autocomplete the label of an entity.
+ *
+ * @param string $type
+ *   The widget type (i.e. 'single' or 'tags').
+ * @param OgVocab $og_vocab
+ *   The OG vocab.
+ * @param string $entity_id
+ *   Optional; The entity ID the entity-reference field is attached to.
+ *   Defaults to ''.
+ * @param string $string
+ *   The label of the entity to query by.
+ */
+function og_vocab_autocomplete_callback($type, OgVocab $og_vocab, $entity_id = '', $string = '') {
+  $mocked_field = $og_vocab->getMockedField();
+  $instance = $mocked_field['instance'];
+  $field = $mocked_field['field'];
+  $entity_type = $og_vocab->entity_type;
+
+  if (!$field || !$instance || $field['type'] != 'entityreference' || !field_access('edit', $field, $entity_type)) {
+    return MENU_ACCESS_DENIED;
+  }
+
+  return entityreference_autocomplete_callback_get_matches($type, $field, $instance, $entity_type, $entity_id, $string);
+}
+
+/**
+ * Implements hook_field_formatter_info().
+ */
+function og_vocab_field_formatter_info() {
+  return array(
+    'og_vocab' => array(
+      'label' => t('OG vocabulary'),
+      'field types' => array('entityreference'),
+      'settings' => array(
+        'concatenate' => FALSE,
+      ),
+    ),
+  );
+}
+
+/**
+ * Implements hook_field_formatter_settings_form().
+ */
+function og_vocab_field_formatter_settings_form($field, $instance, $view_mode, $form, &$form_state) {
+  $display = $instance['display'][$view_mode];
+  $settings = $display['settings'];
+
+  $element['concatenate'] = array(
+    '#type' => 'checkbox',
+    '#title' => t('Concatenate'),
+    '#description' => t('Show concatenated terms, separeated by comma. If disalbed, show list of terms, grouped by vocabulary.'),
+    '#default_value' => $settings['concatenate'],
+  );
+
+  return $element;
+}
+
+/**
+ * Implements hook_field_formatter_settings_summary().
+ */
+function og_vocab_field_formatter_settings_summary($field, $instance, $view_mode) {
+  $display = $instance['display'][$view_mode];
+  $settings = $display['settings'];
+
+  $summary = array();
+
+  $summary[] = $settings['concatenate'] ? t('Show concatenated terms') : t('Show list of terms, grouped by vocabulary');
+  return implode('<br />', $summary);
+}
+
+/**
+ * Implements hook_field_formatter_view().
+ *
+ * @todo Allow limiting by group visibilty.
+ */
+function og_vocab_field_formatter_view($entity_type, $entity, $field, $instance, $langcode, $items, $display) {
+  list(, , $bundle) = entity_extract_ids($entity_type, $entity);
+  if (!og_vocab_is_og_vocab_field($entity_type, $field['field_name'], $bundle)) {
+    return array('#markup' => t('OG Vocabulary formatter should be used only on "Entity reference" fields with "OG complex" widgets.'));
+  }
+
+  if (!$items) {
+    return array();
+  }
+
+  $tids = array();
+  foreach ($items as $item) {
+    $tids[] = $item['target_id'];
+  }
+
+  $terms = taxonomy_term_load_multiple($tids);
+  $ordered_terms = array();
+
+  foreach ($terms as $term) {
+    $vocabulary = taxonomy_vocabulary_load($term->vocabulary);
+    $ordered_terms[] = array(
+      'term' => $term,
+      'weight' => $vocabulary->weight,
+      'vid' => $vocabulary->machine_name,
+    );
+  }
+
+  uasort($ordered_terms, 'og_vocab_sort_weight');
+
+  // Re-build the terms array, as it is now ordered.
+  $terms = array();
+  foreach ($ordered_terms as $info) {
+    $terms[] = $info['term'];
+  }
+
+  $settings = $display['settings'];
+
+  if ($settings['concatenate']) {
+    $values = array();
+    foreach ($terms as $term) {
+      $uri = $term->uri();
+      $values[] = l($term->name, $uri['path']);
+    }
+
+    $element[0] = array('#markup' => implode(', ', $values));
+    return $element;
+  }
+
+  // Iterate over each term and group by vocabulary.
+  $data = array();
+  foreach ($terms as $term) {
+    if (empty($data['vocabulary'][$term->vocabulary])) {
+      $vocab = taxonomy_vocabulary_load($term->vocabulary);
+      $data['vocabulary'][$term->vocabulary] = check_plain($vocab->name);
+    }
+    $uri = $term->uri();
+    $data['term'][$term->vocabulary][] = l($term->name, $uri['path']);
+  }
+
+  if (!$data) {
+    return array();
+  }
+
+  $element = array();
+  foreach ($data['term'] as $vid => $values) {
+    $element[0][$vid] = array(
+      '#theme' => 'item_list',
+      '#items' => $values,
+      '#title' => $data['vocabulary'][$vid],
+    );
+  }
+
+  return $element;
+}
+
+/**
+ * Sorts a structured array by the 'weight' element, and if they are equal then
+ * by the vocabulary machine name.
+ *
+ * @see backdrop_sort()
+ */
+function og_vocab_sort_weight($a, $b) {
+  $a_weight = isset($a['weight']) ? $a['weight'] : 0;
+  $b_weight = isset($b['weight']) ? $b['weight'] : 0;
+  if ($a_weight != $b_weight) {
+    return $a_weight < $b_weight ? -1 : 1;
+  }
+
+  // Sort by the vocabulary machine name.
+  return strcmp($a['vid'], $b['vid']);
+}
+
+/**
+ * Save relation between a vocabulary and a group.
+ *
+ * @param string $vid
+ *   Vocabulary machine name.
+ * @param string $group_type
+ *   Entity type of group.
+ * @param int $gid
+ *   Entity id of group.
+ * @param array $settings
+ *   Additional settings for this vocabulary.
+ * @param array $processed
+ *   Internal only, used to prevent recursion.
+ */
+function og_vocab_relation_save($vid, $group_type, $gid, $settings = array(), $processed = array()) {
+  $existing = og_vocab_relation_get($vid);
+
+  // Recursion Protection.
+  if (isset($processed[$group_type . '_' . $gid])) {
+    return;
+  }
+  $processed[$group_type . '_' . $gid] = TRUE;
+
+  $is_owner = !$existing ||
+    (!empty($existing[$group_type . '_' . $gid])
+      && $existing[$group_type . '_' . $gid]->owner_group_type == $group_type
+      && $existing[$group_type . '_' . $gid]->owner_gid == $gid);
+
+  if (!config_get('og_vocab.settings', 'allow_shared_vocabularies') && !$is_owner) {
+    throw new OgVocabException('Vocabulary ID is already associated with another group.');
+  }
+
+  // If this is the owner group (first insert or owner info matches, add entry).
+  if (empty($existing) || $is_owner) {
+    db_merge('og_vocab_vocab')
+      ->key(array('vid' => $vid))
+      ->fields(array(
+        'vid' => $vid,
+        'group_type' => $group_type,
+        'gid' => $gid,
+        'settings' => serialize($settings),
+      ))
+      ->execute();
+  }
+
+  // Create all the relationships.
+  db_merge('og_vocab_relation')
+    ->key(array(
+      'vid' => $vid,
+      'group_type' => $group_type,
+      'gid' => $gid,
+    ))
+    ->fields(array(
+      'vid' => $vid,
+      'group_type' => $group_type,
+      'gid' => $gid,
+    ))
+    ->execute();
+
+  // Clear the cache for og_vocab.
+  $cache = &backdrop_static('og_vocab_relation_get', array());
+  unset($cache[$vid]);
+
+  module_invoke_all('og_vocab_relation_save', $vid, $group_type, $gid, $settings, $processed);
+
+  $cache = &backdrop_static('og_vocab_relation_get', array());
+  unset($cache[$vid]);
+}
+
+/**
+ * Implements hook_og_vocab_relation_save() on behalf of og_subgroups.
+ */
+function og_subgroups_og_vocab_relation_save($vid, $group_type, $gid, $settings, $processed) {
+  if (config_get('og_vocab.settings', 'allow_shared_vocabularies')) {
+    // Fetch the direct children.
+    $children = og_subgroups_children_load($group_type, $gid, TRUE, FALSE);
+    if (!empty($children[$group_type])) {
+      if (!empty($settings['og_subgroups_inherit'])) {
+        // Mark that it should only save the relation, and recurse down, if
+        // doesn't exist yet.
+        foreach ($children[$group_type] as $new_gid) {
+          og_vocab_relation_save($vid, $group_type, $new_gid, $settings, $processed);
+        }
+      }
+      else {
+        db_delete('og_vocab_relation')
+          ->condition('group_type', $group_type)
+          ->condition('gid', $children[$group_type], 'IN')
+          ->condition('vid', $vid)
+          ->execute();
+      }
+    }
+  }
+}
+
+/**
+ * Get the groups related to a vocabulary.
+ *
+ * @param string $vid
+ *   The vocabulary machine name.
+ *
+ * @return array
+ *   Return an array of relations keyed by "{group_type}_{gid}".
+ */
+function og_vocab_relation_get($vid) {
+  $cache = &backdrop_static(__FUNCTION__, array());
+  if (!isset($cache[$vid])) {
+    $query = db_select('og_vocab_relation', 'ovr');
+    $query->join('og_vocab_vocab', 'ovv', 'ovv.vid = ovr.vid');
+    $query->fields('ovr')
+      ->condition('ovr.vid', $vid);
+    $query->addField('ovv', 'group_type', 'owner_group_type');
+    $query->addField('ovv', 'gid', 'owner_gid');
+    $query->addField('ovv', 'settings', 'settings');
+    $rows = $query->execute()
+      ->fetchAll();
+    $cache[$vid] = array();
+    foreach ($rows as $row) {
+      $row->settings = !empty($row->settings) ? unserialize($row->settings) : array();
+      $cache[$vid][$row->group_type . '_' . $row->gid] = $row;
+    }
+  }
+
+  return $cache[$vid];
+}
+
+/**
+ * Get the owner (creating group) relations for the vocabulary.
+ */
+function og_vocab_relation_owner_get($vid) {
+  $relations = og_vocab_relation_get($vid);
+  $relation = reset($relations);
+  if (empty($relation->owner_gid)) {
+    return FALSE;
+  }
+  $key = $relation->owner_group_type . '_' . $relation->owner_gid;
+  return isset($relations[$key]) ? $relations[$key] : FALSE;
+}
+
+/**
+ * Get all Vocabularies related to a group.
+ */
+function og_vocab_relation_get_by_group($group_type, $gid) {
+  return db_select('og_vocab_relation', 'ogr')
+    ->fields('ogr')
+    ->condition('group_type', $group_type)
+    ->condition('gid', $gid)
+    ->execute()
+    ->fetchAll();
+}
+
+/**
+ * Delete a relation between a group and a vocabulary and all its OG-vocabs.
+ *
+ * (The misspelled name is D7's; og_vocab_relation_delete() is an alias.)
+ *
+ * @param string $entity_type
+ *   The entity type that is deleted ('taxonomy_vocabulary' or a group type).
+ * @param mixed $entity_id
+ *   The entity ID that is deleted (the vocabulary machine name for
+ *   vocabularies).
+ * @param string $vid
+ *   (optional) Only delete the relation of a group to this vocabulary.
+ */
+function og_vocab_realtion_delete($entity_type, $entity_id, $vid = NULL) {
+  $vids = array();
+  $query = db_delete('og_vocab_relation');
+  $vocab_query = db_delete('og_vocab_vocab');
+
+  if ($entity_type == 'taxonomy_vocabulary') {
+    if (!og_vocab_relation_get($entity_id)) {
+      return;
+    }
+    $vids[] = $entity_id;
+    $query->condition('vid', $entity_id);
+    $vocab_query->condition('vid', $entity_id);
+  }
+  elseif ($vid) {
+    $vids[] = $vid;
+    $query
+      ->condition('group_type', $entity_type)
+      ->condition('gid', $entity_id)
+      ->condition('vid', $vid);
+    $vocab_query
+      ->condition('group_type', $entity_type)
+      ->condition('gid', $entity_id)
+      ->condition('vid', $vid);
+  }
+  else {
+    // Get the vocabulary IDs from the group.
+    if (!$relations = og_vocab_relation_get_by_group($entity_type, $entity_id)) {
+      return;
+    }
+    foreach ($relations as $relation) {
+      $vids[] = $relation->vid;
+    }
+    // D7 also added "vid = NULL" here, which matched nothing and left the
+    // relations of a deleted group behind.
+    $query
+      ->condition('group_type', $entity_type)
+      ->condition('gid', $entity_id);
+    $vocab_query
+      ->condition('group_type', $entity_type)
+      ->condition('gid', $entity_id);
+  }
+  $query->execute();
+  $vocab_query->execute();
+  backdrop_static_reset('og_vocab_relation_get');
+
+  // Find out what vocabularies of those we dealt with that has no remaining
+  // relations and delete all OG vocabs for those.
+  $existing_vids = db_select('og_vocab_relation', 'ogr')
+    ->fields('ogr', array('vid'))
+    ->condition('vid', $vids, 'IN')
+    ->execute()
+    ->fetchCol();
+  $removed_vids = array_diff($vids, $existing_vids);
+
+  if (!empty($removed_vids)) {
+    // Get all OG vocabs related to the entity_type, and delete them.
+    $ids = db_select('og_vocab', 'ov')
+      ->fields('ov', array('id'))
+      ->condition('vid', $removed_vids, 'IN')
+      ->execute()
+      ->fetchCol();
+
+    if ($ids) {
+      entity_delete_multiple('og_vocab', $ids);
+    }
+  }
+}
+
+/**
+ * Delete a relation between a group and a vocabulary and all its OG-vocabs.
+ *
+ * @see og_vocab_realtion_delete()
+ */
+function og_vocab_relation_delete($entity_type, $entity_id, $vid = NULL) {
+  og_vocab_realtion_delete($entity_type, $entity_id, $vid);
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ *
+ * 1) Add group id to the vocabulary if it's a group context.
+ * 2) Add own submit handler.
+ *
+ * @see og_vocab_form_taxonomy_form_vocabulary_submit()
+ */
+function og_vocab_form_taxonomy_form_vocabulary_alter(&$form, &$form_state) {
+  if (!empty($form_state['confirm_delete'])) {
+    // This is delete confirmation page.
+    return;
+  }
+
+  $vocabulary = $form['#vocabulary'];
+  $is_new = empty($vocabulary->machine_name);
+
+  if (!$is_new) {
+    $parent_relation = og_vocab_relation_owner_get($vocabulary->machine_name);
+    // This vocabulary is not associated with any groups.
+    if (!$parent_relation) {
+      return;
+    }
+    $group_type = $parent_relation->group_type;
+    $gid = $parent_relation->gid;
+    $settings = isset($parent_relation->settings) ? $parent_relation->settings : array();
+    // If this is not the owner group, zero out the form.
+    if (($context = og_vocab_is_group_admin_context()) && ($context['group_type'] != $group_type || $context['gid'] != $gid)) {
+      $form['#after_build'][] = 'og_vocab_form_taxonomy_form_vocabulary_empty_form_after_build';
+      return;
+    }
+  }
+  elseif ($context = og_vocab_is_group_admin_context()) {
+    // We are inside a group context.
+    $group_type = $context['group_type'];
+    $gid = $context['gid'];
+    $settings = array();
+  }
+
+  if (empty($group_type)) {
+    // We don't have enough context about which group this vocabulary should
+    // belong to.
+    return;
+  }
+
+  $form['og_vocab_vocab']['#tree'] = TRUE;
+  $form['og_vocab_relation']['#tree'] = TRUE;
+
+  $shared_allowed = config_get('og_vocab.settings', 'allow_shared_vocabularies');
+  if (module_exists('og_subgroups') && $shared_allowed) {
+    $form['og_vocab_vocab']['settings']['og_subgroups_inherit'] = array(
+      '#type' => 'checkbox',
+      '#title' => t('Propagate vocabulary to subgroups?'),
+      '#description' => t('If enabled, subgroups will inherit this vocabulary. This form most be submitted again in order for new subgroups to gain this vocabulary.'),
+      '#default_value' => !$is_new ? !empty($settings['og_subgroups_inherit']) : FALSE,
+    );
+  }
+  if ($shared_allowed) {
+    $form['og_vocab_vocab']['settings']['shared'] = array(
+      '#type' => 'checkbox',
+      '#title' => t('Shared vocabulary'),
+      '#description' => t('If enabled, other groups may use this vocabulary in their groups if desired.'),
+      '#default_value' => !$is_new ? !empty($settings['shared']) : FALSE,
+    );
+  }
+
+  $group = entity_load($group_type, $gid);
+  list(, , $group_bundle) = entity_extract_ids($group_type, $group);
+
+  // Validate the machine name when creating a new vocabulary.
+  if ($is_new) {
+    $form['machine_name']['#machine_name']['exists'] = 'og_vocab_machine_name_exists';
+    $form['machine_name']['#element_validate'][] = 'og_vocab_machine_name_validate';
+  }
+
+  $form['og_vocab_relation']['group_type'] = array(
+    '#type' => 'value',
+    '#value' => $group_type,
+  );
+  $form['og_vocab_relation']['gid'] = array(
+    '#type' => 'value',
+    '#value' => $gid,
+  );
+
+  // Add widget settings per group content. We discover all the group
+  // content that reference this group type.
+  $entity_info = entity_get_info();
+
+  $options = array();
+  foreach (og_get_all_group_content_bundle() as $entity_type => $bundles) {
+    if ($entity_type == 'user') {
+      // Adding terms to the user is probably not the use case, so skip
+      // it.
+      continue;
+    }
+    foreach ($bundles as $bundle => $bundle_label) {
+      foreach (og_get_group_audience_fields($entity_type, $bundle, FALSE) as $field_name => $field_label) {
+        $field = field_info_field($field_name);
+        if (empty($field['settings']['handler_settings']['target_bundles']) || in_array($group_bundle, $field['settings']['handler_settings']['target_bundles'])) {
+          $options[$entity_type][$bundle] = $entity_info[$entity_type]['label'] . ' - ' . $bundle_label;
+        }
+      }
+    }
+  }
+
+  $form['#submit'][] = 'og_vocab_form_taxonomy_form_vocabulary_submit';
+  if (!$options) {
+    $form['og_vocab'] = array(
+      '#markup' => t('There are no group contents referencing this group type.'),
+    );
+    return;
+  }
+
+  $form['og_vocab'] = array(
+    '#tree' => TRUE,
+  );
+
+  $vid = !$is_new ? $vocabulary->machine_name : '';
+
+  module_load_include('inc', 'field_ui', 'field_ui.admin');
+  foreach ($options as $entity_type => $values) {
+    foreach ($values as $bundle => $name) {
+      // Load the OG-vocab record if exists, or a default one.
+      $form['og_vocab']["$entity_type:$bundle"] = array(
+        '#type' => 'fieldset',
+        '#title' => check_plain($name),
+        '#id' => backdrop_clean_css_identifier("og-vocab-$entity_type-$bundle"),
+      );
+
+      // Load an existing OG-vocab, or get default values.
+      $og_vocab = og_vocab_load_og_vocab($vid, $entity_type, $bundle, NULL, TRUE);
+
+      $form['og_vocab']["$entity_type:$bundle"]['entity'] = array(
+        '#type' => 'value',
+        '#value' => $og_vocab,
+      );
+
+      $form['og_vocab']["$entity_type:$bundle"]['status'] = array(
+        '#type' => 'checkbox',
+        '#title' => t('Enable'),
+        '#description' => t('Show term reference in @name add and edit form', array('@name' => $name)),
+        '#default_value' => empty($og_vocab->is_new),
+      );
+
+      // Get all the entity reference widget types, except OG-vocab's.
+      $widget_types = function_exists('field_ui_widget_type_options') ? field_ui_widget_type_options('entityreference') : array();
+      unset($widget_types['og_vocab_complex'], $widget_types['og_complex']);
+
+      $element_name = "og_vocab[$entity_type:$bundle][status]";
+      $states = array(
+        '#states' => array(
+          'visible' => array(
+            ':input[name="' . $element_name . '"]' => array('checked' => TRUE),
+          ),
+        ),
+      );
+
+      $form['og_vocab']["$entity_type:$bundle"]['widget_type'] = array(
+        '#type' => 'select',
+        '#title' => t('Widget type'),
+        '#required' => TRUE,
+        '#options' => $widget_types,
+        '#default_value' => $og_vocab->settings['widget_type'],
+        '#description' => t('The type of form element you would like to present to the user when creating this field in the %type type.', array('%type' => $name)),
+      ) + $states;
+
+      // Add any custom widget settings form for this field.
+      $field = field_info_field($og_vocab->field_name);
+      $widget = array(
+        'type' => $og_vocab->settings['widget_type'],
+        'settings' => !empty($og_vocab->settings['widget']['settings']) ? $og_vocab->settings['widget']['settings'] : array(),
+      );
+      $instance = array('widget' => $widget);
+      $widget_type = field_info_widget_types($instance['widget']['type']);
+      // Add additional widget settings from the widget module.
+      if ($field && $widget_type) {
+        $instance['widget']['settings'] += $widget_type['settings'];
+        $additions = module_invoke($widget_type['module'], 'field_widget_settings_form', $field, $instance);
+        if (is_array($additions)) {
+          $form['og_vocab']["$entity_type:$bundle"]['widget']['settings'] = $additions;
+        }
+      }
+
+      $form['og_vocab']["$entity_type:$bundle"]['required'] = array(
+        '#type' => 'checkbox',
+        '#title' => t('Required field'),
+        '#default_value' => $og_vocab->settings['required'],
+      ) + $states;
+
+      $form['og_vocab']["$entity_type:$bundle"]['cardinality'] = array(
+        '#type' => 'select',
+        '#title' => t('Number of values'),
+        '#options' => array(FIELD_CARDINALITY_UNLIMITED => t('Unlimited')) + backdrop_map_assoc(range(1, 10)),
+        '#default_value' => $og_vocab->settings['cardinality'],
+        '#description' => t('Maximum number of values users can enter for this field.'),
+      ) + $states;
+
+      // Add the field name to associate with. If there's just a single or
+      // it still doesn't exist we hide it, and select it as the default.
+      $og_vocab_fields = og_vocab_get_og_vocab_fields($entity_type, $bundle);
+      if (!empty($og_vocab_fields) && count($og_vocab_fields) > 1) {
+        $form['og_vocab']["$entity_type:$bundle"]['field_name'] = array(
+          '#title' => t('Field name'),
+          '#type' => 'select',
+          '#options' => $og_vocab_fields,
+          '#default_value' => $og_vocab->field_name,
+        );
+      }
+      else {
+        // Pass it as value.
+        $form['og_vocab']["$entity_type:$bundle"]['field_name'] = array(
+          '#type' => 'value',
+          '#value' => $og_vocab->field_name,
+        );
+      }
+    }
+  }
+}
+
+/**
+ * Remove any elements from the form.
+ */
+function og_vocab_form_taxonomy_form_vocabulary_empty_form_after_build($form) {
+  $form = array();
+  $form['error'] = array(
+    '#type' => 'markup',
+    '#markup' => t('The vocabulary may be edited on by the group that created it only.'),
+  );
+  return $form;
+}
+
+/**
+ * Implements hook_form_alter().
+ *
+ * Using the hook_form_alter and not hook_form_FORM_ID_alter due to the
+ * invokes order of the hooks.
+ */
+function og_vocab_form_alter(&$form, &$form_state, $form_id) {
+  if (!in_array($form_id, array('taxonomy_form_vocabulary', 'taxonomy_overview_terms', 'taxonomy_form_term')) || !$context = og_vocab_is_group_admin_context()) {
+    return;
+  }
+  if ($form_id == 'taxonomy_overview_terms' && !empty($form['#vocabulary'])) {
+    // Point the "Add term" link that is displayed when no terms have yet
+    // been added to the group path.
+    $vocabulary = $form['#vocabulary'];
+    $path = "group/{$context['group_type']}/{$context['gid']}/admin/taxonomy/$vocabulary->machine_name/add";
+    $form['#empty_text'] = t('No terms available. <a href="@link">Add term</a>.', array('@link' => url($path)));
+  }
+  $form['#submit'][] = 'og_vocab_redirect_to_group_vocabularies';
+}
+
+/**
+ * After saving the group vocabulary, redirect to the taxonomy group admin
+ * page.
+ */
+function og_vocab_redirect_to_group_vocabularies($form, &$form_state) {
+  if (!$context = og_vocab_is_group_admin_context()) {
+    return;
+  }
+  if (!empty($form_state['rebuild'])) {
+    // A confirmation step (e.g. delete) follows.
+    return;
+  }
+  $redirect = 'group/' . $context['group_type'] . '/' . $context['gid'] . '/admin/taxonomy';
+
+  if ($form['#form_id'] == 'taxonomy_overview_terms' && !empty($form['#vocabulary'])) {
+    // Go back to the terms overview.
+    $redirect .= '/' . $form['#vocabulary']->machine_name;
+  }
+  elseif ($form['#form_id'] == 'taxonomy_form_term' && !empty($form['#vocabulary'])) {
+    $redirect .= '/' . $form['#vocabulary']->machine_name;
+    if (!empty($form_state['redirect']) && is_string($form_state['redirect']) && substr($form_state['redirect'], -4) == '/add') {
+      // "Save and add another" style redirect.
+      $redirect .= '/add';
+    }
+  }
+  $form_state['redirect'] = $redirect;
+}
+
+/**
+ * Element validate; Auto-set a new machine name if vocabulary already
+ * exists.
+ */
+function og_vocab_machine_name_validate($element, &$form_state) {
+  if (empty($form_state['values']['machine_name'])) {
+    return;
+  }
+
+  $machine_name = $form_state['values']['machine_name'];
+  if (!taxonomy_vocabulary_load($machine_name)) {
+    return;
+  }
+
+  // Start iterating over machine names until we hit one that doesn't
+  // exist yet.
+  $i = 1;
+  while (taxonomy_vocabulary_load($machine_name)) {
+    $machine_name = substr($form_state['values']['machine_name'], 0, 128 - strlen($i)) . $i;
+    ++$i;
+  }
+  form_set_value($element, $machine_name, $form_state);
+}
+
+/**
+ * Machine name "exists" callback for new group vocabularies.
+ *
+ * D7 hid other groups' vocabularies from the core check with a query alter;
+ * Backdrop vocabularies are config, so skip the core check and let
+ * og_vocab_machine_name_validate() pick a free name instead.
+ */
+function og_vocab_machine_name_exists($machine_name) {
+  return FALSE;
+}
+
+/**
+ * Submit handler; Save the OG-vocab record.
+ */
+function og_vocab_form_taxonomy_form_vocabulary_submit($form, &$form_state) {
+  if (!empty($form_state['rebuild'])) {
+    // Delete confirmation.
+    return;
+  }
+  $vocab = $form_state['vocabulary'];
+  $vid = $vocab->machine_name;
+  $group_type = $form_state['values']['og_vocab_relation']['group_type'];
+  $gid = $form_state['values']['og_vocab_relation']['gid'];
+  $settings = !empty($form_state['values']['og_vocab_vocab']['settings']) ? $form_state['values']['og_vocab_vocab']['settings'] : array();
+
+  // Save the relation.
+  og_vocab_relation_save($vid, $group_type, $gid, $settings);
+
+  if (empty($form_state['values']['og_vocab']) || !is_array($form_state['values']['og_vocab'])) {
+    return;
+  }
+
+  foreach ($form_state['values']['og_vocab'] as $key => $value) {
+    $og_vocab = $value['entity'];
+    $og_vocab->vid = $vid;
+
+    // Check if status was disable, and if so delete the og-vocab.
+    if (!$value['status'] && empty($og_vocab->is_new)) {
+      $og_vocab->delete();
+    }
+    elseif ($value['status']) {
+      // Rebuild the settings.
+      foreach (array('required', 'widget_type', 'cardinality') as $setting) {
+        $og_vocab->settings[$setting] = $value[$setting];
+      }
+
+      // Now save any specific custom widget settings.
+      if (!empty($value['widget']['settings'])) {
+        $og_vocab->settings['widget']['settings'] = $value['widget']['settings'];
+      }
+
+      $og_vocab->field_name = $value['field_name'];
+      $og_vocab->save();
+    }
+  }
+}
+
+/**
+ * API function; Get all the vocabs a user may access.
+ *
+ * This will include the vocabularies that are associated with the group in
+ * context, or with the groups the user is a member of.
+ *
+ * @param string $entity_type
+ *   The entity type.
+ * @param string $bundle
+ *   The entity bundle.
+ * @param string $field_name
+ *   The field name that is associated with the OG-vocab.
+ * @param object $account
+ *   User object. Defaults to current user.
+ *
+ * @return array|false
+ *   An array with the vocabulary machine names or FALSE if no vocabulary
+ *   was found.
+ */
+function og_vocab_get_accessible_vocabs($entity_type, $bundle, $field_name, $account = NULL) {
+  if (empty($account)) {
+    global $user;
+    $account = clone $user;
+  }
+
+  $field = field_info_field($field_name);
+  $use_context = !empty($field['settings']['handler_settings']['behaviors']['og_vocab']['use_context']) ? $field['settings']['handler_settings']['behaviors']['og_vocab']['use_context'] : 'yes';
+  $context = FALSE;
+  $gids = array();
+
+  if (in_array($use_context, array('force', 'yes')) && module_exists('og_context') && $context = og_context()) {
+    $gids[$context['group_type']][$context['gid']] = $context['gid'];
+  }
+  elseif (in_array($use_context, array('yes', 'no')) && !$gids) {
+    $gids = og_get_entity_groups('user', $account);
+  }
+
+  if (!$gids) {
+    return FALSE;
+  }
+
+  $query = db_select('og_vocab_relation', 'ogr');
+  $query->fields('ogr', array('vid'));
+
+  // Prepare a query according to the group types.
+  $or = db_or();
+  foreach ($gids as $group_type => $ids) {
+    $or->condition(db_and()
+      ->condition('ogr.group_type', $group_type)
+      ->condition('ogr.gid', array_values($ids), 'IN'));
+  }
+  $query->condition($or);
+
+  // Join with the OG-vocab.
+  $query->innerJoin('og_vocab', 'ogv', 'ogr.vid = ogv.vid');
+  $query
+    ->condition('ogv.entity_type', $entity_type)
+    ->condition('ogv.bundle', $bundle)
+    ->condition('ogv.field_name', $field_name)
+    ->orderBy('ogv.id');
+
+  $result = $query
+    ->execute()
+    ->fetchAllAssoc('vid');
+
+  return !empty($result) ? array_keys($result) : FALSE;
+}
+
+/**
+ * Access function to determine if a user has access to the menu item.
+ *
+ * @param string $entity_type
+ *   The entity type.
+ * @param int $entity_id
+ *   The entity ID.
+ * @param string $perm
+ *   The permission to check is user has.
+ * @param TaxonomyVocabulary $vocabulary
+ *   Optional; The vocabulary.
+ *
+ * @return bool
+ *   TRUE if user has access to the menu item.
+ */
+function og_vocab_vocabulary_access($entity_type, $entity_id, $perm, $vocabulary = NULL) {
+  if (!is_numeric($entity_id) || !entity_get_info($entity_type) || !$entity = entity_load($entity_type, $entity_id)) {
+    return FALSE;
+  }
+
+  if ($vocabulary) {
+    // Make sure vocabulary belongs to the group.
+    $og_vocab = og_vocab_relation_get($vocabulary->machine_name);
+    if (!$og_vocab) {
+      return FALSE;
+    }
+
+    // Check the group matches our passed group.
+    if (empty($og_vocab[$entity_type . '_' . $entity_id])) {
+      return FALSE;
+    }
+  }
+
+  return og_user_access($entity_type, $entity_id, $perm);
+}
+
+/**
+ * Return edit access for a given term.
+ */
+function og_vocab_taxonomy_term_edit_access($term) {
+  foreach (og_vocab_relation_get($term->vocabulary) as $relation) {
+    $access = og_user_access($relation->group_type, $relation->gid, 'edit terms')
+      || og_user_access($relation->group_type, $relation->gid, 'administer taxonomy');
+    if ($access) {
+      return TRUE;
+    }
+  }
+  return taxonomy_term_access('update', $term);
+}
+
+/**
+ * Return delete access for a given term.
+ *
+ * D7 hid the term form's Delete button; Backdrop has a separate delete page.
+ */
+function og_vocab_taxonomy_term_delete_access($term) {
+  foreach (og_vocab_relation_get($term->vocabulary) as $relation) {
+    $access = og_user_access($relation->group_type, $relation->gid, 'delete terms')
+      || og_user_access($relation->group_type, $relation->gid, 'administer taxonomy');
+    if ($access) {
+      return TRUE;
+    }
+  }
+  return taxonomy_term_access('delete', $term);
+}
+
+/**
+ * Implements hook_taxonomy_vocabulary_delete().
+ *
+ * Backdrop vocabularies are config, not entities, so hook_entity_delete()
+ * doesn't run for them.
+ */
+function og_vocab_taxonomy_vocabulary_delete($vocabulary) {
+  og_vocab_realtion_delete('taxonomy_vocabulary', $vocabulary->machine_name);
+}
+
+/**
+ * Implements hook_entity_delete().
+ */
+function og_vocab_entity_delete($entity, $entity_type) {
+  if ($entity_type != 'og_vocab' && og_is_group($entity_type, $entity)) {
+    list($id) = entity_extract_ids($entity_type, $entity);
+    og_vocab_realtion_delete($entity_type, $id);
+  }
+}
+
+/**
+ * Check if a given page is inside a group admin context.
+ *
+ * We determine the context by the menu item path, and if it doesn't exist
+ * we ask modules implementing hook_og_vocab_is_admin_context().
+ *
+ * @return array|null
+ *   Array keyed with the group type and group ID, if context found.
+ */
+function og_vocab_is_group_admin_context() {
+  $q = isset($_GET['q']) ? $_GET['q'] : '';
+  if (strpos($q, 'group/') === 0 && ($arg1 = arg(1)) && entity_get_info($arg1) && ($arg2 = arg(2)) && is_numeric($arg2)) {
+    return array('group_type' => $arg1, 'gid' => $arg2);
+  }
+
+  // Iterate over modules implementing context, and return early once
+  // a context was found.
+  foreach (module_implements('og_vocab_is_admin_context') as $module) {
+    $function = $module . '_og_vocab_is_admin_context';
+    if ($context = $function()) {
+      return $context;
+    }
+  }
+  return NULL;
+}
+
+/**
+ * Implements hook_cron_queue_info().
+ */
+function og_vocab_cron_queue_info() {
+  $items['og_vocab'] = array(
+    'title' => t('OG Vocabulary'),
+    'worker callback' => 'og_vocab_remove_referenced_items_queue_worker',
+    'time' => 60,
+  );
+  return $items;
+}
+
+/**
+ * Queue worker; Process a queue item.
+ *
+ * When a OG vocabulary is being deleted we need to remove the reference between
+ * the group content and the terms.
+ */
+function og_vocab_remove_referenced_items_queue_worker($data, $end_time = FALSE) {
+  $vid = $data['vid'];
+  $entity_type = $data['entity_type'];
+  $bundle = $data['bundle'];
+  $field_name = $data['field_name'];
+  $group_type = $data['group_type'];
+  $gid = $data['gid'];
+  $last_id = $data['last_id'];
+
+  // Get range of the group content. Join to the entity base table, to make
+  // sure we process only entities from the correct bundle.
+  $entity_info = entity_get_info($entity_type);
+
+  $query = db_select('og_membership', 'ogm');
+  $query->fields('ogm', array('id', 'entity_type', 'etid'));
+  $query
+    ->condition('ogm.group_type', $group_type)
+    ->condition('ogm.gid', $gid)
+    ->condition('ogm.entity_type', $entity_type)
+    // The last processed OG-membership ID.
+    ->condition('ogm.id', $last_id, '>')
+    ->orderBy('ogm.id');
+
+  $base_table = $entity_info['base table'];
+  $bundle_key = $entity_info['entity keys']['bundle'];
+  $id_key = $entity_info['entity keys']['id'];
+
+  $alias = $query->innerJoin($base_table, 'base', "ogm.etid = base.$id_key");
+  $result = $query
+    ->condition("$alias.$bundle_key", $bundle)
+    ->range(0, 100)
+    ->execute()
+    ->fetchAllAssoc('id');
+
+  if (empty($result)) {
+    // No more group-content for this entity, so we can delete the task item.
+    return;
+  }
+
+  foreach ($result as $row) {
+    $last_id = $row->id;
+    $entity = entity_load($row->entity_type, $row->etid);
+    if (!$entity || empty($entity->{$field_name}[LANGUAGE_NONE])) {
+      // Field doesn't have any term, so we can skip.
+      continue;
+    }
+
+    $items = $entity->{$field_name}[LANGUAGE_NONE];
+    $tids = array();
+    foreach ($items as $item) {
+      $tids[] = $item['target_id'];
+    }
+    $terms = taxonomy_term_load_multiple($tids);
+
+    $new_items = array();
+    foreach ($items as $item) {
+      if (empty($terms[$item['target_id']]) || $terms[$item['target_id']]->vocabulary != $vid) {
+        $new_items[] = $item;
+      }
+    }
+    if (count($new_items) != count($items)) {
+      // Some terms were removed so re-save the entity.
+      $entity->{$field_name}[LANGUAGE_NONE] = $new_items;
+      $entity->save();
+    }
+  }
+
+  // Update the item with the last OG-membership ID.
+  $data['last_id'] = $last_id;
+
+  $queue = BackdropQueue::get('og_vocab');
+  return $queue->createItem($data);
+}
+
+/**
+ * Get the shared vocabularies.
+ *
+ * @return array
+ *   An array of vocabularies that can be shared by present user.
+ */
+function og_vocab_get_shared_vocabularies($group_type = NULL, $gid = NULL) {
+  $vocabularies = module_invoke_all('og_vocab_shared_vocabularies', $group_type, $gid);
+  backdrop_alter('og_vocab_shared_vocabularies', $vocabularies, $group_type, $gid);
+  return $vocabularies;
+}
+
+/**
+ * Implements hook_og_vocab_shared_vocabularies().
+ */
+function og_vocab_og_vocab_shared_vocabularies($group_type, $gid) {
+  $shared_vocabs = array();
+  foreach (taxonomy_get_vocabularies() as $key => $vocab) {
+    // Only return shared vocabularies.
+    if (($relation = og_vocab_relation_owner_get($vocab->machine_name)) && !empty($relation->settings['shared'])
+      // Don't return vocabulary if owned by this group.
+      && (!$group_type || !($relation->owner_group_type == $group_type && $relation->owner_gid == $gid))) {
+      $shared_vocabs[$key] = $vocab;
+    }
+  }
+  return $shared_vocabs;
+}

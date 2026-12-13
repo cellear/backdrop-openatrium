@@ -1,0 +1,215 @@
+<?php
+/**
+ * @file
+ * Tests for Colors. The D7 module had no tests; these cover its API.
+ */
+
+class ColorsTestCase extends BackdropWebTestCase {
+  protected $profile = 'testing';
+  protected $type;
+
+  function setUp() {
+    parent::setUp(array('node', 'taxonomy', 'colors', 'colors_test'));
+    $this->type = $this->backdropCreateContentType(array('type' => 'event', 'name' => 'Event'));
+  }
+
+  /**
+   * Re-reads config changed by a request to the test site.
+   */
+  protected function refreshConfig() {
+    backdrop_static_reset('config');
+    config('colors.settings')->load();
+  }
+
+  /**
+   * Selector storage API.
+   */
+  function testApi() {
+    $default = array('background' => '#3366cc', 'border' => '#3366cc', 'text' => '#ffffff');
+    $this->assertEqual(colors_get_colors('colors_default'), $default, 'Default colors set on install.');
+
+    $colors = array('background' => '#ff0000', 'border' => '#00ff00', 'text' => '#0000ff');
+    colors_set_colors('colors_foo_a', $colors, 'foo');
+    _colors_set_colors('colors_foo_b', 'foo', '#111111');
+    $this->assertTrue(colors_colors_exist('colors_foo_a'), 'Selector exists.');
+    $this->assertFalse(colors_colors_exist('colors_foo_c'), 'Unknown selector does not exist.');
+    $this->assertEqual(colors_get_colors('colors_foo_a', 'foo'), $colors, 'Colors loaded.');
+    $this->assertEqual(colors_get_colors('colors_foo_b', 'foo'), array('background' => '#111111', 'border' => '#111111', 'text' => '#ffffff'), '_colors_set_colors() uses the background as border.');
+    $this->assertEqual(colors_get_colors('colors_foo_c', 'colors'), $default, 'Unknown selector falls back to the module default.');
+    $this->assertNull(colors_get_colors('colors_foo_c', 'foo'), 'No fallback without a module default.');
+    $this->assertEqual(array_keys(colors_get_module_colors('foo')), array('colors_foo_a', 'colors_foo_b'), 'Module colors listed.');
+    $this->assertTrue(isset(colors_get_selectors()['colors_foo_a']), 'Selectors listed.');
+    $this->assertEqual(colors_get_color_options(), array('background', 'text', 'border'), 'Color options.');
+
+    colors_rename_selector('colors_foo_a', 'colors_foo_z');
+    $this->assertTrue(colors_colors_exist('colors_foo_z') && !colors_colors_exist('colors_foo_a'), 'Selector renamed.');
+    colors_delete_selector('colors_foo_z');
+    $this->assertFalse(colors_colors_exist('colors_foo_z'), 'Selector deleted.');
+    colors_delete_selectors('foo');
+    $this->assertEqual(colors_get_module_colors('foo'), array(), 'Module selectors deleted.');
+
+    // CSS building.
+    $css = colors_build_css('colors_node_type_event', $colors);
+    $this->assertEqual($css, 'colors-node-type-event {background-color: #ff0000;border-color: #00ff00;color: #0000ff; } ', 'CSS built with the default selector builder.');
+    $css = colors_build_css('colors_node_type_event', array('background' => '#ff0000'), 'colors_test');
+    $this->assertEqual($css, '.colors-test .colors-node-type-event {background-color: #ff0000; } ', 'CSS built with the module selector builder.');
+    $css = colors_build_css('x', array('background' => 'red;} body{display:none', 'text' => 'rgb(1, 2, 3)'));
+    $this->assertEqual($css, 'x {color: rgb(1, 2, 3); } ', 'Values that are not colors are dropped.');
+    $this->assertEqual(colors_build_css('x', array()), '', 'Nothing built without colors.');
+    $this->assertEqual(colors_build_css('x', array(), 'colors', array('text' => '#000')), 'x {color: #000; } ', 'Default colors used.');
+  }
+
+  /**
+   * Node type colors through the admin form, CSS file and classes.
+   */
+  function testNodeTypeColors() {
+    $admin = $this->backdropCreateUser(array('administer site configuration'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/config/user-interface/colors');
+    $this->assertResponse(200);
+    $this->assertLink('Node');
+    $this->assertLink('User');
+    $this->assertLink('Taxonomy');
+
+    $this->backdropGet('admin/config/user-interface/colors/node');
+    $this->assertResponse(200);
+    $this->assertFieldByName('colors_node_type_event', '#3366cc', 'Node type field shows the default color.');
+    $this->backdropPost(NULL, array('colors_node_type_enabled' => TRUE, 'colors_node_type_event' => '#112233'), t('Save configuration'));
+    $this->assertText(t('The configuration options have been saved.'));
+    $this->refreshConfig();
+    $this->assertTrue(colors_variable_get('colors_node_type_enabled'), 'Node type colors enabled.');
+    $this->assertEqual(colors_get_colors('colors_node_type_event', 'node_type'), array('background' => '#112233', 'border' => '#112233', 'text' => '#ffffff'), 'Node type color saved.');
+    $this->assertEqual(array_keys(colors_get_module_colors('node_type')), array('colors_node_type_event'), 'Stored under the node_type type.');
+
+    // Saving cleared and (for modules asking for it) rebuilt the CSS.
+    $file = colors_css_uri('colors_test');
+    $this->assertTrue(file_exists($file), 'CSS file rebuilt for the rebuild-implementing module.');
+    $css = file_get_contents($file);
+    $this->assertTrue(strpos($css, '.colors-test .colors-node-type-event {background-color: #112233;') !== FALSE, 'CSS contains the node type color.');
+    $this->assertEqual(colors_create_css('colors_test'), $file, 'colors_create_css() returns the stored file.');
+
+    // Classes for a node of that type.
+    $node = $this->backdropCreateNode(array('type' => 'event'));
+    $classes = module_invoke_all('colors_classes', $node);
+    $this->assertTrue(in_array('colors-node-type-event', $classes), 'Node gets its type class.');
+
+    // Disable again.
+    $this->backdropPost('admin/config/user-interface/colors/node', array('colors_node_type_enabled' => FALSE), t('Save configuration'));
+    $this->refreshConfig();
+    $this->assertFalse(in_array('colors-node-type-event', module_invoke_all('colors_classes', $node)), 'No class once disabled.');
+    $this->assertTrue(strpos(file_get_contents($file), 'colors-node-type-event') === FALSE, 'Disabled type left out of the CSS.');
+  }
+
+  /**
+   * User role, current user and per-user classes.
+   */
+  function testUserColors() {
+    $account = $this->backdropCreateUser(array('access content'));
+    $role = reset($account->roles) == BACKDROP_AUTHENTICATED_ROLE ? end($account->roles) : reset($account->roles);
+    colors_variable_set('colors_user_role_enabled', TRUE);
+    colors_variable_set('colors_users_enabled', TRUE);
+    $classes = module_invoke_all('colors_classes', $account);
+    $this->assertTrue(in_array(backdrop_html_class('colors-user-role-' . $role), $classes), 'Role class added.');
+    $this->assertTrue(in_array('colors-users-' . $account->uid, $classes), 'Per-user class added.');
+
+    $node = $this->backdropCreateNode(array('type' => 'event', 'uid' => $account->uid));
+    $this->assertTrue(in_array('colors-users-' . $account->uid, module_invoke_all('colors_classes', $node)), 'Node gets its author class.');
+
+    // The role colors form lists Backdrop's role machine names.
+    $admin = $this->backdropCreateUser(array('administer site configuration'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/config/user-interface/colors/user');
+    $this->assertFieldByName('colors_user_role_' . $role);
+    $this->backdropGet('admin/config/user-interface/colors/user/users');
+    $this->assertFieldByName('colors_users_' . $account->uid);
+  }
+
+  /**
+   * Taxonomy term colors per vocabulary.
+   */
+  function testTaxonomyColors() {
+    $vocabulary = new TaxonomyVocabulary(array('name' => 'Tags', 'machine_name' => 'tags'));
+    taxonomy_vocabulary_save($vocabulary);
+    $field = array('field_name' => 'field_tags', 'type' => 'taxonomy_term_reference', 'cardinality' => FIELD_CARDINALITY_UNLIMITED,
+      'settings' => array('allowed_values' => array(array('vocabulary' => 'tags', 'parent' => 0))));
+    field_create_field($field);
+    field_create_instance(array('field_name' => 'field_tags', 'entity_type' => 'node', 'bundle' => 'event'));
+    $term = entity_create('taxonomy_term', array('name' => 'Red', 'vocabulary' => 'tags'));
+    taxonomy_term_save($term);
+    $other = entity_create('taxonomy_term', array('name' => 'Blue', 'vocabulary' => 'tags'));
+    taxonomy_term_save($other);
+
+    $admin = $this->backdropCreateUser(array('administer site configuration'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/config/user-interface/colors/taxonomy');
+    $this->assertResponse(200);
+    $this->backdropPost(NULL, array('colors_taxonomy_term_tags_enabled' => TRUE, 'colors_taxonomy_term_' . $term->tid => '#aa0000'), t('Save configuration'));
+    $this->refreshConfig();
+    $this->assertTrue(colors_variable_get('colors_taxonomy_term_enabled'), 'Taxonomy colors enabled with a vocabulary.');
+    $this->assertEqual(colors_get_colors('colors_taxonomy_term_' . $term->tid, 'taxonomy_term')['background'], '#aa0000', 'Term color saved.');
+
+    $node = $this->backdropCreateNode(array('type' => 'event', 'field_tags' => array(LANGUAGE_NONE => array(array('tid' => $term->tid)))));
+    $classes = module_invoke_all('colors_classes', $node);
+    $this->assertTrue(in_array('colors-taxonomy-term-' . $term->tid, $classes), 'Tagged node gets the term class.');
+    $this->assertFalse(in_array('colors-taxonomy-term-' . $other->tid, $classes), 'No class for an unused term.');
+
+    $this->assertTrue(strpos(file_get_contents(colors_css_uri('colors_test')), '.colors-taxonomy-term-' . $term->tid . ' {background-color: #aa0000;') !== FALSE, 'Term color in the CSS.');
+  }
+
+  /**
+   * The main settings form.
+   */
+  function testSettingsForm() {
+    colors_variable_set('colors_node_type_enabled', TRUE);
+    $admin = $this->backdropCreateUser(array('administer site configuration'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/config/user-interface/colors');
+    $this->assertFieldByName('default_color[input]', '#3366cc');
+    $this->assertFieldByName('modules[node_type][weight]');
+    $this->backdropPost(NULL, array('default_color[input]' => '#000000', 'process_order[enabled]' => TRUE, 'modules[node_type][weight]' => 5), t('Save settings'));
+    $this->refreshConfig();
+    $this->assertEqual(colors_get_colors('colors_default')['background'], '#000000', 'Default color saved.');
+    $this->assertTrue(colors_variable_get('colors_process_order_enabled'), 'Process order saved.');
+    $this->assertEqual(colors_variable_get('colors_weight_node_type'), 5, 'Weight saved.');
+  }
+
+}
+
+/**
+ * Per-group colors (og.colors.inc).
+ */
+class ColorsOgTestCase extends BackdropWebTestCase {
+  protected $profile = 'testing';
+
+  function setUp() {
+    parent::setUp(array('node', 'entity_plus', 'entity_ui', 'entityreference', 'og', 'colors'));
+    $this->backdropCreateContentType(array('type' => 'space', 'name' => 'Space'));
+    $this->backdropCreateContentType(array('type' => 'post', 'name' => 'Post'));
+    og_create_field(OG_GROUP_FIELD, 'node', 'space');
+    og_create_field(OG_AUDIENCE_FIELD, 'node', 'post');
+  }
+
+  function testGroupColors() {
+    $group = $this->backdropCreateNode(array('type' => 'space', 'title' => 'Engineering', OG_GROUP_FIELD => array(LANGUAGE_NONE => array(array('value' => 1)))));
+    $post = $this->backdropCreateNode(array('type' => 'post'));
+    og_group('node', $group, array('entity_type' => 'node', 'entity' => $post));
+
+    $this->assertEqual(_colors_og_callback(), array('node_' . $group->nid => 'Engineering'), 'Groups listed for the settings form.');
+
+    $admin = $this->backdropCreateUser(array('administer site configuration'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/config/user-interface/colors/og');
+    $this->assertResponse(200);
+    $this->backdropPost(NULL, array('colors_og_enabled' => TRUE, 'colors_og_node_' . $group->nid => '#00aa00'), t('Save configuration'));
+    backdrop_static_reset('config');
+    config('colors.settings')->load();
+    $this->assertEqual(colors_get_colors('colors_og_node_' . $group->nid, 'og')['background'], '#00aa00', 'Group color saved.');
+
+    $post = node_load($post->nid, NULL, TRUE);
+    $classes = module_invoke_all('colors_classes', $post);
+    $this->assertTrue(in_array('colors-og-node-' . $group->nid, $classes), 'Group content gets its group class.');
+    $this->assertEqual(trim(colors_build_css('colors_og_node_' . $group->nid, colors_get_colors('colors_og_node_' . $group->nid, 'og'))), 'colors-og-node-' . $group->nid . ' {background-color: #00aa00;border-color: #00aa00;color: #ffffff; }', 'CSS selector matches the class.');
+  }
+
+}
+
