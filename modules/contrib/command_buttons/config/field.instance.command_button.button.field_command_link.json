@@ -23,7 +23,8 @@
             "configurable_title": 0,
             "rel": "",
             "target": "default",
-            "title": ""
+            "title": "",
+            "configurable_class": 0
         },
         "display": {
             "url_cutoff": 80
