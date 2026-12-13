@@ -13,6 +13,13 @@ function feeds_requirements($phase) {
 
   $requirements = array();
 
+  // Open Atrium port: at install time no importer can need SimplePie yet, and
+  // loading importers reads config, which fails during a profile install
+  // ("config_.../active/ not found").
+  if ($phase == 'install') {
+    return $requirements;
+  }
+
   module_load_include('module', 'feeds');
   // Load class because hook_autoload_info() isn't loaded at this point.
   module_load_include('module', 'feeds', 'includes/FeedsConfigurable');

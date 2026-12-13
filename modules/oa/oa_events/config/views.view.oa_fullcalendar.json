@@ -1,0 +1,387 @@
+{
+    "_config_name": "views.view.oa_fullcalendar",
+    "name": "oa_fullcalendar",
+    "description": "",
+    "module": "oa_events",
+    "storage": 4,
+    "tag": "OA",
+    "disabled": false,
+    "base_table": "node",
+    "human_name": "Open Atrium Calendar",
+    "core": null,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "use_more_always": false,
+                "access": {
+                    "type": "perm"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "none",
+                    "options": {
+                        "offset": "0"
+                    }
+                },
+                "style_plugin": "fullcalendar",
+                "style_options": {
+                    "left": "month agendaWeek agendaDay",
+                    "right": "today prev,next",
+                    "advanced": true,
+                    "timeformatMonth": "h(:mm)t",
+                    "theme": false,
+                    "fullcalendar_create": {
+                        "select": true,
+                        "node_type": "oa_event",
+                        "date_field": {
+                            "field_oa_date": "field_oa_date"
+                        }
+                    },
+                    "fullcalendar_options": {
+                        "dayClickView": "agendaDay"
+                    }
+                },
+                "relationships": {
+                    "flag_content_rel": {
+                        "id": "flag_content_rel",
+                        "table": "node",
+                        "field": "flag_content_rel",
+                        "label": "archived",
+                        "required": 0,
+                        "flag": "trash",
+                        "user_scope": "any"
+                    }
+                },
+                "fields": {
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "label": "",
+                        "alter": {
+                            "alter_text": true,
+                            "text": "<br><em>[title]</em>",
+                            "word_boundary": false,
+                            "ellipsis": false
+                        },
+                        "element_label_colon": false
+                    },
+                    "field_oa_date": {
+                        "id": "field_oa_date",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date",
+                        "label": "",
+                        "element_label_colon": false,
+                        "settings": {
+                            "format_type": "long",
+                            "fromto": "both",
+                            "multiple_number": "",
+                            "multiple_from": "",
+                            "multiple_to": "",
+                            "show_repeat_rule": "show"
+                        },
+                        "delta_offset": "0"
+                    }
+                },
+                "sorts": {
+                    "created": {
+                        "id": "created",
+                        "table": "node",
+                        "field": "created",
+                        "order": "DESC"
+                    }
+                },
+                "arguments": {
+                    "nid": {
+                        "id": "nid",
+                        "table": "node",
+                        "field": "nid",
+                        "exception": {
+                            "value": " "
+                        },
+                        "default_argument_type": "fixed",
+                        "summary": {
+                            "number_of_records": "0",
+                            "format": "default_summary"
+                        },
+                        "summary_options": {
+                            "items_per_page": "25"
+                        }
+                    }
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "node",
+                        "field": "status",
+                        "value": 1,
+                        "group": 1,
+                        "expose": {
+                            "operator": false
+                        }
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "value": {
+                            "oa_event": "oa_event"
+                        }
+                    },
+                    "og_group_ref_target_id": {
+                        "id": "og_group_ref_target_id",
+                        "table": "og_membership",
+                        "field": "og_group_ref_target_id",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "og_group_ref_target_id_op",
+                            "label": "Space",
+                            "operator": "og_group_ref_target_id_op",
+                            "identifier": "og_group_ref_target_id",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "oa_section_ref_target_id": {
+                        "id": "oa_section_ref_target_id",
+                        "table": "field_data_oa_section_ref",
+                        "field": "oa_section_ref_target_id",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "oa_section_ref_target_id_op",
+                            "label": "Section",
+                            "operator": "oa_section_ref_target_id_op",
+                            "identifier": "oa_section_ref_target_id",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "flagged": {
+                        "id": "flagged",
+                        "table": "flagging",
+                        "field": "flagged",
+                        "relationship": "flag_content_rel",
+                        "value": "0",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "",
+                            "label": "Include archived content",
+                            "operator": "flagged_op",
+                            "identifier": "flagged",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "oa_calendar_month": {
+            "display_title": "Calendar",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "pane_category": {
+                    "name": "Open Atrium Events",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": 0,
+                    "items_per_page": 0,
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": 0,
+                    "exposed_form": "exposed_form",
+                    "exposed_form_configure": 0,
+                    "fields_override": 0
+                },
+                "exposed_form_overrides": {
+                    "filters": {
+                        "og_group_ref_target_id": "",
+                        "oa_section_ref_target_id": "",
+                        "flagged": ""
+                    }
+                },
+                "inherit_panels_path": "1"
+            }
+        },
+        "oa_calendar_day": {
+            "display_title": "Daily Calendar",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "style_plugin": false,
+                    "style_options": false,
+                    "row_plugin": false,
+                    "row_options": false
+                },
+                "style_plugin": "fullcalendar",
+                "style_options": {
+                    "defaultView": "agendaDay",
+                    "left": "",
+                    "center": "",
+                    "right": "today prev,next",
+                    "advanced": true,
+                    "timeformatMonth": "h(:mm)t",
+                    "columnformatDay": "dddd, MMM d, yyyy",
+                    "theme": false,
+                    "contentHeight": 480,
+                    "fullcalendar_create": {
+                        "node_type": "oa_event"
+                    },
+                    "fullcalendar_options": {
+                        "firstHour": 8
+                    }
+                },
+                "pane_category": {
+                    "name": "Open Atrium Events",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": 0,
+                    "items_per_page": 0,
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": 0,
+                    "exposed_form": "exposed_form",
+                    "exposed_form_configure": 0,
+                    "fields_override": 0
+                },
+                "exposed_form_overrides": {
+                    "filters": {
+                        "og_group_ref_target_id": "",
+                        "oa_section_ref_target_id": "",
+                        "flagged": ""
+                    }
+                },
+                "inherit_panels_path": "1"
+            }
+        },
+        "oa_calendar_week": {
+            "display_title": "Weekly Calendar",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "style_plugin": false,
+                    "style_options": false,
+                    "row_plugin": false,
+                    "row_options": false
+                },
+                "style_plugin": "fullcalendar",
+                "style_options": {
+                    "defaultView": "basicWeek",
+                    "left": "title",
+                    "center": "",
+                    "right": "today prev,next",
+                    "advanced": true,
+                    "timeformatMonth": "h(:mm)t",
+                    "columnformatDay": "dddd, MMM d, yyyy",
+                    "theme": false,
+                    "contentHeight": 200,
+                    "fullcalendar_create": {
+                        "node_type": "oa_event"
+                    },
+                    "fullcalendar_options": {
+                        "firstHour": 8
+                    }
+                },
+                "pane_category": {
+                    "name": "Open Atrium Events",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": 0,
+                    "items_per_page": 0,
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": 0,
+                    "exposed_form": "exposed_form",
+                    "exposed_form_configure": 0,
+                    "fields_override": 0
+                },
+                "exposed_form_overrides": {
+                    "filters": {
+                        "og_group_ref_target_id": "",
+                        "oa_section_ref_target_id": "",
+                        "flagged": ""
+                    }
+                },
+                "inherit_panels_path": "1"
+            }
+        },
+        "oa_calendar_ical": {
+            "display_title": "iCal",
+            "display_plugin": "feed",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "pager": {
+                    "type": "some",
+                    "options": {
+                        "items_per_page": "20",
+                        "offset": "0"
+                    }
+                },
+                "style_plugin": "date_ical",
+                "style_options": {
+                    "cal_name": "",
+                    "disable_webcal": true
+                },
+                "row_plugin": "date_ical",
+                "row_options": {
+                    "date_field": "field_data_field_oa_date.field_oa_date_value",
+                    "summary_field": "default_title",
+                    "location_field": "field_data_field_oa_address.field_oa_address"
+                },
+                "path": "calendar/%/export.ics",
+                "displays": {
+                    "oa_calendar_month": "oa_calendar_month",
+                    "default": 0,
+                    "oa_calendar_day": 0,
+                    "oa_calendar_week": 0
+                }
+            }
+        }
+    }
+}

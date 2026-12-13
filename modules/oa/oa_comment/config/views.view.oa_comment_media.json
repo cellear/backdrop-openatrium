@@ -1,0 +1,280 @@
+{
+    "_config_name": "views.view.oa_comment_media",
+    "name": "oa_comment_media",
+    "description": "",
+    "module": "oa_comment",
+    "storage": 4,
+    "tag": "default",
+    "disabled": false,
+    "base_table": "file_managed",
+    "human_name": "Open Atrium Comment Media",
+    "core": 0,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": {
+                        "distinct": true
+                    }
+                },
+                "title": "Documents/Media",
+                "use_more_always": false,
+                "access": {
+                    "type": "perm"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "none",
+                    "options": {
+                        "offset": "0"
+                    }
+                },
+                "style_plugin": "default",
+                "row_plugin": "fields",
+                "relationships": {
+                    "reverse_field_oa_media_paragraphs_item": {
+                        "id": "reverse_field_oa_media_paragraphs_item",
+                        "table": "file_managed",
+                        "field": "reverse_field_oa_media_paragraphs_item"
+                    },
+                    "field_oa_related_node": {
+                        "id": "field_oa_related_node",
+                        "table": "paragraphs_item",
+                        "field": "field_oa_related_node",
+                        "relationship": "reverse_field_oa_media_paragraphs_item",
+                        "ui_name": "field_oa_related_node",
+                        "label": "field_oa_related_node"
+                    },
+                    "field_oa_related_comment": {
+                        "id": "field_oa_related_comment",
+                        "table": "paragraphs_item",
+                        "field": "field_oa_related_comment",
+                        "relationship": "reverse_field_oa_media_paragraphs_item",
+                        "ui_name": "field_oa_related_comment",
+                        "label": "field_oa_related_comment"
+                    },
+                    "reverse_field_oa_media_node": {
+                        "id": "reverse_field_oa_media_node",
+                        "table": "file_managed",
+                        "field": "reverse_field_oa_media_node",
+                        "ui_name": "field_oa_media_node",
+                        "label": "field_oa_media_node"
+                    },
+                    "uid": {
+                        "id": "uid",
+                        "table": "comment",
+                        "field": "uid",
+                        "relationship": "field_oa_related_comment"
+                    },
+                    "uid_1": {
+                        "id": "uid_1",
+                        "table": "node",
+                        "field": "uid",
+                        "relationship": "field_oa_related_node",
+                        "ui_name": "author_paragraph",
+                        "label": "author_paragraph"
+                    },
+                    "uid_2": {
+                        "id": "uid_2",
+                        "table": "node",
+                        "field": "uid",
+                        "relationship": "reverse_field_oa_media_node",
+                        "ui_name": "author_media",
+                        "label": "author_media"
+                    },
+                    "uid_3": {
+                        "id": "uid_3",
+                        "table": "node",
+                        "field": "uid",
+                        "relationship": "reverse_field_oa_media_node",
+                        "label": "author_node"
+                    },
+                    "uid_4": {
+                        "id": "uid_4",
+                        "table": "file_managed",
+                        "field": "uid",
+                        "required": true
+                    }
+                },
+                "fields": {
+                    "cid": {
+                        "id": "cid",
+                        "table": "comment",
+                        "field": "cid",
+                        "relationship": "field_oa_related_comment",
+                        "label": "",
+                        "exclude": true,
+                        "element_label_colon": false
+                    },
+                    "rendered": {
+                        "id": "rendered",
+                        "table": "file_managed",
+                        "field": "rendered",
+                        "label": "",
+                        "element_label_colon": false,
+                        "file_view_mode": "colorbox"
+                    },
+                    "filename": {
+                        "id": "filename",
+                        "table": "file_managed",
+                        "field": "filename",
+                        "label": "",
+                        "alter": {
+                            "word_boundary": false,
+                            "ellipsis": false
+                        },
+                        "element_label_colon": false
+                    },
+                    "title_1": {
+                        "id": "title_1",
+                        "table": "node",
+                        "field": "title",
+                        "relationship": "reverse_field_oa_media_node",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "relationship": "field_oa_related_node",
+                        "label": "",
+                        "element_label_colon": false,
+                        "empty": "[title_1]"
+                    },
+                    "name_2": {
+                        "id": "name_2",
+                        "table": "users",
+                        "field": "name",
+                        "relationship": "uid_2",
+                        "element_type": "0",
+                        "overwrite_anonymous": true
+                    },
+                    "name_1": {
+                        "id": "name_1",
+                        "table": "users",
+                        "field": "name",
+                        "relationship": "uid_1",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "empty": "[name_2]",
+                        "overwrite_anonymous": true
+                    },
+                    "name": {
+                        "id": "name",
+                        "table": "users",
+                        "field": "name",
+                        "relationship": "uid",
+                        "empty": "[name_1]",
+                        "overwrite_anonymous": true
+                    },
+                    "picture_2": {
+                        "id": "picture_2",
+                        "table": "users",
+                        "field": "picture",
+                        "relationship": "uid_2",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false
+                    },
+                    "picture_1": {
+                        "id": "picture_1",
+                        "table": "users",
+                        "field": "picture",
+                        "relationship": "uid_1",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "empty": "[picture_2]",
+                        "image_style": "oa_small_thumbnail"
+                    },
+                    "picture": {
+                        "id": "picture",
+                        "table": "users",
+                        "field": "picture",
+                        "relationship": "uid",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "empty": "[picture_1]",
+                        "image_style": "oa_small_thumbnail"
+                    },
+                    "name_3": {
+                        "id": "name_3",
+                        "table": "users",
+                        "field": "name",
+                        "relationship": "uid"
+                    },
+                    "name_4": {
+                        "id": "name_4",
+                        "table": "users",
+                        "field": "name",
+                        "relationship": "uid_4",
+                        "label": "",
+                        "element_label_colon": false
+                    }
+                },
+                "sorts": {
+                    "cid": {
+                        "id": "cid",
+                        "table": "comment",
+                        "field": "cid",
+                        "relationship": "field_oa_related_comment"
+                    }
+                },
+                "arguments": {
+                    "paragraph_and_current_ids": {
+                        "id": "paragraph_and_current_ids",
+                        "table": "file_usage",
+                        "field": "paragraph_and_current_ids",
+                        "default_action": "default",
+                        "exception": {
+                            "value": ""
+                        },
+                        "default_argument_type": "node",
+                        "summary": {
+                            "number_of_records": "0",
+                            "format": "default_summary"
+                        },
+                        "summary_options": {
+                            "items_per_page": "25"
+                        }
+                    }
+                }
+            }
+        },
+        "commentnode_attachments": {
+            "display_title": "Media attached to content & comments",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "pane_category": {
+                    "name": "Open Atrium",
+                    "weight": "0"
+                },
+                "argument_input": {
+                    "paragraph_and_current_ids": {
+                        "type": "context",
+                        "context": "entity:node.nid",
+                        "context_optional": 0,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "File Usage: All IDs in usage with this content"
+                    }
+                }
+            }
+        }
+    }
+}

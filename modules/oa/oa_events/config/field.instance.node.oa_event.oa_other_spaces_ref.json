@@ -1,0 +1,76 @@
+{
+    "_config_name": "field.instance.node.oa_event.oa_other_spaces_ref",
+    "bundle": "oa_event",
+    "default_value": null,
+    "deleted": 0,
+    "description": "Select a list of additional Spaces that this piece of content should be visible in. This <em>doesn't</em> affect access control - users in the other Spaces must have access to see this content in it's main Space for it to be visible to them at all.",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "entityreference",
+            "settings": {
+                "link": false,
+                "bypass_access": false
+            },
+            "type": "entityreference_label",
+            "weight": 8
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "ical": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "oa_other_spaces_ref",
+    "label": "Visible in other Spaces",
+    "required": 0,
+    "settings": {
+        "behaviors": {
+            "og_widget": {
+                "access_override": 0,
+                "admin": {
+                    "widget_settings": {
+                        "match_operator": "CONTAINS",
+                        "size": 60
+                    },
+                    "widget_type": "entityreference_autocomplete"
+                },
+                "default": {
+                    "widget_settings": {
+                        "select2widgetajax": {
+                            "match_operator": "CONTAINS",
+                            "min_char": 0,
+                            "view_mode": "teaser",
+                            "width": "100%"
+                        }
+                    },
+                    "widget_type": "select2widgetajax"
+                },
+                "status": true
+            }
+        },
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 0,
+        "module": "og",
+        "settings": [],
+        "type": "og_complex",
+        "weight": 5
+    },
+    "default_value_function": null
+}

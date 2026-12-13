@@ -1,0 +1,21 @@
+name = Open Atrium Search
+description = Provides advanced search functionality for Open Atrium
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.10.0-dev
+
+; Drupal 7 dependencies, mapped to Backdrop: strongarm and features dropped
+; (views are config/, facet settings and the user index come from
+; hook_install() and hook_default_search_api_index()).
+dependencies[] = ctools
+dependencies[] = facetapi
+dependencies[] = oa_core
+dependencies[] = page_manager
+dependencies[] = panopoly_search
+dependencies[] = search_api
+dependencies[] = search_api_db
+dependencies[] = search_api_facetapi
+dependencies[] = search_api_views
+dependencies[] = views
+dependencies[] = views_content

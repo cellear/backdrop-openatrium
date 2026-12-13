@@ -1,0 +1,97 @@
+{
+    "_config_name": "views.view.oa_wizard_entities",
+    "name": "oa_wizard_entities",
+    "description": "",
+    "module": "oa_wizard",
+    "storage": 4,
+    "tag": "OA",
+    "disabled": false,
+    "base_table": "oa_wizard",
+    "human_name": "Open Atrium Wizards",
+    "core": 0,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "title": "Wizards",
+                "use_more_always": false,
+                "access": {
+                    "type": "none"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "full"
+                },
+                "style_plugin": "table",
+                "style_options": {
+                    "columns": {
+                        "title": "title",
+                        "view_entity": "view_entity",
+                        "edit_entity": "edit_entity",
+                        "delete_entity": "delete_entity"
+                    },
+                    "default": "-1",
+                    "info": {
+                        "title": {
+                            "sortable": 0,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": "",
+                            "empty_column": 0
+                        },
+                        "view_entity": {
+                            "align": "",
+                            "separator": "",
+                            "empty_column": 0
+                        },
+                        "edit_entity": {
+                            "align": "",
+                            "separator": "",
+                            "empty_column": 0
+                        },
+                        "delete_entity": {
+                            "align": "",
+                            "separator": "",
+                            "empty_column": 0
+                        }
+                    }
+                },
+                "fields": {
+                    "title": {
+                        "id": "title",
+                        "table": "oa_wizard",
+                        "field": "title"
+                    },
+                    "view_entity": {
+                        "id": "view_entity",
+                        "table": "oa_wizard",
+                        "field": "view_entity",
+                        "label": "View"
+                    },
+                    "edit_entity": {
+                        "id": "edit_entity",
+                        "table": "oa_wizard",
+                        "field": "edit_entity",
+                        "label": "Edit"
+                    },
+                    "delete_entity": {
+                        "id": "delete_entity",
+                        "table": "oa_wizard",
+                        "field": "delete_entity",
+                        "label": "Delete"
+                    }
+                }
+            }
+        }
+    }
+}

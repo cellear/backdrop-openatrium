@@ -1,0 +1,5 @@
+[OaSitemapWebTestCase]
+name = Open Atrium site map
+description = Site map pages, the spaces JSON callback, and the rename, delete and option callbacks.
+group = OA
+file = oa_sitemap.test
