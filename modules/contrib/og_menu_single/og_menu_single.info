@@ -1,0 +1,13 @@
+name = OG Menu Single
+description = "Provides a single custom menu per organic group"
+package = "Organic groups"
+backdrop = 1.x
+type = module
+dependencies[] = menu
+dependencies[] = og
+dependencies[] = og_context
+dependencies[] = og_ui
+
+; Ported from Drupal 7 og_menu_single 7.x-1.0-beta2 (as shipped in Open
+; Atrium 7.x-2.652). See PORTING.md.
+version = 1.x-1.0-beta2
