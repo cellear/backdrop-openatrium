@@ -1,0 +1,28 @@
+name = Open Atrium Documents
+description = Document pages for Open Atrium.  Can be used for wiki-like documents or as wrappers around external files.
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.40.0-dev
+stylesheets[all][] = oa_wiki.css
+
+; Drupal 7 dependencies mapped to Backdrop: features and strongarm are
+; replaced by config/ and hook_install(); variable by og_variables; file,
+; list, options, text and views are core; page_manager is part of ctools.
+; paragraphs is dropped: oa_wiki has no paragraphs field (oa_related adds
+; its own). See PORTING.md.
+dependencies[] = ctools
+dependencies[] = dhtml_menu
+dependencies[] = entityreference
+dependencies[] = field_group
+dependencies[] = media
+dependencies[] = oa_core
+dependencies[] = oa_sections
+dependencies[] = og
+dependencies[] = og_menu_single
+dependencies[] = og_variables
+dependencies[] = og_vocab
+dependencies[] = page_manager
+dependencies[] = panelizer
+dependencies[] = select2widget
+dependencies[] = views_content
