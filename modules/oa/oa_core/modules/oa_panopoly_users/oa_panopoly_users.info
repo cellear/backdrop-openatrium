@@ -1,0 +1,16 @@
+name = Open Atrium Panopoly Users
+description = Overrides for Panopoly Users
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.92.0-dev
+
+; Drupal 7 dependencies, mapped to Backdrop. features/strongarm dropped (the
+; one strongarm variable, panelizer_defaults_user_user, is already set the same
+; way by panopoly_users). oa_river dropped: nothing here uses it (Drupal 7
+; listed it so the user activity view existed); oa_users has the activity page.
+dependencies[] = ctools
+dependencies[] = image
+dependencies[] = oa_core
+dependencies[] = panelizer
+dependencies[] = panopoly_users

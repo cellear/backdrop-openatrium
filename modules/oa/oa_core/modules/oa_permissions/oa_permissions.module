@@ -1,0 +1,88 @@
+<?php
+/**
+ * @file
+ * Code for the Open Atrium Permissions feature.
+ *
+ * Drupal 7 shipped this as a Features export (user_permission and
+ * og_features_permission components plus two strongarm variables). On
+ * Backdrop the two exports are kept as data in their original include files
+ * and applied by oa_permissions_apply(): on install, and again whenever
+ * modules are enabled, so modules ported later (oa_teams, oa_buttons, ...)
+ * get their exported permissions as soon as they exist.
+ */
+
+module_load_include('inc', 'oa_permissions', 'oa_permissions.features.user_permission');
+module_load_include('inc', 'oa_permissions', 'oa_permissions.features.og_features_permission');
+
+/**
+ * Implements hook_modules_enabled().
+ */
+function oa_permissions_modules_enabled($modules) {
+  oa_permissions_apply();
+}
+
+/**
+ * Applies the exported site and OG permissions that exist on this site.
+ *
+ * Like a D7 Features revert, each exported permission is set exactly: the
+ * listed roles get it and every other role loses it. Unlike a revert, this
+ * happens only once per permission, the first time it exists (at install, or
+ * when the module that defines it is enabled later), so changes made on the
+ * site afterwards are kept.
+ */
+function oa_permissions_apply() {
+  $applied = state_get('oa_permissions_applied', array());
+
+  // Site permissions. D7 role names map to Backdrop role machine names.
+  $role_map = array(
+    'anonymous user' => BACKDROP_ANONYMOUS_ROLE,
+    'authenticated user' => BACKDROP_AUTHENTICATED_ROLE,
+  );
+  $available = user_permission_get_modules();
+  $roles = user_roles();
+  $grants = $revokes = array();
+  foreach (oa_permissions_user_default_permissions() as $name => $permission) {
+    if (!isset($available[$name]) || isset($applied['user'][$name])) {
+      continue;
+    }
+    $listed = array();
+    foreach ($permission['roles'] as $role_name) {
+      $listed[] = isset($role_map[$role_name]) ? $role_map[$role_name] : $role_name;
+    }
+    foreach (array_keys($roles) as $role_name) {
+      if (in_array($role_name, $listed)) {
+        $grants[$role_name][] = $name;
+      }
+      else {
+        $revokes[$role_name][] = $name;
+      }
+    }
+    $applied['user'][$name] = TRUE;
+  }
+  foreach ($grants as $role_name => $permissions) {
+    user_role_grant_permissions($role_name, $permissions);
+  }
+  foreach ($revokes as $role_name => $permissions) {
+    user_role_revoke_permissions($role_name, $permissions);
+  }
+
+  // OG permissions, keyed "group_type:bundle:permission" and set on the
+  // bundle's default OG roles by name.
+  $og_available = og_get_permissions();
+  $og_changes = array();
+  foreach (oa_permissions_og_features_default_permissions() as $key => $permission) {
+    list($group_type, $bundle, $name) = explode(':', $key, 3);
+    if (!isset($og_available[$name]) || isset($applied['og'][$key]) || !og_is_group_type($group_type, $bundle)) {
+      continue;
+    }
+    foreach (og_roles($group_type, $bundle) as $rid => $role_name) {
+      $og_changes[$rid][$name] = in_array($role_name, $permission['roles']);
+    }
+    $applied['og'][$key] = TRUE;
+  }
+  foreach ($og_changes as $rid => $permissions) {
+    og_role_change_permissions($rid, $permissions);
+  }
+
+  state_set('oa_permissions_applied', $applied);
+}

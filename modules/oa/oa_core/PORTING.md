@@ -97,3 +97,9 @@ oa_subspaces, oa_layouts, ...) are ported by later P2 tasks.
 - `oa_core_configure_form()` sets `#config` = oa_core.settings
   (system_settings_form() saves nothing without it on Backdrop).
 - See modules/oa_messages/PORTING.md.
+
+## Later changes
+
+- P2 task 5: `oa_core_default_page_manager_pages_alter()` drops missing
+  styles from Page Manager *pages* too (node/%/members logged a Panels
+  render_region warning).

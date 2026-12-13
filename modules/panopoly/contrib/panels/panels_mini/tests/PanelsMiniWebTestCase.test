@@ -1,0 +1,106 @@
+<?php
+/**
+ * @file
+ * Tests for the Mini panels module.
+ */
+
+/**
+ * Mini panels: defaults, block and pane rendering, admin UI.
+ */
+class PanelsMiniWebTestCase extends BackdropWebTestCase {
+
+  /**
+   * Admin user.
+   */
+  protected $admin;
+
+  public static function getInfo() {
+    return array(
+      'name' => 'Mini panels',
+      'description' => 'Default mini panels load, render as blocks and panes, and can be created in the admin UI.',
+      'group' => 'Panels',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp(array('ctools', 'panels', 'panels_mini', 'panels_mini_test'));
+    $this->admin = $this->backdropCreateUser(array(
+      'access administration pages',
+      'administer mini panels',
+      'create mini panels',
+      'use panels dashboard',
+      'administer blocks',
+      'administer layouts',
+    ));
+  }
+
+  /**
+   * A default mini panel loads and renders via the block and pane APIs.
+   */
+  public function testDefaultMiniPanel() {
+    $mini = panels_mini_load('panels_mini_test_footer');
+    $this->assertTrue(is_object($mini), 'Default mini panel loads.');
+    $this->assertEqual($mini->admin_title, 'Test footer');
+    $this->assertEqual($mini->display->storage_type, 'panels_mini');
+
+    $all = panels_mini_load_all();
+    $this->assertTrue(isset($all['panels_mini_test_footer']), 'Default mini panel is in panels_mini_load_all().');
+
+    $blocks = module_invoke('panels_mini', 'block_info');
+    $this->assertTrue(isset($blocks['panels_mini_test_footer']), 'Mini panel is offered as a block.');
+
+    $block = panels_mini_block_view('panels_mini_test_footer');
+    $this->assertTrue(strpos($block['content'], 'Footer pane body from a default mini panel') !== FALSE, 'Block content renders the mini panel pane.');
+    $this->assertTrue(strpos($block['content'], 'mini-panel-panels_mini_test_footer') !== FALSE, 'Rendered mini panel has its CSS id.');
+    $this->assertEqual($block['subject'], 'Mini footer title');
+
+    $this->assertNull(panels_mini_block_view('no_such_mini'), 'Unknown mini panel renders nothing.');
+
+    ctools_include('content');
+    $pane = ctools_content_render('panels_mini', 'panels_mini_test_footer', array(), array());
+    $this->assertTrue(is_object($pane) && strpos($pane->content, 'Footer pane body from a default mini panel') !== FALSE, 'Mini panel renders as a CTools content pane.');
+
+    // The block shows on a page when placed in a layout.
+    $layout = layout_load('default');
+    $layout->addBlock('panels_mini', 'panels_mini_test_footer', 'footer');
+    $layout->save();
+    $this->backdropGet('filter/tips');
+    $this->assertText('Footer pane body from a default mini panel', 'Mini panel block renders in the page footer.');
+  }
+
+  /**
+   * The admin UI lists mini panels and creates a new one with the wizard.
+   */
+  public function testAdminUi() {
+    $this->backdropLogin($this->admin);
+    $this->backdropGet('admin/structure/mini-panels');
+    $this->assertResponse(200);
+    $this->assertText('Test footer', 'Default mini panel is listed.');
+
+    $this->backdropGet('admin/structure/mini-panels/add');
+    $this->assertResponse(200);
+    $edit = array(
+      'admin_title' => 'My mini panel',
+      'name' => 'my_mini_panel',
+    );
+    $this->backdropPost(NULL, $edit, t('Continue'));
+    // Context step.
+    $this->backdropPost(NULL, array(), t('Continue'));
+    // Layout step.
+    $this->backdropPost(NULL, array('layout' => 'onecol'), t('Continue'));
+    // Content step.
+    $this->backdropPost(NULL, array(), t('Finish'));
+    $this->assertResponse(200);
+
+    backdrop_static_reset('panels_mini_load_all');
+    cache_clear_all('panels_mini_load:', 'cache_panels', TRUE);
+    $mini = panels_mini_load('my_mini_panel');
+    $this->assertTrue(is_object($mini), 'Mini panel created in the UI is saved.');
+    $this->assertEqual($mini->display->layout, 'onecol', 'Mini panel has the chosen layout.');
+    $this->assertTrue(!empty($mini->did), 'Mini panel display is saved.');
+
+    $this->backdropGet('admin/structure/mini-panels');
+    $this->assertText('My mini panel');
+  }
+
+}

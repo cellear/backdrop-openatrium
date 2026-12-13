@@ -1,0 +1,22 @@
+name = Open Atrium Permissions
+description = User and role permissions for Open Atrium
+package = Open Atrium
+backdrop = 1.x
+type = module
+version = 1.x-2.92.0-dev
+
+; Drupal 7 was a Features export depending on every module whose permissions
+; it exported (including oa_buttons, oa_layouts and oa_sections, which depend
+; back on oa_core). On Backdrop it grants the exported permissions that exist
+; at install, and again whenever modules are enabled, so it only needs the
+; modules that own the OG roles and the bulk of the permissions.
+; caption_filter, features and strongarm are dropped (Backdrop core has a
+; caption filter; exports are applied in code).
+dependencies[] = oa_core
+dependencies[] = og
+dependencies[] = og_ui
+dependencies[] = panelizer
+dependencies[] = fieldable_panels_panes
+dependencies[] = file_entity
+dependencies[] = media
+dependencies[] = message

@@ -39,7 +39,7 @@ class oa_coreSpacesWeb extends oa_coreBaseWebTest {
       'title' => 'Acme Project',
       'group_access[und]' => 0,
     );
-    $this->backdropPost(NULL, $edit, t('Save'));
+    $this->backdropPost(NULL, $edit, t('Publish'));
     $this->assertText('Space Acme Project has been created.');
     $space = $this->backdropGetNodeByTitle('Acme Project');
     $this->assertEqual($space->type, 'oa_space');
@@ -56,7 +56,7 @@ class oa_coreSpacesWeb extends oa_coreBaseWebTest {
       'title' => 'Secret Project',
       'group_access[und]' => 1,
     );
-    $this->backdropPost(NULL, $edit, t('Save'));
+    $this->backdropPost(NULL, $edit, t('Publish'));
     $this->assertText('Space Secret Project has been created.');
     $secret = $this->backdropGetNodeByTitle('Secret Project');
     $this->assertFalse($this->oaSpaceIsPublic($secret), 'The space is private.');
