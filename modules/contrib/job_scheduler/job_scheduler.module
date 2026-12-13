@@ -75,7 +75,8 @@ function job_scheduler_cron() {
             ->range(0, 200)
             ->execute();
   foreach ($jobs as $job) {
-    $job['data'] = unserialize($job['data']);
+    // PHP 8.1+ deprecates unserialize(NULL); jobs may have no data.
+    $job['data'] = isset($job['data']) ? unserialize($job['data']) : NULL;
     try {
       JobScheduler::get($job['name'])->dispatch($job);
     }

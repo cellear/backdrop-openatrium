@@ -174,7 +174,9 @@ class FeedsUserProcessor extends FeedsProcessor {
         ->execute();
     }
 
-    user_save($account, $edit);
+    // Backdrop's user_save() takes no $edit array; $edit only held the
+    // account's own values (User::save() rehashes only a changed password).
+    $account->save();
 
     // If an encrypted password was given, directly set this in the database.
     if ($account->uid && !empty($account->pass_crypted)) {
@@ -430,7 +432,9 @@ class FeedsUserProcessor extends FeedsProcessor {
         // For efficiency manually save the original account before applying any
         // changes.
         $account->original = clone $account;
-        user_save($account, array('status' => 0));
+        // Backdrop's user_save() takes no $edit array.
+        $account->status = 0;
+        $account->save();
         $state->blocked++;
       }
     }

@@ -70,7 +70,7 @@ class FeedsMapperUniqueTestCase extends FeedsMapperTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('syndication', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('syndication', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Updated 2 nodes');
 
     // Ensure the updated nodes have the expected title now.

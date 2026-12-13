@@ -92,7 +92,7 @@ class feedsDrushTest extends CommandUnishTestCase {
   public function testImportUsingFileOption() {
     // Perform an import.
     $this->execDrush('feeds-import', array('node'), array(
-      'file' => $this->getFeedsDir() . '/tests/feeds/content.csv',
+      'file' => $this->getFeedsDir() . '/tests/resources/content.csv',
     ));
 
     // Ensure that two nodes were created.
@@ -127,7 +127,7 @@ class feedsDrushTest extends CommandUnishTestCase {
 
     // Try to perform an import. Drush command should fail.
     $this->drush('feeds-import', array('node'), $this->siteOptions + array(
-      'file' => $this->getFeedsDir() . '/tests/feeds/content.csv',
+      'file' => $this->getFeedsDir() . '/tests/resources/content.csv',
     ), NULL, NULL, static::EXIT_ERROR);
 
     // Ensure that no nodes were imported.

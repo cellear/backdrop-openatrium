@@ -42,7 +42,7 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
       'name' => 'Addams vocabulary',
       'machine_name' => 'addams',
     );
-    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save'));
+    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save vocabulary'));
 
     $this->setSettings('term_import', 'FeedsTermProcessor', array('bundle' => 'addams'));
 
@@ -65,7 +65,7 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
     $this->addMappings('term_import', $mappings);
 
     // Import and assert.
-    $this->importFile('term_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('term_import', $this->absolutePath() . '/tests/resources/users.csv');
     $this->assertText('Created 5 terms');
     $this->backdropGet('admin/structure/taxonomy/addams');
     $this->assertText('Morticia');
@@ -74,7 +74,7 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
     $this->assertText('Pugsley');
 
     // Import again.
-    $this->importFile('term_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('term_import', $this->absolutePath() . '/tests/resources/users.csv');
     $this->assertText('There are no new terms.');
 
     // Force update.
@@ -82,7 +82,7 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
       'skip_hash_check' => TRUE,
       'update_existing' => 2,
     ));
-    $this->importFile('term_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('term_import', $this->absolutePath() . '/tests/resources/users.csv');
     $this->assertText('Updated 5 terms.');
 
     // Add a term manually, delete all terms, this term should still stand.
@@ -119,7 +119,7 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
     $config = config_set('feeds.feeds_importer.term_import', 'config', $config);
 
     // Import and assert.
-    $this->importFile('term_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('term_import', $this->absolutePath() . '/tests/resources/users.csv');
     $this->assertText(t('No vocabulary defined for Taxonomy Term processor.'));
   }
 
@@ -134,7 +134,7 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
       'name' => $this->randomString(),
       'machine_name' => $vocabulary2,
     );
-    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save'));
+    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save vocabulary'));
 
     // Add mappings for the first importer.
     $this->addMappings('term_import',
@@ -190,7 +190,7 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
     );
 
     // Import file using the first importer.
-    $this->importFile('term_import', $this->absolutePath() . '/tests/feeds/terms.csv');
+    $this->importFile('term_import', $this->absolutePath() . '/tests/resources/terms.csv');
     $this->assertText('Created 2 terms.');
 
     // Assert that two terms were created in the first vocabulary.
@@ -216,7 +216,7 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
     );
 
     // Now import the file using the second importer.
-    $this->importFile('term_import2', $this->absolutePath() . '/tests/feeds/terms.csv');
+    $this->importFile('term_import2', $this->absolutePath() . '/tests/resources/terms.csv');
     $this->assertText('Created 2 terms.');
 
     // Assert that two terms were created in the second vocabulary.
@@ -248,7 +248,7 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
       'name' => $this->randomString(),
       'machine_name' => $vocabulary2,
     );
-    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save'));
+    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save vocabulary'));
 
     // Add mappings for the first importer.
     $this->addMappings('term_import',
@@ -304,7 +304,7 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
     );
 
     // Import file using the first importer.
-    $this->importFile('term_import', $this->absolutePath() . '/tests/feeds/terms.csv');
+    $this->importFile('term_import', $this->absolutePath() . '/tests/resources/terms.csv');
     $this->assertText('Created 2 terms.');
 
     // Assert that two terms were created in the first vocabulary.
@@ -330,7 +330,7 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
     );
 
     // Now import the file using the second importer.
-    $this->importFile('term_import2', $this->absolutePath() . '/tests/feeds/terms.csv');
+    $this->importFile('term_import2', $this->absolutePath() . '/tests/resources/terms.csv');
     $this->assertText('Created 2 terms.');
 
     // Assert that two terms were created in the second vocabulary.
@@ -371,11 +371,11 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
     ));
 
     // Import first time.
-    $this->importFile('term_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('term_import', $this->absolutePath() . '/tests/resources/users.csv');
     $this->assertText('Created 5 terms');
 
     // Import again to replace terms.
-    $this->importFile('term_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('term_import', $this->absolutePath() . '/tests/resources/users.csv');
     $this->assertText('Updated 5 terms.');
   }
 
