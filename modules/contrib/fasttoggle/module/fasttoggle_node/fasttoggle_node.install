@@ -1,0 +1,21 @@
+<?php
+
+/**
+ * @file
+ * The installation file for fasttoggle_node.module
+ */
+
+/**
+ * Implements hook_uninstall().
+ */
+function fasttoggle_node_uninstall() {
+  $config = config('fasttoggle.settings');
+  foreach (array('fasttoggle_node_comments_rw_only', 'fasttoggle_node_status_settings', 'fasttoggle_enhance_node_overview_page') as $name) {
+    $config->clear($name);
+  }
+  foreach (node_type_get_names() as $type => $name) {
+    $config->clear('fasttoggle_togglable_options_node_' . $type);
+    $config->clear('fasttoggle_add_to_node_links_node_' . $type);
+  }
+  $config->save();
+}
