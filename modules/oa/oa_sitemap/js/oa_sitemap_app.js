@@ -451,8 +451,44 @@
 
   var $space_selection_element;
 
+  /**
+   * Backdrop: run a behavior with the Angular route (#/space/123) hidden.
+   *
+   * Backdrop's verticalTabs and collapse behaviors pass window.location.hash
+   * to jQuery as a selector; "#/space/123" is not a valid one, jQuery throws,
+   * and Backdrop.attachBehaviors() stops, so the forms in the sitemap's
+   * modals (the space and section wizards) never get their later behaviors.
+   * history.replaceState() changes the URL without a hashchange event, and
+   * the hash is put back before Angular's next digest.
+   */
+  function oaSitemapGuardBehavior(name) {
+    var behavior = Drupal.behaviors[name];
+    if (!behavior || behavior.oaSitemapGuarded || !window.history || !window.history.replaceState) {
+      return;
+    }
+    var attach = behavior.attach;
+    behavior.attach = function () {
+      var url = window.location.href;
+      if (window.location.hash.charAt(1) !== '/') {
+        return attach.apply(this, arguments);
+      }
+      window.history.replaceState(window.history.state, '', url.replace(/#.*$/, ''));
+      try {
+        return attach.apply(this, arguments);
+      }
+      finally {
+        window.history.replaceState(window.history.state, '', url);
+      }
+    };
+    behavior.oaSitemapGuarded = true;
+  }
+
   Drupal.behaviors.oaSitemap = {
     attach: function(context, settings) {
+      // Runs before the core behaviors; modals load them later, so check on
+      // every attach.
+      oaSitemapGuardBehavior('verticalTabs');
+      oaSitemapGuardBehavior('collapse');
       if (settings.oa_sitemap.fullPage) {
         $('body').addClass('oa-sitemap-full');
       }

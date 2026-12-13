@@ -1,0 +1,241 @@
+<?php
+
+/**
+ * @file
+ * Tests for oa_sitemap (Backdrop port, P3 task 10). Drupal 7 had none.
+ *
+ * The AngularJS app itself was checked in a browser (see PORTING.md); these
+ * tests cover the server side it talks to.
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+class OaSitemapWebTestCase extends oa_coreBaseWebTest {
+  // Also set in the base class; repeated so scripts/test-site.sh runs this
+  // class on the openatrium test site.
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Open Atrium site map',
+      'description' => 'Site map pages, the spaces JSON callback, and the rename, delete and option callbacks.',
+      'group' => 'OA',
+    );
+  }
+
+  protected function setUp() {
+    parent::setUp();
+    entity_info_cache_clear();
+    backdrop_static_reset();
+  }
+
+  /**
+   * Makes the account an administrator member of the space, as OA does for
+   * the space's creator (needed for OG's "update group" permission).
+   */
+  protected function makeGroupAdmin($space, $account) {
+    og_group('node', $space->nid, array('entity' => $account, 'field_name' => 'og_user_node'));
+    $rid = array_search(OG_ADMINISTRATOR_ROLE, og_roles('node', $space->type, $space->nid));
+    og_role_grant('node', $space->nid, $account->uid, $rid);
+    og_invalidate_cache();
+  }
+
+  protected function createMapSpace($title, $private = FALSE, $uid = 1) {
+    $node = entity_create('node', array(
+      'type' => 'oa_space',
+      'title' => $title,
+      'uid' => $uid,
+      'status' => 1,
+      'langcode' => LANGUAGE_NONE,
+    ));
+    node_object_prepare($node);
+    $node->group_group[LANGUAGE_NONE][0]['value'] = 1;
+    $node->group_access[LANGUAGE_NONE][0]['value'] = $private ? 1 : 0;
+    node_save($node);
+    return $node;
+  }
+
+  protected function createMapSection($title, $space, $uid = 1) {
+    $node = entity_create('node', array(
+      'type' => 'oa_section',
+      'title' => $title,
+      'uid' => $uid,
+      'status' => 1,
+      'langcode' => LANGUAGE_NONE,
+    ));
+    node_object_prepare($node);
+    $node->og_group_ref[LANGUAGE_NONE][0]['target_id'] = $space->nid;
+    node_save($node);
+    return $node;
+  }
+
+  /**
+   * GETs a JSON callback and decodes it.
+   */
+  protected function getJson($path, $query = array()) {
+    $out = $this->backdropGet($path, array('query' => $query), array('Accept: application/json'));
+    return json_decode($out, TRUE);
+  }
+
+  /**
+   * POSTs form-encoded data, as the app's $.post() calls do.
+   */
+  protected function postRaw($path, $data) {
+    $out = $this->curlExec(array(
+      CURLOPT_URL => url($path, array('absolute' => TRUE)),
+      CURLOPT_POST => TRUE,
+      CURLOPT_POSTFIELDS => http_build_query($data),
+      CURLOPT_HTTPHEADER => array('X-Requested-With: XMLHttpRequest'),
+    ));
+    $this->refreshVariables();
+    return $out;
+  }
+
+  /**
+   * The site map pages load the AngularJS app with its settings.
+   */
+  function testPages() {
+    $space = $this->createMapSpace('Atlas Space');
+    $member = $this->backdropCreateUser(array('access content'));
+    og_group('node', $space->nid, array('entity' => $member, 'field_name' => 'og_user_node'));
+    $this->backdropLogin($member);
+
+    $this->backdropGet('sitemap');
+    $this->assertResponse(200);
+    $this->assertRaw('ng-app="oaSitemap"', 'The site map page holds the Angular app.');
+    $this->assertRaw('oa_sitemap_app.js', 'The app script is on the page.');
+    $this->assertRaw('angular', 'AngularJS (oa_angular) is on the page.');
+    $settings = $this->backdropGetSettings();
+    $this->assertEqual($settings['oa_sitemap']['topID'], 0, 'The full site map starts at the top.');
+    $this->assertTrue(!empty($settings['oa_sitemap']['option_token']), 'The option token is passed to the app.');
+    $this->assertTrue(isset($settings['oa_sitemap']['icons'][0]), 'Section icons are passed to the app.');
+    $this->assertTrue(strpos($settings['oa_sitemap']['basePath'], 'oa_sitemap') !== FALSE, 'The template path is passed to the app.');
+    $this->assertRaw('name="space"', 'The space selector form is on the page.');
+
+    $this->backdropGet('node/' . $space->nid . '/map');
+    $this->assertResponse(200);
+    // Panels leaves the page title unset here, as on D7 (title is the site name).
+    $settings = $this->backdropGetSettings();
+    $this->assertEqual($settings['oa_sitemap']['topID'], $space->nid, 'The space map starts at the space.');
+    $this->assertLink('Map', 0, 'The space has a Map tab.');
+
+    // The app's templates are served as static files.
+    $this->backdropGet(backdrop_get_path('module', 'oa_sitemap') . '/js/templates/oa-sitemap.html');
+    $this->assertResponse(200);
+    $this->assertRaw('oa-sitemap-header');
+  }
+
+  /**
+   * The spaces callback returns the space tree the user may see.
+   */
+  function testSpacesCallback() {
+    $admin = $this->backdropCreateUser(array('access content', 'create oa_space content'));
+    $public = $this->createMapSpace('Atlas Public', FALSE, $admin->uid);
+    $private = $this->createMapSpace('Atlas Private', TRUE, $admin->uid);
+    $section = $this->createMapSection('Atlas Section', $public, $admin->uid);
+    $this->makeGroupAdmin($public, $admin);
+    $this->makeGroupAdmin($private, $admin);
+    $outsider = $this->backdropCreateUser(array('access content'));
+
+    $this->backdropLogin($outsider);
+    $spaces = $this->getJson('api/oa/sitemap/0');
+    $this->assertResponse(200);
+    $this->assertEqual($spaces[0]['title'], 'Site Home', 'The top entry is Site Home.');
+    $this->assertEqual($spaces[0]['parent_id'], -1);
+    $this->assertTrue(isset($spaces[0]['subspaces'][$public->nid]), 'The public space is a top-level space.');
+    $this->assertFalse(isset($spaces[0]['subspaces'][$private->nid]), 'A non-member doesn\'t get the private space.');
+    $this->assertFalse($spaces[0]['new_space'], 'A user who can\'t create spaces gets no New Space button.');
+    $entry = $spaces[$public->nid];
+    $this->assertEqual($entry['title'], 'Atlas Public');
+    $this->assertEqual($entry['parent_id'], 0);
+    $this->assertEqual($entry['url'], url('node/' . $public->nid));
+    $this->assertFalse($entry['admin'], 'A non-member can\'t administer the space.');
+    $this->assertEqual(count($entry['sections']), 1, 'The space lists its section.');
+    $this->assertEqual($entry['sections'][0]['title'], 'Atlas Section');
+    $this->assertEqual($entry['sections'][0]['nid'], $section->nid);
+    $this->assertTrue($entry['sections'][0]['visibility'], 'The section is public.');
+
+    $this->backdropLogin($admin);
+    $spaces = $this->getJson('api/oa/sitemap/0');
+    $this->assertTrue(isset($spaces[0]['subspaces'][$private->nid]), 'A member gets the private space.');
+    $this->assertTrue($spaces[0]['new_space'], 'A space creator gets the New Space button.');
+    $this->assertTrue($spaces[$public->nid]['admin'], 'The space author can administer it.');
+    $spaces = $this->getJson('api/oa/sitemap/' . $public->nid);
+    $this->assertTrue(isset($spaces[$public->nid]) && isset($spaces[0]), 'A space\'s map also returns its parent (Site Home).');
+  }
+
+  /**
+   * Renaming, moving and deleting from the site map; the help option.
+   */
+  function testUpdateCallbacks() {
+    $admin = $this->backdropCreateUser(array('access content', 'create oa_space content', 'edit any oa_section content', 'delete any oa_section content', 'edit any oa_space content'));
+    $space = $this->createMapSpace('Atlas Space', FALSE, $admin->uid);
+    $other = $this->createMapSpace('Atlas Other', FALSE, $admin->uid);
+    $section = $this->createMapSection('Old Name', $space, $admin->uid);
+    $doomed = $this->createMapSection('Doomed Section', $space, $admin->uid);
+    $this->makeGroupAdmin($space, $admin);
+    $this->makeGroupAdmin($other, $admin);
+
+    $this->backdropLogin($admin);
+    $spaces = $this->getJson('api/oa/sitemap/' . $space->nid);
+    $tokens = array();
+    foreach ($spaces[$space->nid]['sections'] as $item) {
+      $tokens[$item['nid']] = $item['token'];
+    }
+    $this->assertTrue(!empty($tokens[$section->nid]), 'Sections come with a token.');
+
+    // Rename (nodeService.saveTitle()).
+    $node = array('nid' => $section->nid, 'title' => 'New Name', 'type' => 'oa_section', 'parent_id' => $space->nid);
+    $this->postRaw('api/oa/sitemap-update/' . $section->nid, array('node' => $node, 'save' => array('title'), 'token' => $tokens[$section->nid]));
+    $this->assertResponse(200);
+    $this->assertEqual(node_load($section->nid, NULL, TRUE)->title, 'New Name', 'The section was renamed.');
+
+    // Move to another space (drag and drop).
+    $node['parent_id'] = $other->nid;
+    $out = $this->postRaw('api/oa/sitemap-update/' . $section->nid, array('node' => $node, 'save' => array('og_group_ref'), 'token' => $tokens[$section->nid]));
+    $this->assertResponse(200);
+    $this->assertEqual($out, 'true');
+    // The test process keeps its own entity cache; read the site's answer.
+    $spaces = $this->getJson('api/oa/sitemap/' . $other->nid);
+    $moved = array();
+    foreach ($spaces[$other->nid]['sections'] as $item) {
+      $moved[] = $item['nid'];
+    }
+    $this->assertTrue(in_array($section->nid, $moved), 'The section moved to the other space.');
+
+    // No token, no change.
+    $node['title'] = 'Hacked';
+    $this->postRaw('api/oa/sitemap-update/' . $section->nid, array('node' => $node, 'save' => array('title')));
+    $this->assertResponse(403);
+    $this->assertEqual(node_load($section->nid, NULL, TRUE)->title, 'New Name', 'Without a token nothing changes.');
+
+    // Delete.
+    $this->postRaw('api/oa/sitemap-delete/' . $doomed->nid, array('token' => 'wrong'));
+    $this->assertResponse(403);
+    $this->assertTrue(node_load($doomed->nid, NULL, TRUE), 'A wrong token deletes nothing.');
+    $this->postRaw('api/oa/sitemap-delete/' . $doomed->nid, array('token' => $tokens[$doomed->nid]));
+    $this->assertResponse(200);
+    $this->assertFalse(node_load($doomed->nid, NULL, TRUE), 'The section was deleted.');
+
+    // Help/drag-and-drop option, kept in the session.
+    $settings = $this->backdropGetSettings();
+    $this->backdropGet('sitemap');
+    $settings = $this->backdropGetSettings();
+    $this->assertEqual($settings['oa_sitemap']['options'], 1, 'Help is on by default.');
+    $this->getJson('api/oa/sitemap-option/2', array('token' => $settings['oa_sitemap']['option_token']));
+    $this->assertResponse(200);
+    $this->backdropGet('sitemap');
+    $settings = $this->backdropGetSettings();
+    $this->assertEqual($settings['oa_sitemap']['options'], 2, 'The option is remembered.');
+    $this->getJson('api/oa/sitemap-option/0', array('token' => 'wrong'));
+    $this->assertResponse(403);
+
+    // Users who may not edit get a 403.
+    $plain = $this->backdropCreateUser(array('access content'));
+    $this->backdropLogin($plain);
+    $node['title'] = 'Plain';
+    $this->postRaw('api/oa/sitemap-update/' . $section->nid, array('node' => $node, 'save' => array('title'), 'token' => $tokens[$section->nid]));
+    $this->assertResponse(403);
+  }
+
+}
