@@ -66,7 +66,7 @@ class FeedsContentTypeTest extends FeedsWebTestCase {
   public function testRetrieveTitleFromFeed() {
     // The Common syndication parser supports retrieving title from feed.
     $edit = array(
-      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed.rss2',
+      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed.rss2',
     );
     $this->backdropPost('node/add/page', $edit, 'Save');
 
@@ -82,7 +82,7 @@ class FeedsContentTypeTest extends FeedsWebTestCase {
     $this->setPlugin('syndication', 'FeedsCSVParser');
 
     $edit = array(
-      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/content.csv',
+      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/content.csv',
     );
     $this->backdropPost('node/add/page', $edit, 'Save');
 
@@ -102,7 +102,7 @@ class FeedsContentTypeTest extends FeedsWebTestCase {
 
     // And import a RSS feed with a title.
     $edit = array(
-      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed.rss2',
+      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed.rss2',
     );
     $this->backdropPost('node/add/page', $edit, 'Save');
 
@@ -131,7 +131,7 @@ class FeedsContentTypeTest extends FeedsWebTestCase {
     ));
 
     // Perform an import.
-    $url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed.rss2';
+    $url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed.rss2';
     $edit = array(
       'feeds[FeedsHTTPFetcher][source]' => $url,
     );
@@ -186,7 +186,7 @@ class FeedsContentTypeTest extends FeedsWebTestCase {
     ));
 
     // Perform an import.
-    $url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed.rss2';
+    $url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed.rss2';
     $edit = array(
       'feeds[FeedsHTTPFetcher][source]' => $url,
     );

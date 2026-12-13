@@ -44,11 +44,11 @@ class ParserCSVTest extends BackdropWebTestCase  {
    */
   protected function _testSimple() {
     // Pull in the $control_result array.
-    include $this->absolutePath() . '/tests/feeds/nodes.csv.php';
+    include $this->absolutePath() . '/tests/resources/nodes.csv.php';
 
     $delimiters = $this->getDelimiters();
     foreach ($delimiters as $delimiterType => $delimiter) {
-      $file = $this->absolutePath() . '/tests/feeds/nodes_' . $delimiterType . '.csv';
+      $file = $this->absolutePath() . '/tests/resources/nodes_' . $delimiterType . '.csv';
       $iterator = new ParserCSVIterator($file);
       $parser = new ParserCSV();
       $parser->setDelimiter($delimiter);
@@ -63,11 +63,11 @@ class ParserCSVTest extends BackdropWebTestCase  {
    */
   protected function _testEncodingConversion() {
     // Pull in the $control_result array.
-    include $this->absolutePath() . '/tests/feeds/encoding.csv.php';
+    include $this->absolutePath() . '/tests/resources/encoding.csv.php';
 
     $encodings = $this->getEncodings();
     foreach ($encodings as $encoding) {
-      $file = $this->absolutePath() . "/tests/feeds/encoding_{$encoding}.csv";
+      $file = $this->absolutePath() . "/tests/resources/encoding_{$encoding}.csv";
       $iterator = new ParserCSVIterator($file);
       $parser = new ParserCSV();
       $parser->setDelimiter(',');
@@ -83,11 +83,11 @@ class ParserCSVTest extends BackdropWebTestCase  {
    */
   protected function _testEncodingConversionFailure() {
     // Pull in the $control_result array.
-    include $this->absolutePath() . '/tests/feeds/encoding.csv.php';
+    include $this->absolutePath() . '/tests/resources/encoding.csv.php';
 
     $encodings = $this->getEncodings();
     foreach ($encodings as $encoding) {
-      $file = $this->absolutePath() . "/tests/feeds/encoding_{$encoding}.csv";
+      $file = $this->absolutePath() . "/tests/resources/encoding_{$encoding}.csv";
       $iterator = new ParserCSVIterator($file);
       $parser = new ParserCSV();
       $parser->setDelimiter(',');
@@ -108,11 +108,11 @@ class ParserCSVTest extends BackdropWebTestCase  {
    */
   protected function _testBatching() {
     // Pull in the $control_result array.
-    include $this->absolutePath() . '/tests/feeds/nodes.csv.php';
+    include $this->absolutePath() . '/tests/resources/nodes.csv.php';
 
     $delimiters = $this->getDelimiters();
     foreach ($delimiters as $delimiterType => $delimiter) {
-      $file = $this->absolutePath() . '/tests/feeds/nodes_' . $delimiterType . '.csv';
+      $file = $this->absolutePath() . '/tests/resources/nodes_' . $delimiterType . '.csv';
       // Set up parser with 2 lines to parse per call.
       $iterator = new ParserCSVIterator($file);
       $parser = new ParserCSV();

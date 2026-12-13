@@ -68,7 +68,7 @@ class FeedsMapperMultilingualFieldsTestCase extends FeedsMapperTestCase {
       'name' => 'Categories',
       'machine_name' => 'categories',
     );
-    $this->backdropPost('admin/structure/taxonomy/add', $edit, 'Save');
+    $this->backdropPost('admin/structure/taxonomy/add', $edit, 'Save vocabulary');
 
     // Create content type.
     $this->fields = array(
@@ -153,7 +153,7 @@ class FeedsMapperMultilingualFieldsTestCase extends FeedsMapperTestCase {
     $this->setupMultilingual($this->contentType, $field_names);
 
     // Copy directory of source files, CSV file expects them in public://images.
-    $this->copyDir($this->absolutePath() . '/tests/feeds/assets', 'public://images');
+    $this->copyDir($this->absolutePath() . '/tests/resources/assets', 'public://images');
 
     // Create an importer configuration with basic mapping.
     $this->createImporterConfiguration('Test multilingual fields import from CSV', 'node');
@@ -201,7 +201,7 @@ class FeedsMapperMultilingualFieldsTestCase extends FeedsMapperTestCase {
     $this->addMappings('node', $mappings);
 
     // Import file that has items with both English and French field values.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/multilingual_en_fr.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/multilingual_en_fr.csv');
     $this->assertText(t('Created 1 node'));
 
     // Load node.
@@ -244,7 +244,7 @@ class FeedsMapperMultilingualFieldsTestCase extends FeedsMapperTestCase {
     ));
     $mappings = $this->getMappingsInLanguage('nl', 2);
     $this->addMappings('node', $mappings);
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/multilingual_nl.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/multilingual_nl.csv');
     $this->assertText(t('Created 1 node'));
 
     // Assert that Dutch values were created.
@@ -273,7 +273,7 @@ class FeedsMapperMultilingualFieldsTestCase extends FeedsMapperTestCase {
       $this->backdropPost(NULL, array(), t('Save'));
     }
     // Import French item.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/multilingual_fr.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/multilingual_fr.csv');
     $this->assertText(t('Updated 1 node'));
 
     // Assert that French values were created.
@@ -394,7 +394,7 @@ class FeedsMapperMultilingualFieldsTestCase extends FeedsMapperTestCase {
       'update_existing' => FEEDS_UPDATE_EXISTING,
     ));
     $this->addMappings('node', $this->getMappingsInLanguage('fr'));
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/multilingual_fr.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/multilingual_fr.csv');
     $this->assertText(t('Updated 1 node'));
 
     // Assert that French values were created.
@@ -442,7 +442,7 @@ class FeedsMapperMultilingualFieldsTestCase extends FeedsMapperTestCase {
     $this->addMappings('node', $this->getMappingsInLanguage('fr'));
 
     // Import content.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/multilingual_fr.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/multilingual_fr.csv');
     $this->assertText(t('Created 1 node'));
 
     // Assert that the fields were all created in French.
@@ -478,7 +478,7 @@ class FeedsMapperMultilingualFieldsTestCase extends FeedsMapperTestCase {
     $this->addMappings('node', $this->getMappingsInLanguage('fr'));
 
     // Import content.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/multilingual_fr.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/multilingual_fr.csv');
     $this->assertText(t('Created 1 node'));
 
     // Assert that the fields were all created in French.
@@ -518,7 +518,7 @@ class FeedsMapperMultilingualFieldsTestCase extends FeedsMapperTestCase {
     $this->backdropGet('admin/structure/feeds/node/mapping');
 
     // Import content.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/multilingual_fr.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/multilingual_fr.csv');
     $this->assertText(t('Created 1 node'));
 
     // Assert that the fields were all created in LANGUAGE_NONE.
@@ -552,7 +552,7 @@ class FeedsMapperMultilingualFieldsTestCase extends FeedsMapperTestCase {
     backdrop_static_reset();
 
     // Import content.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/multilingual_fr.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/multilingual_fr.csv');
     $this->assertText(t('Created 1 node'));
 
     // Assert that the fields were all created in LANGUAGE_NONE.
@@ -596,7 +596,7 @@ class FeedsMapperMultilingualFieldsTestCase extends FeedsMapperTestCase {
     ));
 
     // Import French item.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/multilingual_fr.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/multilingual_fr.csv');
     $this->assertText(t('Created 1 node'));
 
     // Assert that the created term is in the French language.
@@ -633,12 +633,12 @@ class FeedsMapperMultilingualFieldsTestCase extends FeedsMapperTestCase {
     $this->addMappings('node', $mappings);
 
     // Import file that has items with both English and French field values.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/multilingual_en_fr.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/multilingual_en_fr.csv');
     $this->assertText(t('Created 1 node'));
 
     // Now import a file where the French remained, but the English values were
     // removed.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/multilingual_en_fr_empty.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/multilingual_en_fr_empty.csv');
     $this->assertText(t('Updated 1 node'));
 
     // Load node.
@@ -708,11 +708,11 @@ class FeedsMapperMultilingualFieldsTestCase extends FeedsMapperTestCase {
     // Import content. Since the French language was disabled, the content
     // should be imported as LANGUAGE_NONE.
     // @see ::testDisabledLanguage()
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/multilingual_fr.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/multilingual_fr.csv');
     $this->assertText(t('Created 1 node'));
 
     // Now import a file with empty values.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/multilingual_empty.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/multilingual_empty.csv');
     $this->assertText(t('Updated 1 node'));
 
     // Load node.
