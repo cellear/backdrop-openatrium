@@ -1,0 +1,37 @@
+<?php
+/**
+ * @file
+ * Schema for the og_subgroups test entity.
+ */
+
+/**
+ * Implements hook_schema().
+ */
+function og_subgroups_entity_test_schema() {
+  $schema['og_subgroups_entity_test'] = array(
+    'description' => 'Test entities (Drupal 7 entity_feature stand-in).',
+    'fields' => array(
+      'pid' => array(
+        'type' => 'serial',
+        'not null' => TRUE,
+        'description' => 'Primary Key: Unique entity ID.',
+      ),
+      'name' => array(
+        'description' => 'The bundle of the entity.',
+        'type' => 'varchar',
+        'length' => 32,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+      'uid' => array(
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => FALSE,
+        'default' => NULL,
+        'description' => "The {users}.uid of the entity's owner.",
+      ),
+    ),
+    'primary key' => array('pid'),
+  );
+  return $schema;
+}
