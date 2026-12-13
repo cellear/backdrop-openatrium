@@ -6,13 +6,29 @@
  */
 
 /**
- * Implements hook_init().
+ * Implements hook_og_context_negotiation_info().
+ *
+ * og_context() caches a context set with og_context('node', $node) under
+ * that group's ID, so a later og_context() call doesn't see it (D7 OG 2.x
+ * does the same; this test module's old hook_init() approach predates that).
+ * Provide the ?gid= group as an OG context provider instead; the tests enable
+ * it with og_context_negotiation_set().
  */
-function entityreference_prepopulate_test_init() {
-  if (empty($_GET['gid'])) {
-    return;
-  }
+function entityreference_prepopulate_test_og_context_negotiation_info() {
+  return array(
+    'entityreference_prepopulate_test' => array(
+      'name' => t('Entity reference prepopulate test'),
+      'description' => t('The group in the gid query parameter.'),
+      'callback' => 'entityreference_prepopulate_test_og_context_handler',
+    ),
+  );
+}
 
-  $node = node_load($_GET['gid']);
-  og_context('node', $node);
+/**
+ * OG context handler: the node group in $_GET['gid'].
+ */
+function entityreference_prepopulate_test_og_context_handler() {
+  if (!empty($_GET['gid']) && ($node = node_load($_GET['gid'])) && og_is_group('node', $node)) {
+    return array('node' => array($node->nid));
+  }
 }
