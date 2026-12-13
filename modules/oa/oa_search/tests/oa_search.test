@@ -1,0 +1,262 @@
+<?php
+
+/**
+ * @file
+ * Tests for oa_search (Backdrop port, P3 task 10).
+ *
+ * Drupal 7 had no tests for oa_search. testSearchFeature() mirrors
+ * tests/behat/features/search.feature step by step.
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+class OaSearchWebTestCase extends oa_coreBaseWebTest {
+  // Also set in the base class; repeated so scripts/test-site.sh runs this
+  // class on the openatrium test site.
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Open Atrium search',
+      'description' => 'Search finds visible content, hides private-space content; user search; facets; search panes.',
+      'group' => 'OA',
+    );
+  }
+
+  protected function setUp() {
+    parent::setUp();
+    entity_info_cache_clear();
+    backdrop_static_reset();
+    // Search API caches its index objects (and their fields) per request.
+    search_api_index_load_multiple(FALSE, array(), TRUE);
+
+    // search.feature puts its content in oa_wiki_page nodes. oa_wiki is a
+    // separate app (P3 task 3): until it is on the site, use a plain group
+    // content type of that name.
+    if (!node_type_load('oa_wiki_page')) {
+      $type = node_type_set_defaults(array(
+        'type' => 'oa_wiki_page',
+        'name' => 'Wiki Page',
+        'base' => 'node_content',
+        'module' => 'node',
+        'custom' => 1,
+        'modified' => 1,
+        'locked' => 0,
+      ));
+      node_type_save($type);
+      node_add_body_field($type);
+      og_create_field(OG_AUDIENCE_FIELD, 'node', 'oa_wiki_page');
+      // As enabling a module would: the test site must see the new field in
+      // the property info Search API indexes from.
+      field_info_cache_clear();
+      entity_property_info_cache_clear();
+      cache_clear_all();
+    }
+  }
+
+  /**
+   * Creates a space the way FeatureContext's "Given spaces:" does.
+   */
+  protected function createSearchSpace($title, $private = FALSE) {
+    $node = entity_create('node', array(
+      'type' => 'oa_space',
+      'title' => $title,
+      'uid' => 1,
+      'status' => 1,
+      'langcode' => LANGUAGE_NONE,
+    ));
+    node_object_prepare($node);
+    $node->group_group[LANGUAGE_NONE][0]['value'] = 1;
+    $node->group_access[LANGUAGE_NONE][0]['value'] = $private ? 1 : 0;
+    node_save($node);
+    return $node;
+  }
+
+  /**
+   * Creates space content the way "Given content in spaces:" does.
+   */
+  protected function createSpaceContent($type, $title, $space, $body) {
+    $node = entity_create('node', array(
+      'type' => $type,
+      'title' => $title,
+      'uid' => 1,
+      'status' => 1,
+      'langcode' => LANGUAGE_NONE,
+    ));
+    node_object_prepare($node);
+    $node->og_group_ref[LANGUAGE_NONE][0]['target_id'] = $space->nid;
+    $node->body[LANGUAGE_NONE][0] = array('value' => $body, 'format' => 'panopoly_wysiwyg_text');
+    node_save($node);
+    return $node;
+  }
+
+  /**
+   * "Given the search index is up to date".
+   *
+   * Marks everything for reindexing and lets cron in the test site index it.
+   */
+  protected function indexAll() {
+    // Nodes saved here were loaded and cached (persistent entity cache) by
+    // this process with field info from before setUp() made the wiki
+    // stand-in type, so their cached copies lack og_group_ref.
+    entity_property_info_cache_clear();
+    field_info_cache_clear();
+    cache('entity_node')->flush();
+    entity_get_controller('node')->resetCache();
+    foreach (search_api_index_load_multiple(FALSE, array('enabled' => 1), TRUE) as $index) {
+      $index->reindex();
+    }
+    $this->cronRun();
+  }
+
+  /**
+   * The profile installed the D7 search setup.
+   */
+  function testInstall() {
+    $index = search_api_index_load('user_index');
+    $this->assertTrue($index && $index->enabled && $index->server == 'database_server', 'The user index is enabled on the database server.');
+    $solr = search_api_index_load('solr_user_index');
+    $this->assertTrue($solr && !$solr->enabled, 'The Solr user index exists, disabled.');
+    $node_index = search_api_index_load('database_node_index');
+    foreach (array('created', 'og_group_ref:title') as $field) {
+      $this->assertTrue(isset($node_index->options['fields'][$field]), "The database node index has the $field field.");
+    }
+    // oa_section_ref comes with the content apps; its index field is added
+    // once a content type has it (oa_search_ensure_index_fields()).
+    if (!field_info_field('oa_section_ref')) {
+      $this->assertFalse(isset($node_index->options['fields']['oa_section_ref:title']), 'No oa_section_ref:title field before any type has a section reference.');
+      field_create_field(array(
+        'field_name' => 'oa_section_ref',
+        'type' => 'entityreference',
+        'cardinality' => 1,
+        'settings' => array(
+          'target_type' => 'node',
+          'handler' => 'base',
+          'handler_settings' => array('target_bundles' => array('oa_section' => 'oa_section')),
+        ),
+      ));
+    }
+    if (!field_info_instance('node', 'oa_section_ref', 'oa_wiki_page')) {
+      field_create_instance(array(
+        'field_name' => 'oa_section_ref',
+        'entity_type' => 'node',
+        'bundle' => 'oa_wiki_page',
+        'label' => 'Section',
+      ));
+    }
+    oa_search_ensure_index_fields();
+    $node_index = search_api_index_load('database_node_index', TRUE);
+    $this->assertTrue(isset($node_index->options['fields']['oa_section_ref:title']), 'The database node index has the oa_section_ref:title field once a type has a section reference.');
+    $facets = facetapi_get_facet_info('search_api@database_node_index');
+    $this->assertTrue(isset($facets['oa_section_ref:title']), 'The Section facet is available.');
+    $server = search_api_server_load('database_server');
+    $this->assertTrue(isset($server->options['indexes']['user_index']['og_user_node']), 'The database server has tables for the user index.');
+
+    $facets = db_query('SELECT name, enabled FROM {facetapi}')->fetchAllKeyed();
+    foreach (array('search_api@database_node_index:block:og_group_ref:title', 'search_api@database_node_index:block:oa_section_ref:title', 'search_api@user_index:block:og_user_node') as $name) {
+      $this->assertTrue(!empty($facets[$name]), "Facet $name is enabled.");
+    }
+    $this->assertTrue(in_array('user', config_get('search.settings', 'search_active_modules')), 'User search is active.');
+    $this->assertTrue(views_get_view('oa_user_search'), 'The user search view exists.');
+    $this->assertTrue(views_get_view('oa_user_solr_search'), 'The Solr user search view exists.');
+
+    $router = db_query("SELECT path, page_callback FROM {menu_router} WHERE path IN ('search/node/%', 'search/user/%', 'search/site/%')")->fetchAllKeyed();
+    $this->assertEqual($router['search/node/%'], 'page_manager_search_page', 'Page Manager handles node search.');
+    $this->assertEqual($router['search/user/%'], 'page_manager_search_page', 'Page Manager handles user search.');
+    $this->assertFalse(isset($router['search/site/%']), 'Panopoly\'s search/site page is disabled.');
+  }
+
+  /**
+   * search.feature: "Search finds visible content and hides private content".
+   */
+  function testSearchFeature() {
+    // Background.
+    $seeker = $this->backdropCreateUser(array());
+    $public = $this->createSearchSpace('Search Public');
+    $hidden = $this->createSearchSpace('Search Hidden', TRUE);
+    $this->createSpaceContent('oa_wiki_page', 'Zebra handbook', $public, 'All about zebras.');
+    $this->createSpaceContent('oa_wiki_page', 'Zebra secret plan', $hidden, 'Hidden zebra information.');
+
+    // Given the search index is up to date.
+    $this->indexAll();
+    // And I am logged in as "oa_seeker".
+    $this->backdropLogin($seeker);
+    // When I visit "search/site/zebra".
+    $this->backdropGet('search/site/zebra');
+    $this->assertResponse(200);
+    $this->assertUrl('search/node/zebra', array(), 'search/site/zebra redirects to the OA node search, as on Drupal 7.');
+    // Then I should see "Zebra handbook".
+    $this->assertText('Zebra handbook');
+    // And I should not see "Zebra secret plan".
+    $this->assertNoText('Zebra secret plan');
+
+    // The Space facet lists the public space only.
+    $links = $this->xpath('//ul[contains(@class, "facetapi-facet-og-group-reftitle")]//a[contains(., "Search Public")]');
+    $this->assertTrue(!empty($links), 'Space facet links to the public space results.');
+    $this->assertNoText('Search Hidden', 'The private space is not offered as a facet.');
+
+    // A member of the private space finds both.
+    og_group('node', $hidden->nid, array('entity' => $seeker, 'field_name' => 'og_user_node'));
+    backdrop_static_reset();
+    $this->backdropGet('search/node/zebra');
+    $this->assertText('Zebra handbook');
+    $this->assertText('Zebra secret plan', 'A space member finds the private content.');
+
+    // "This space" search: the space facet filter of the toolbar search.
+    // oa_search.js encodes the field's colon (%3A), as Facet API does.
+    $this->backdropGet('search/node/zebra', array('query' => array('f' => array('og_group_ref%3Atitle:Search Hidden'))));
+    $this->assertText('Zebra secret plan');
+    $this->assertNoText('Zebra handbook', 'Filtering by space hides other spaces\' content.');
+
+    // Anonymous users don't see private content either.
+    $this->backdropLogout();
+    $this->backdropGet('search/node/zebra');
+    $this->assertNoText('Zebra secret plan', 'Anonymous users don\'t find private content.');
+  }
+
+  /**
+   * User search: search/user/<name> lists matching users.
+   */
+  function testUserSearch() {
+    $space = $this->createSearchSpace('People Space');
+    $quagga = $this->backdropCreateUser(array());
+    $quagga->name = 'quagga_walker';
+    $quagga->field_user_display_name[LANGUAGE_NONE][0]['value'] = 'Quagga Walker';
+    user_save($quagga);
+    og_group('node', $space->nid, array('entity' => $quagga, 'field_name' => 'og_user_node'));
+    $other = $this->backdropCreateUser(array());
+    $this->indexAll();
+
+    $viewer = $this->backdropCreateUser(array('access user profiles'));
+    $this->backdropLogin($viewer);
+    $this->backdropGet('search/user/quagga');
+    $this->assertResponse(200);
+    $this->assertText('Quagga Walker', 'User search finds the user and shows the display name.');
+    $this->assertText($quagga->mail, 'The result shows the e-mail address.');
+    $this->assertNoText($other->mail, 'User search lists only matching users.');
+    $this->assertRaw('oa_search_row', 'Results use the OA search row template.');
+  }
+
+  /**
+   * The toolbar and sidebar search panes.
+   */
+  function testSearchPanes() {
+    $space = $this->createSearchSpace('Pane Space');
+    ctools_include('content');
+    $block = ctools_content_render('oa_toolbar_search', 'oa_toolbar_search', array(), array(), array(), array());
+    $html = backdrop_render($block->content);
+    $this->assertTrue(strpos($html, 'toolbar-search') !== FALSE, 'The toolbar search pane renders its form.');
+    foreach (array('all_spaces', 'this_space', 'users') as $option) {
+      $this->assertTrue(strpos($html, 'value="' . $option . '"') !== FALSE, "The toolbar search offers $option.");
+    }
+
+    $conf = array('allowed_options' => array('all_spaces' => 'all_spaces', 'users' => 'users'));
+    $block = ctools_content_render('oa_sidebar_search', 'oa_sidebar_search', $conf, array(), array(), array());
+    $html = backdrop_render($block->content);
+    $this->assertTrue(strpos($html, 'value="all_spaces"') !== FALSE && strpos($html, 'value="users"') !== FALSE, 'The sidebar search offers the allowed options.');
+    $this->assertTrue(strpos($html, 'value="this_space"') === FALSE, 'The sidebar search hides options that aren\'t allowed.');
+    $js = backdrop_add_js();
+    $this->assertTrue(isset($js['settings']), 'The search panes add their settings.');
+  }
+
+}

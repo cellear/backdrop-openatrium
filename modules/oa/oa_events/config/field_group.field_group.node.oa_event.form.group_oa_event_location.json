@@ -1,0 +1,21 @@
+{
+    "_config_name": "field_group.field_group.node.oa_event.form.group_oa_event_location",
+    "identifier": "group_oa_event_location|node|oa_event|form",
+    "group_name": "group_oa_event_location",
+    "entity_type": "node",
+    "bundle": "oa_event",
+    "mode": "form",
+    "parent_name": "",
+    "label": "Location",
+    "weight": "5",
+    "children": [],
+    "format_type": "fieldset",
+    "format_settings": {
+        "formatter": "collapsible",
+        "instance_settings": {
+            "description": "",
+            "classes": "",
+            "required_fields": 1
+        }
+    }
+}

@@ -1,0 +1,57 @@
+{
+    "_config_name": "field.instance.node.oa_event.field_oa_address",
+    "bundle": "oa_event",
+    "default_value": null,
+    "deleted": 0,
+    "description": "Location Address and/or link, i.e.,\n1600 Pennsylvania Avenue, NW\nWashington, DC 20500\nhttp://www.whitehouse.gov/",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 1
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "ical": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "field_oa_address",
+    "label": "Location",
+    "required": 0,
+    "settings": {
+        "linkit": {
+            "enable": 0,
+            "insert_plugin": ""
+        },
+        "text_processing": 1,
+        "user_register_form": false,
+        "allowed_formats": []
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "rows": 5
+        },
+        "type": "text_textarea",
+        "weight": 3
+    },
+    "default_value_function": null
+}

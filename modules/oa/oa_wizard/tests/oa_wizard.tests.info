@@ -1,0 +1,5 @@
+[OaWizardWebTestCase]
+name = Open Atrium wizards
+description = Default wizards, step parsing, wizard admin pages, the add-content pane and the wizard modal callback.
+group = OA
+file = oa_wizard.test

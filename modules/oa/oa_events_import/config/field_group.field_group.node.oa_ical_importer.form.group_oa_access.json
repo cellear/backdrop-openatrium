@@ -1,0 +1,25 @@
+{
+    "_config_name": "field_group.field_group.node.oa_ical_importer.form.group_oa_access",
+    "identifier": "group_oa_access|node|oa_ical_importer|form",
+    "group_name": "group_oa_access",
+    "entity_type": "node",
+    "bundle": "oa_ical_importer",
+    "mode": "form",
+    "parent_name": "",
+    "label": "Access",
+    "weight": "10",
+    "children": [
+        "oa_section_ref",
+        "og_group_ref"
+    ],
+    "format_type": "fieldset",
+    "format_settings": {
+        "label": "Access",
+        "instance_settings": {
+            "required_fields": 1,
+            "classes": "",
+            "description": ""
+        },
+        "formatter": "collapsed"
+    }
+}

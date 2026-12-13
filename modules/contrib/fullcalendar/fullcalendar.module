@@ -66,7 +66,7 @@ function fullcalendar_library_info() {
   $libraries['fullcalendar'] = array(
     'title' => 'FullCalendar',
     'website' => 'http://arshaw.com/fullcalendar',
-    'version' => '1.5.1',
+    'version' => '1.6.4',
     'js' => array(
       fullcalendar_get_js_path() => array(),
       $path . '/gcal.js' => array(),

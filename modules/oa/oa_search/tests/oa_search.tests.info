@@ -1,0 +1,5 @@
+[OaSearchWebTestCase]
+name = Open Atrium search
+description = Search finds visible content, hides private-space content; user search; facets; search panes.
+group = OA
+file = oa_search.test

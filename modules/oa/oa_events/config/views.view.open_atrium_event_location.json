@@ -1,0 +1,240 @@
+{
+    "_config_name": "views.view.open_atrium_event_location",
+    "name": "open_atrium_event_location",
+    "description": "",
+    "module": "oa_events",
+    "storage": 4,
+    "tag": "default",
+    "disabled": false,
+    "base_table": "node",
+    "human_name": "Open Atrium Event Location",
+    "core": null,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "title": "Event Locations",
+                "use_ajax": true,
+                "use_more_always": false,
+                "access": {
+                    "type": "perm"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "oa_form",
+                    "options": {
+                        "reset_button": true,
+                        "expose_sort_order": false,
+                        "autosubmit": true,
+                        "collapsed_filter": 1
+                    }
+                },
+                "pager": {
+                    "type": "some",
+                    "options": {
+                        "items_per_page": "100",
+                        "offset": "0"
+                    }
+                },
+                "style_plugin": "geofield_map_map",
+                "style_options": {
+                    "data_source": "field_oa_geo_location",
+                    "popup_source": "nothing"
+                },
+                "relationships": {
+                    "flag_content_rel": {
+                        "id": "flag_content_rel",
+                        "table": "node",
+                        "field": "flag_content_rel",
+                        "label": "archived",
+                        "required": 0,
+                        "flag": "trash",
+                        "user_scope": "any"
+                    }
+                },
+                "fields": {
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "label": "",
+                        "alter": {
+                            "word_boundary": false,
+                            "ellipsis": false
+                        }
+                    },
+                    "field_oa_geo_location": {
+                        "id": "field_oa_geo_location",
+                        "table": "field_data_field_oa_geo_location",
+                        "field": "field_oa_geo_location",
+                        "label": "Location",
+                        "click_sort_column": "geom",
+                        "settings": {
+                            "data": "full"
+                        }
+                    },
+                    "field_oa_date": {
+                        "id": "field_oa_date",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date",
+                        "label": "Date",
+                        "settings": {
+                            "format_type": "long",
+                            "fromto": "both",
+                            "multiple_number": "",
+                            "multiple_from": "",
+                            "multiple_to": "",
+                            "show_repeat_rule": "show"
+                        },
+                        "delta_offset": "0"
+                    },
+                    "field_oa_address": {
+                        "id": "field_oa_address",
+                        "table": "field_data_field_oa_address",
+                        "field": "field_oa_address"
+                    },
+                    "nothing": {
+                        "id": "nothing",
+                        "table": "views",
+                        "field": "nothing",
+                        "label": "Popup Text",
+                        "alter": {
+                            "text": "<b>[title]</b><br>[field_oa_address][field_oa_date]"
+                        },
+                        "element_label_colon": false
+                    }
+                },
+                "sorts": {
+                    "field_oa_date_value": {
+                        "id": "field_oa_date_value",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date_value"
+                    }
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "node",
+                        "field": "status",
+                        "value": 1,
+                        "group": 1,
+                        "expose": {
+                            "operator": false
+                        }
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "value": {
+                            "oa_event": "oa_event"
+                        }
+                    },
+                    "og_group_ref_target_id": {
+                        "id": "og_group_ref_target_id",
+                        "table": "og_membership",
+                        "field": "og_group_ref_target_id",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "og_group_ref_target_id_op",
+                            "label": "Space",
+                            "operator": "og_group_ref_target_id_op",
+                            "identifier": "og_group_ref_target_id",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "oa_section_ref_target_id": {
+                        "id": "oa_section_ref_target_id",
+                        "table": "field_data_oa_section_ref",
+                        "field": "oa_section_ref_target_id",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "oa_section_ref_target_id_op",
+                            "label": "Section",
+                            "operator": "oa_section_ref_target_id_op",
+                            "identifier": "oa_section_ref_target_id",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "field_oa_date_value2": {
+                        "id": "field_oa_date_value2",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date_value2",
+                        "operator": ">=",
+                        "form_type": "date_text",
+                        "default_date": "today"
+                    },
+                    "flagged": {
+                        "id": "flagged",
+                        "table": "flagging",
+                        "field": "flagged",
+                        "relationship": "flag_content_rel",
+                        "value": "0",
+                        "expose": {
+                            "operator_id": "",
+                            "label": "Include archived content",
+                            "operator": "flagged_op",
+                            "identifier": "flagged",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "oa_event_location_pane": {
+            "display_title": "Event Location",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "pane_category": {
+                    "name": "Open Atrium Events",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": 0,
+                    "items_per_page": 0,
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": "title_override",
+                    "exposed_form": "exposed_form",
+                    "exposed_form_configure": 0,
+                    "fields_override": 0
+                },
+                "exposed_form_overrides": {
+                    "filters": {
+                        "og_group_ref_target_id": "pane_and_exposed",
+                        "oa_section_ref_target_id": "pane_and_exposed"
+                    }
+                },
+                "inherit_panels_path": "1"
+            }
+        }
+    }
+}
