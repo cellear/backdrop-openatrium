@@ -1,0 +1,139 @@
+<?php
+
+/**
+ * @file
+ * Install file for the og_vocab module.
+ *
+ * Backdrop port: vocabularies are config, identified by machine name, so the
+ * "vid" columns hold the vocabulary machine name (varchar) instead of the D7
+ * numeric vocabulary ID. The column names are kept so the API and the
+ * queries that other modules (e.g. Open Atrium) run against these tables
+ * stay the same.
+ */
+
+/**
+ * Implements hook_schema().
+ */
+function og_vocab_schema() {
+  $vid = array(
+    'description' => 'Vocabulary machine name.',
+    'type' => 'varchar',
+    'length' => 128,
+    'not null' => TRUE,
+    'default' => '',
+  );
+
+  $schema['og_vocab_vocab'] = array(
+    'description' => 'Global Vocab Settings',
+    'fields' => array(
+      'vid' => $vid,
+      'group_type' => array(
+        'description' => "The owner group's entity type.",
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+      'gid' => array(
+        'description' => "The owner group's unique ID.",
+        'type' => 'int',
+        'size' => 'normal',
+        'not null' => TRUE,
+      ),
+      'settings' => array(
+        'description' => 'Additional settings for this relationship.',
+        'type' => 'text',
+        'serialize' => TRUE,
+        'size' => 'big',
+      ),
+    ),
+    'primary key' => array('vid'),
+  );
+
+  $schema['og_vocab_relation'] = array(
+    'description' => 'Relate groups to vocabularies',
+    'fields' => array(
+      'id' => array(
+        'description' => 'Primary Key: Unique OG vocab ID.',
+        'type' => 'serial',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+      ),
+      'group_type' => array(
+        'description' => "The group's entity type.",
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+      'gid' => array(
+        'description' => "The group's unique ID.",
+        'type' => 'int',
+        'size' => 'normal',
+        'not null' => TRUE,
+      ),
+      'vid' => $vid,
+    ),
+    // MySQL limits index length: keep group_type short in the key.
+    'primary key' => array('vid', 'gid', array('group_type', 64)),
+    'indexes' => array(
+      'id' => array('id'),
+    ),
+  );
+
+  $schema['og_vocab'] = array(
+    'description' => 'Relate Og-vocab settings to bundles',
+    'fields' => array(
+      'id' => array(
+        'description' => 'Primary Key: Unique OG vocab ID.',
+        'type' => 'serial',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+      ),
+      'vid' => $vid,
+      'entity_type' => array(
+        'description' => "On which entity-type the widget should appear.",
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+      'bundle' => array(
+        'description' => "On which bundle the widget should appear.",
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+      'settings' => array(
+        'description' => 'Serialized array with field instance settings.',
+        'type' => 'text',
+        'serialize' => TRUE,
+        'size' => 'big',
+      ),
+      'field_name' => array(
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => "The name of the field the OG-vocab is associated with.",
+      ),
+    ),
+    'primary key' => array('id'),
+    'indexes' => array(
+      'vid' => array('vid'),
+    ),
+  );
+
+  return $schema;
+}
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * The D6 to D7 upgrade path (7000-7104) and its Migrate classes were not
+ * ported. See PORTING.md.
+ */
+function og_vocab_update_last_removed() {
+  return 7104;
+}

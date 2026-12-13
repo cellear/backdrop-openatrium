@@ -54,7 +54,7 @@ Not vendored on purpose: devel, coder (dev tools; oa_devel deferred), googleanal
 | message_notify, message_subscribe, message_digest | 3.6k | P1 notifications stack |
 | og_menu_single, og_session_context | 0.9k | P1 OG add-ons |
 | og_variables | 0.4k | P1: replaced by config + per-space override shim (decision 5) |
-| og_vocab | 2.5k | P1 |
+| og_vocab | 2.5k | P1: ported (modules/contrib/og_vocab, see its PORTING.md) |
 | panels_everywhere, panels_customerror | 1.9k | P1, on backdrop-panopoly's Panels port (decision 3) |
 | htmlmail | 1.1k | P1 (mailhandler, mailcomment deferred with mail-in) |
 | fasttoggle, multiform, reference_option_limit, select2widget, trash_flag, media_colorbox, date_facets, fullcalendar_create, dhtml_menu | 9.2k | P1 small UI ×3 |
