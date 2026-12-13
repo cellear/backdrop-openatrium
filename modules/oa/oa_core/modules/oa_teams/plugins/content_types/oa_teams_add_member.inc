@@ -110,7 +110,10 @@ function oa_teams_add_team_member_form_validate($form, &$form_state) {
  * @return mixed
  */
 function oa_teams_add_team_member_form_submit($form, &$form_state) {
-  $team = $form['#team'];
+  // Backdrop: reload the team. The node in $form['#team'] comes from the
+  // Panels context and lost its group audience values on the way, so saving
+  // it removed the team from its space.
+  $team = node_load($form['#team']->nid, NULL, TRUE);
   $account = user_load($form_state['values']['name']);
   oa_teams_add_member($team, $account->uid);
   backdrop_set_message(t('%user has been added to the team %title.', array('%user' => format_username($account), '%title' => $team->title)));

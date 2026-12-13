@@ -260,6 +260,25 @@ function oa_core_node_access($node, $op, $account) {
       }
     }
   }
+  elseif (in_array($op, array('update', 'delete')) && is_object($node) && empty($node->nid) && og_is_group_content_type('node', $type)) {
+    // Backdrop: save_draft shows "Publish" / "Save as draft" only if the
+    // author could edit the node as a draft, and asks node_access('update')
+    // about the node being created. OG finds a node's groups through
+    // {og_membership}, which an unsaved node doesn't have yet, so check the
+    // spaces in its audience field (set by oa_core_node_prepare()) instead.
+    // Drupal 7's save_draft only checked the 'save draft' permission.
+    if ($items = field_get_items('node', $node, OA_SPACE_FIELD)) {
+      foreach ($items as $item) {
+        if (empty($item['target_id'])) {
+          continue;
+        }
+        if (og_user_access('node', $item['target_id'], "$op any $type content", $account)
+          || ($account->uid == $node->uid && og_user_access('node', $item['target_id'], "$op own $type content", $account))) {
+          return NODE_ACCESS_ALLOW;
+        }
+      }
+    }
+  }
 
   return NODE_ACCESS_IGNORE;
 }

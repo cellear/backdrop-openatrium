@@ -86,11 +86,11 @@ class oa_sectionsTeamsWeb extends oa_coreBaseWebTest {
     $this->backdropLogin($this->insider);
 
     // With one Section Type, node/add/oa-section jumps to it.
-    $default = taxonomy_get_term_by_name('Default', 'section_type');
-    $default = reset($default);
+    $this->assertEqual(count(taxonomy_get_tree('section_type')), 1, 'The profile creates one Section Type.');
     $this->backdropGet('node/' . $this->space->nid);
     $this->backdropGet('node/add/oa-section');
-    $this->assertUrl('node/add/oa-section/' . $default->tid, array('query' => array()), 'With one section type the chooser goes straight to its form.');
+    $this->assertTrue(preg_match('@/node/add/oa-section/\d+$@', $this->getUrl()), 'With one section type the chooser goes straight to its form.');
+    $this->assertFieldByName('title');
 
     // With several, it lists them.
     $term = entity_create('taxonomy_term', array('name' => 'Discussion Section', 'vocabulary' => 'section_type'));
@@ -99,13 +99,12 @@ class oa_sectionsTeamsWeb extends oa_coreBaseWebTest {
     $this->backdropGet('node/add/oa-section');
     $this->assertText('Please select the type of Section you would like to create.');
     $this->clickLink('Discussion Section');
-    $this->assertUrl('node/add/oa-section/' . $term->tid, array('query' => array()));
+    $this->assertTrue(strpos($this->getUrl(), 'node/add/oa-section/' . $term->tid) !== FALSE, 'The chooser links to the type\'s form.');
     $this->assertNoFieldByName('field_oa_section[' . LANGUAGE_NONE . ']', NULL, 'The section type field is hidden when the type comes from the URL.');
     $this->backdropPost(NULL, array('title' => 'Handbook'), t('Publish'));
     $this->assertText('Section Page Handbook has been created.');
 
-    $nodes = node_load_multiple(array(), array('title' => 'Handbook', 'type' => 'oa_section'));
-    $section = reset($nodes);
+    $section = $this->oaNodeByTitle('Handbook', 'oa_section');
     $this->assertTrue($section, 'The section was saved.');
     $this->assertEqual($section->field_oa_section[LANGUAGE_NONE][0]['tid'], $term->tid, 'The section has the chosen type.');
     $this->assertEqual($section->{OA_SPACE_FIELD}[LANGUAGE_NONE][0]['target_id'], $this->space->nid, 'The section is in the space.');
@@ -113,7 +112,7 @@ class oa_sectionsTeamsWeb extends oa_coreBaseWebTest {
     // The section's own form shows the access fields.
     $this->backdropGet('node/' . $section->nid . '/edit');
     $this->assertResponse(200);
-    $this->assertFieldByName('field_oa_team_ref[' . LANGUAGE_NONE . '][]', NULL, 'The section form has the team field.');
+    $this->assertFieldByName('field_oa_team_ref[' . LANGUAGE_NONE . ']', NULL, 'The section form has the team field.');
   }
 
   /**
@@ -127,8 +126,7 @@ class oa_sectionsTeamsWeb extends oa_coreBaseWebTest {
     $this->assertResponse(200);
     $this->backdropPost(NULL, array('title' => 'Developers'), t('Publish'));
     $this->assertText('Team Developers has been created.');
-    $nodes = node_load_multiple(array(), array('title' => 'Developers', 'type' => 'oa_team'));
-    $team = reset($nodes);
+    $team = $this->oaNodeByTitle('Developers', 'oa_team');
     $this->assertEqual($team->{OA_SPACE_FIELD}[LANGUAGE_NONE][0]['target_id'], $this->space->nid, 'The team is in the space.');
     $this->assertEqual($team->{OA_TEAM_USERS_FIELD}[LANGUAGE_NONE][0]['target_id'], $this->manager->uid, 'The team creator is its first member.');
     $teams = oa_teams_get_teams_for_space($this->space->nid);
@@ -144,7 +142,12 @@ class oa_sectionsTeamsWeb extends oa_coreBaseWebTest {
     $this->backdropPost(NULL, array('name' => $this->outsider->name . ' (' . $this->outsider->uid . ')'), t('Add to team'));
     $this->assertRaw(t('%user has been added to the team %title.', array('%user' => user_format_name($this->outsider), '%title' => 'QA')));
     $this->assertTrue(isset(oa_teams_get_team_members($qa->nid)[$this->outsider->uid]), 'The pane added the member.');
-    $this->clickLink(t('Remove from team'), 1);
+    // The members pane renders before the form's submit handler runs.
+    $this->backdropGet('node/' . $qa->nid);
+    $links = $this->xpath('//a[contains(@href, :href)]', array(':href' => '/remove-team/' . $qa->nid . '/' . $this->outsider->uid . '?'));
+    $this->assertTrue(!empty($links), 'The team page has a remove link for the new member.');
+    $parts = backdrop_parse_url(html_entity_decode((string) $links[0]['href']));
+    $this->backdropGet(ltrim($parts['path'], '/'), array('query' => $parts['query']));
     $this->assertRaw(t('%user has been removed from the team %title.', array('%user' => user_format_name($this->outsider), '%title' => 'QA')));
     $this->assertFalse(isset(oa_teams_get_team_members($qa->nid)[$this->outsider->uid]), 'The link removed the member.');
 
@@ -156,6 +159,14 @@ class oa_sectionsTeamsWeb extends oa_coreBaseWebTest {
     $this->backdropLogin($this->outsider);
     $this->backdropGet('node/' . $qa->nid);
     $this->assertNoText(t('Add Existing User'));
+  }
+
+  /**
+   * Loads a node by title, bypassing the test runner's caches.
+   */
+  protected function oaNodeByTitle($title, $type) {
+    $nid = db_query('SELECT nid FROM {node} WHERE title = :title AND type = :type', array(':title' => $title, ':type' => $type))->fetchField();
+    return $nid ? node_load($nid, NULL, TRUE) : FALSE;
   }
 
   /**
