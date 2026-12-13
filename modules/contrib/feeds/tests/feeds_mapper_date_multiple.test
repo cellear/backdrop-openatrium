@@ -95,7 +95,7 @@ class FeedsMapperDateMultipleTestCase extends FeedsMapperTestCase {
     $this->setSettings('multidates', 'FeedsFileFetcher', $edit);
 
     // Import XML file.
-    $this->importFile('multidates', $this->absolutePath() . '/tests/feeds/multi-date.xml');
+    $this->importFile('multidates', $this->absolutePath() . '/tests/resources/multi-date.xml');
     $this->assertText('Created 4 nodes');
 
     // Check the imported nodes.

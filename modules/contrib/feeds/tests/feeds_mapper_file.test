@@ -93,7 +93,7 @@ class FeedsMapperFileTestCase extends FeedsMapperTestCase {
     // Copy directory of files, CSV file expects them in public://images, point
     // file field to a 'resources' directory. Feeds should copy files from
     // images/ to resources/ on import.
-    $this->copyDir($this->absolutePath() . '/tests/feeds/assets', 'public://images');
+    $this->copyDir($this->absolutePath() . '/tests/resources/assets', 'public://images');
     $edit = array(
       'instance[settings][file_directory]' => 'resources',
     );
@@ -178,7 +178,7 @@ class FeedsMapperFileTestCase extends FeedsMapperTestCase {
    */
   public function testFileExistsRename() {
     // Copy the files to import to the folder 'images'.
-    $this->copyDir($this->absolutePath() . '/tests/feeds/assets', 'public://images');
+    $this->copyDir($this->absolutePath() . '/tests/resources/assets', 'public://images');
 
     // Create a content type. Save imported files into the directory
     // 'destination_rename'.
@@ -186,7 +186,7 @@ class FeedsMapperFileTestCase extends FeedsMapperTestCase {
 
     // Copy files with the same names to the destination folder. These files
     // should remain intact, while the files to import should get renamed.
-    $this->copyDir($this->absolutePath() . '/tests/feeds/assets', 'public://destination_rename');
+    $this->copyDir($this->absolutePath() . '/tests/resources/assets', 'public://destination_rename');
 
     // Create a CSV importer configuration.
     $this->createImporterConfiguration('Node import from CSV -- File Exists Rename', 'node_rename');
@@ -243,7 +243,7 @@ class FeedsMapperFileTestCase extends FeedsMapperTestCase {
     $dest = 'public://destination_replace';
 
     // Copy the files to import to the folder 'images'.
-    $this->copyDir($this->absolutePath() . '/tests/feeds/assets', $source);
+    $this->copyDir($this->absolutePath() . '/tests/resources/assets', $source);
 
     // Create a content type. Save imported files into the directory
     // 'destination_replace'.
@@ -252,7 +252,7 @@ class FeedsMapperFileTestCase extends FeedsMapperTestCase {
     // Copy files with the same name to the destination folder, but make sure
     // that the files are different by shuffling the file names. These files
     // should get overwritten upon import.
-    $this->copyDir($this->absolutePath() . '/tests/feeds/assets', $dest, $this->listTestFilesNameMap());
+    $this->copyDir($this->absolutePath() . '/tests/resources/assets', $dest, $this->listTestFilesNameMap());
 
     // Confirm the files from the source folder are all different from the
     // destination folder.
@@ -322,7 +322,7 @@ class FeedsMapperFileTestCase extends FeedsMapperTestCase {
     $dest = 'public://destination_rename_diff';
 
     // Copy the files to import to the folder 'images'.
-    $this->copyDir($this->absolutePath() . '/tests/feeds/assets', $source);
+    $this->copyDir($this->absolutePath() . '/tests/resources/assets', $source);
 
     // Create a content type. Save imported files into the directory
     // 'destination_rename_diff'.
@@ -343,7 +343,7 @@ class FeedsMapperFileTestCase extends FeedsMapperTestCase {
     // Copy files with the same name to the destination folder. A few of them
     // however, will be different. Only these files should get renamed upon
     // import.
-    $this->copyDir($this->absolutePath() . '/tests/feeds/assets', $dest, $same + $different);
+    $this->copyDir($this->absolutePath() . '/tests/resources/assets', $dest, $same + $different);
 
     // Note the timestamps that the files got in the destination folder.
     $file_timestamps = array();
@@ -449,7 +449,7 @@ class FeedsMapperFileTestCase extends FeedsMapperTestCase {
     $dest = 'public://destination_replace_diff';
 
     // Copy the files to import to the folder 'images'.
-    $this->copyDir($this->absolutePath() . '/tests/feeds/assets', $source);
+    $this->copyDir($this->absolutePath() . '/tests/resources/assets', $source);
 
     // Create a content type. Save imported files into the directory
     // 'destination_replace_diff'.
@@ -470,7 +470,7 @@ class FeedsMapperFileTestCase extends FeedsMapperTestCase {
     // Copy files with the same name to the destination folder. A few of them
     // however, will be different. Only these files should get replaced upon
     // import.
-    $this->copyDir($this->absolutePath() . '/tests/feeds/assets', $dest, $same + $different);
+    $this->copyDir($this->absolutePath() . '/tests/resources/assets', $dest, $same + $different);
 
     // Note the timestamps that the files got in the destination folder.
     $file_timestamps = array();
@@ -556,7 +556,7 @@ class FeedsMapperFileTestCase extends FeedsMapperTestCase {
     $dest = 'public://destination_skip';
 
     // Copy the files to import to the folder 'images'.
-    $this->copyDir($this->absolutePath() . '/tests/feeds/assets', $source);
+    $this->copyDir($this->absolutePath() . '/tests/resources/assets', $source);
 
     // Create a content type. Save imported files into the directory
     // 'destination_skip'.
@@ -572,7 +572,7 @@ class FeedsMapperFileTestCase extends FeedsMapperTestCase {
       'la fayette.jpeg' => FALSE,
       'tubing.jpeg' => FALSE,
     );
-    $this->copyDir($this->absolutePath() . '/tests/feeds/assets', $dest, $same + $different);
+    $this->copyDir($this->absolutePath() . '/tests/resources/assets', $dest, $same + $different);
 
     // Note the timestamps that the files got in the destination folder.
     $file_timestamps = array();

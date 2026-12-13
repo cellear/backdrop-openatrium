@@ -1,0 +1,9 @@
+name = Open Atrium Messages Digest
+description = Digest message types for Open Atrium
+package = Open Atrium
+backdrop = 1.x
+type = module
+version = 1.x-2.1.0-dev
+
+dependencies[] = oa_messages
+dependencies[] = message_digest

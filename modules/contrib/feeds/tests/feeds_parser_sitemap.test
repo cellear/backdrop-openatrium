@@ -57,7 +57,7 @@ class FeedsSitemapParserTestCase extends FeedsWebTestCase {
       )
     );
 
-    $path = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/';
+    $path = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/';
     $nid = $this->createFeedNode('sitemap', $path . 'sitemap-example.xml', 'Testing Sitemap Parser');
     $this->assertText('Created 5 nodes');
 

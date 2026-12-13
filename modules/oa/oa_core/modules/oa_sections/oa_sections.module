@@ -148,10 +148,13 @@ function _oa_sections_is_parent($item, $mlid) {
  * Implements hook_query_TAG_alter().
  */
 function oa_sections_query_entityreference_alter($query) {
-  $field = $query->alterMetaData['entityreference_selection_handler']->field;
-  $current_query_conditions = $query->alterMetaData['entity_field_query']->entityConditions;
+  // Backdrop's SelectQuery::$alterMetaData is protected (D7: public).
+  $handler = $query->getMetaData('entityreference_selection_handler');
+  $entity_field_query = $query->getMetaData('entity_field_query');
+  $field = $handler ? $handler->field : NULL;
+  $current_query_conditions = $entity_field_query ? $entity_field_query->entityConditions : array();
   if ($field && $field['field_name'] == 'oa_section_ref' && empty($current_query_conditions['entity_id'])) {
-    $entity = $query->alterMetaData['entityreference_selection_handler']->entity;
+    $entity = $handler->entity;
 
     // A space is active, limit to sections in that space.
     if ($value = _oa_sections_get_current_selected_space($entity)) {
