@@ -10,8 +10,46 @@ define('OA_EVENTS_DATE_FORMAT', 'MM/DD/YYYY');
 define('OA_EVENTS_DATE2_FORMAT', 'l, M j, Y');
 define('OA_EVENTS_TIME_FORMAT', 'g:iA');
 
-include_once 'oa_events.features.inc';
+// Backdrop: oa_events.features.inc is gone. Node type, fields, field groups
+// and views are config (config/); the message type, panelizer defaults and
+// the event edit page stay exports in the files included below.
 include_once 'oa_events.theme.inc';
+include_once 'oa_events.message_types.inc';
+
+/**
+ * Returns an Open Atrium Events setting.
+ *
+ * Backdrop: the Drupal 7 variables of the same names are keys of the
+ * oa_events.settings config file.
+ */
+function oa_events_setting($name, $default = NULL) {
+  $value = config_get('oa_events.settings', $name);
+  return isset($value) ? $value : $default;
+}
+
+/**
+ * Implements hook_ctools_plugin_api().
+ */
+function oa_events_ctools_plugin_api($module = NULL, $api = NULL) {
+  if ($module == "page_manager" && $api == "pages_default") {
+    return array("version" => "1");
+  }
+  if ($module == "panelizer" && $api == "panelizer") {
+    return array("version" => "1");
+  }
+}
+
+/**
+ * Implements hook_config_info().
+ */
+function oa_events_config_info() {
+  $prefixes['oa_events.settings'] = array(
+    'label' => t('Open Atrium Events settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
 
 /**
  * Implements hook_field_formatter_info().
@@ -61,8 +99,8 @@ function oa_events_geocoder_geocode_values_alter(&$items, &$field_info, &$handle
 function oa_events_field_add_to_calendar_markup($nid, $items, $title = 'Add to Calendar') {
   static $date_field_info = FALSE;
   static $date_field_instance = FALSE;
-  drupal_add_css(drupal_get_path('module', 'oa_events') . '/css/addthisevent.css');
-  drupal_add_js(drupal_get_path('module', 'oa_events') . '/js/atemay.js');
+  backdrop_add_css(backdrop_get_path('module', 'oa_events') . '/css/addthisevent.css');
+  backdrop_add_js(backdrop_get_path('module', 'oa_events') . '/js/atemay.js');
 
   $node = node_load($nid);
   if (false === $date_field_info) {
@@ -73,8 +111,8 @@ function oa_events_field_add_to_calendar_markup($nid, $items, $title = 'Add to C
   $event_info = oa_events_find_next_event($items);
   $date = $event_info['event'];
 
-  $date_field_date1 = new DateObject($date['value'], $date['timezone_db'], DATE_FORMAT_UNIX);
-  $date_field_date2 = new DateObject($date['value2'], $date['timezone_db'], DATE_FORMAT_UNIX);
+  $date_field_date1 = new BackdropDateTime($date['value'], $date['timezone_db'], DATE_FORMAT_UNIX);
+  $date_field_date2 = new BackdropDateTime($date['value2'], $date['timezone_db'], DATE_FORMAT_UNIX);
 
   $link_content = $title;
   $event_url = url('node/' . $node->nid, array('absolute' => TRUE));
@@ -95,7 +133,7 @@ function oa_events_field_add_to_calendar_markup($nid, $items, $title = 'Add to C
     '_description' => $description,
     '_location' => $location,
     '_all_day_event' => $alldayevent,
-    '_date_format' => variable_get('oa_events_date_format', OA_EVENTS_DATE_FORMAT),
+    '_date_format' => oa_events_setting('oa_events_date_format', OA_EVENTS_DATE_FORMAT),
   );
 
   foreach ($spans as $span_class => $span_value) {
@@ -174,7 +212,7 @@ function oa_events_find_next_event($items) {
  */
 function oa_events_field_formatter_view($entity_type, $entity, $field, $instance, $langcode, $items, $display) {
   $element = array();
-  if (($display['type'] == 'oa_events_addthis') && variable_get('oa_events_addthis', FALSE)) {
+  if (($display['type'] == 'oa_events_addthis') && oa_events_setting('oa_events_addthis', FALSE)) {
     if (isset($entity->panelizer_view_mode) && $entity->panelizer_view_mode == 'featured') {
       $element[0]['#markup'] = '';
     }
@@ -190,10 +228,10 @@ function oa_events_field_formatter_view($entity_type, $entity, $field, $instance
     // Create Date objects from item values.
     $timezone_object = date_default_timezone_object();
 
-    $start_date = new DateObject($event['value'], $event['timezone_db'], DATE_FORMAT_UNIX);
+    $start_date = new BackdropDateTime($event['value'], $event['timezone_db'], DATE_FORMAT_UNIX);
     $start_date->setTimezone($timezone_object);
 
-    $end_date = new DateObject($event['value2'], $event['timezone_db'], DATE_FORMAT_UNIX);
+    $end_date = new BackdropDateTime($event['value2'], $event['timezone_db'], DATE_FORMAT_UNIX);
     $end_date->setTimezone($timezone_object);
 
     // Create an array of month / day information for ease of use.
@@ -224,19 +262,19 @@ function oa_events_field_formatter_view($entity_type, $entity, $field, $instance
     // Create Date objects from item values.
     $timezone_object = date_default_timezone_object();
 
-    $start_date = new DateObject($event['value'], $event['timezone_db'], DATE_FORMAT_UNIX);
+    $start_date = new BackdropDateTime($event['value'], $event['timezone_db'], DATE_FORMAT_UNIX);
     $start_date->setTimezone($timezone_object);
 
-    $end_date = new DateObject($event['value2'], $event['timezone_db'], DATE_FORMAT_UNIX);
+    $end_date = new BackdropDateTime($event['value2'], $event['timezone_db'], DATE_FORMAT_UNIX);
     $end_date->setTimezone($timezone_object);
 
     $date_formatted = '';
     $time_formatted = '';
     $rrule = '';
-    $is_all_day = date_all_day_field($field, $instance, $start_date, $end_date);
+    $is_all_day = oa_events_date_is_all_day($field, $start_date, $end_date);
 
-    $date_format = variable_get('oa_events_date2_format', OA_EVENTS_DATE2_FORMAT);
-    $time_format = variable_get('oa_events_time_format', OA_EVENTS_TIME_FORMAT);
+    $date_format = oa_events_setting('oa_events_date2_format', OA_EVENTS_DATE2_FORMAT);
+    $time_format = oa_events_setting('oa_events_time_format', OA_EVENTS_TIME_FORMAT);
     // Create an array of time / date information for ease of use.
     $dates = array(
       'start' => array(
@@ -259,7 +297,7 @@ function oa_events_field_formatter_view($entity_type, $entity, $field, $instance
 
     // Format time.
     if ($is_all_day) {
-      $time_formatted = theme('date_all_day_label');
+      $time_formatted = t('(All day)');
     }
     elseif ($dates['start']['time'] == $dates['end']['time']) {
       $time_formatted = $dates['start']['time'];
@@ -287,8 +325,8 @@ function oa_events_field_formatter_view($entity_type, $entity, $field, $instance
  */
 function oa_events_cron() {
   // Only send reminders if they are enabled.
-  if (variable_get('oa_events_send_reminders', OA_EVENTS_SEND_REMINDERS)) {
-    $offset = variable_get('oa_events_reminder_interval', OA_EVENTS_REMINDER_INTERVAL);
+  if (oa_events_setting('oa_events_send_reminders', OA_EVENTS_SEND_REMINDERS)) {
+    $offset = oa_events_setting('oa_events_reminder_interval', OA_EVENTS_REMINDER_INTERVAL);
 
     $now = time();
     $target_date = $now + $offset;
@@ -307,7 +345,7 @@ function oa_events_cron() {
     // Send reminders for events.
     if (isset($result['node'])) {
       $nids = array_keys($result['node']);
-      oa_events_send_reminders($nids, $start_date, $target_date);
+      oa_events_send_reminders($nids, $now, $target_date);
     }
 
 
@@ -367,7 +405,7 @@ function oa_events_send_reminders($nids, $start_date, $end_date) {
     if (empty($record_found) && module_exists('oa_messages')) {
       $message = oa_messages_create('oa_event_notification', $node, 'node', '', array('date' => $next_event), 1);
 
-      drupal_write_record('oa_events_notifications_log', $params);
+      backdrop_write_record('oa_events_notifications_log', $params);
     }
   }
 }
@@ -396,15 +434,17 @@ function oa_events_oa_settings_form(&$form_state) {
 
   $form = array();
   $form['oa_events_send_reminders'] = array(
+    '#config' => 'oa_events.settings',
     '#type' => 'checkbox',
     '#title' => t('Send event reminders to subscribed users?'),
-    '#default_value' => variable_get('oa_events_send_reminders', OA_EVENTS_SEND_REMINDERS),
+    '#default_value' => oa_events_setting('oa_events_send_reminders', OA_EVENTS_SEND_REMINDERS),
   );
 
   $form['oa_events_reminder_interval'] = array(
+    '#config' => 'oa_events.settings',
     '#type' => 'select',
     '#title' => t('How long prior to event start should users get a reminder?'),
-    '#default_value' => variable_get('oa_events_reminder_interval', OA_EVENTS_REMINDER_INTERVAL),
+    '#default_value' => oa_events_setting('oa_events_reminder_interval', OA_EVENTS_REMINDER_INTERVAL),
     '#options' => array(
       900 => t('15 Minutes'),
       1800 => t('30 Minutes'),
@@ -415,28 +455,32 @@ function oa_events_oa_settings_form(&$form_state) {
   );
 
   $form['oa_events_date2_format'] = array(
+    '#config' => 'oa_events.settings',
     '#type' => 'textfield',
     '#title' => t('Date format for Event listings ?'),
-    '#default_value' => variable_get('oa_events_date2_format', OA_EVENTS_DATE2_FORMAT),
+    '#default_value' => oa_events_setting('oa_events_date2_format', OA_EVENTS_DATE2_FORMAT),
   );
 
   $form['oa_events_time_format'] = array(
+    '#config' => 'oa_events.settings',
     '#type' => 'textfield',
     '#title' => t('Time format for Event listings ?'),
-    '#default_value' => variable_get('oa_events_time_format', OA_EVENTS_TIME_FORMAT),
+    '#default_value' => oa_events_setting('oa_events_time_format', OA_EVENTS_TIME_FORMAT),
   );
 
   $form['oa_events_addthis'] = array(
+    '#config' => 'oa_events.settings',
     '#type' => 'checkbox',
     '#title' => t('Enable the Add to Calendar button'),
     '#description' => t('NOTE: Using the AddThisEvent service requires a license from addevent.com for non-personal use.'),
-    '#default_value' => variable_get('oa_events_addthis', FALSE),
+    '#default_value' => oa_events_setting('oa_events_addthis', FALSE),
   );
 
   $form['oa_events_date_format'] = array(
+    '#config' => 'oa_events.settings',
     '#type' => 'textfield',
     '#title' => t('Date format for "Add to Calendar" ?'),
-    '#default_value' => variable_get('oa_events_date_format', OA_EVENTS_DATE_FORMAT),
+    '#default_value' => oa_events_setting('oa_events_date_format', OA_EVENTS_DATE_FORMAT),
     '#states' => array(
       'visible' => array(
         ':input[name="oa_events_addthis"]' => array('checked' => TRUE),
@@ -514,7 +558,7 @@ function oa_events_views_content_type_modal_submit(&$form, &$form_state) {
  * Implements hook_form_alter for node edit forms
  */
 function oa_events_form_oa_event_node_form_alter(&$form, &$form_state, $form_id) {
-  drupal_add_js(drupal_get_path('module', 'oa_events') . '/js/oa_events.js');
+  backdrop_add_js(backdrop_get_path('module', 'oa_events') . '/js/oa_events.js');
   _oa_core_hide_comment_settings($form);
 }
 
@@ -535,7 +579,7 @@ function oa_events_message_view($entity, $view_mode, $langcode) {
       $display_id = 'oa_calendar_ical';
       if (($view = views_get_view('oa_fullcalendar')) && $view->access($display_id)) {
         $account = user_load($entity->uid);
-        $attendee = &drupal_static('oa_event_message_attendee');
+        $attendee = &backdrop_static('oa_event_message_attendee');
         $attendee = $account->mail;
         // Turn off live_preview to prevent <pre> tags and check_plain and
         // various other side effects of view previews
@@ -555,7 +599,7 @@ function oa_events_message_view($entity, $view_mode, $langcode) {
  * Implements hook_date_ical_export_vcalendar_alter().
  */
 function oa_events_date_ical_export_vcalendar_alter($vcalendar, $view) {
-  if (drupal_static('oa_event_message_attendee')) {
+  if (backdrop_static('oa_event_message_attendee')) {
     $vcalendar->setMethod('REQUEST');
     // Temporarily enable live_preview to prevent headers from being sent
     // Because date_ical preview() uses this in it's render() function to send
@@ -568,8 +612,8 @@ function oa_events_date_ical_export_vcalendar_alter($vcalendar, $view) {
  * Implements hook_date_ical_export_vcalendar_alter().
  */
 function oa_events_date_ical_export_vevent_alter($vevent, $view, $event) {
-  if ($to_mail = drupal_static('oa_event_message_attendee')) {
-    $vevent->setOrganizer(variable_get('site_mail', ini_get('sendmail_from')));
+  if ($to_mail = backdrop_static('oa_event_message_attendee')) {
+    $vevent->setOrganizer(config_get('system.core', 'site_mail'));
     $vevent->setAttendee($to_mail);
   }
 }
@@ -578,9 +622,23 @@ function oa_events_date_ical_export_vevent_alter($vevent, $view, $event) {
  * Implements hook_date_ical_export_post_render().
  */
 function oa_events_date_ical_export_post_render($output, $view) {
-  if (drupal_static('oa_event_message_attendee')) {
+  if (backdrop_static('oa_event_message_attendee')) {
     // Disable live preview again
     // See oa_events_date_ical_export_vcalendar_alter() above
     $view->live_preview = FALSE;
   }
+}
+
+/**
+ * Whether a date range covers whole days.
+ *
+ * Backdrop: replaces Drupal 7 date_all_day_field() (date_all_day module,
+ * which Backdrop's core Date doesn't have).
+ */
+function oa_events_date_is_all_day($field, $start_date, $end_date) {
+  if (empty($start_date) || empty($end_date)) {
+    return FALSE;
+  }
+  $granularity = date_granularity_precision($field['settings']['granularity']);
+  return date_is_all_day(date_format($start_date, DATE_FORMAT_DATETIME), date_format($end_date, DATE_FORMAT_DATETIME), $granularity, 1);
 }

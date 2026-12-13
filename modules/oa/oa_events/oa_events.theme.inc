@@ -12,7 +12,7 @@ function oa_events_theme() {
   $theme = array(
     'oa_event_date' => array(
       'template' => 'oa-event-date',
-      'path' => drupal_get_path('module', 'oa_events') . '/templates',
+      'path' => backdrop_get_path('module', 'oa_events') . '/templates',
       'variables' => array(
         'month' => NULL,
         'day' => NULL,
@@ -20,7 +20,7 @@ function oa_events_theme() {
     ),
     'oa_event_next_date' => array(
       'template' => 'oa-event-next-date',
-      'path' => drupal_get_path('module', 'oa_events') . '/templates',
+      'path' => backdrop_get_path('module', 'oa_events') . '/templates',
       'variables' => array(
         'date' => NULL,
         'time' => NULL,
@@ -41,7 +41,7 @@ function oa_events_theme() {
         'template_preprocess_views_view_fields',
       ),
       'arguments' => array('view' => NULL, 'options' => NULL, 'row' => NULL),
-      'path' => drupal_get_path('module', 'oa_events') . '/templates',
+      'path' => backdrop_get_path('module', 'oa_events') . '/templates',
     );
   }
 

@@ -1,0 +1,34 @@
+{
+    "_config_name": "field.field.field_oa_date",
+    "active": 1,
+    "cardinality": -1,
+    "deleted": 0,
+    "field_name": "field_oa_date",
+    "locked": 0,
+    "module": "date",
+    "settings": {
+        "cache_count": 2,
+        "cache_enabled": 0,
+        "granularity": {
+            "day": "day",
+            "hour": "hour",
+            "minute": "minute",
+            "month": "month",
+            "second": 0,
+            "year": "year"
+        },
+        "repeat": 1,
+        "timezone_db": "UTC",
+        "todate": "required",
+        "tz_handling": "user"
+    },
+    "translatable": 0,
+    "type": "datestamp",
+    "entity_types": [],
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}
