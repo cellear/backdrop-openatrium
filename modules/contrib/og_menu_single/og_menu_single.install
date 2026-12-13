@@ -1,0 +1,73 @@
+<?php
+/**
+ * @file
+ * Install hooks for OG menu single.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function og_menu_single_install() {
+  module_load_include('module', 'og_menu_single');
+  $menu = array(
+    'menu_name' => OG_MENU_SINGLE_MENU_NAME,
+    'title' => t('OG menu'),
+    'description' => t('Contains all the links for organic groups and their menus'),
+  );
+  menu_save($menu);
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function og_menu_single_uninstall() {
+  if ($menu = menu_load(OG_MENU_SINGLE_MENU_NAME)) {
+    menu_delete($menu);
+  }
+  // Remove the per content type settings.
+  foreach (node_type_get_types() as $type) {
+    $changed = FALSE;
+    foreach (array('og_menu_single_group_content', 'og_menu_single_group') as $key) {
+      if (array_key_exists($key, $type->settings)) {
+        unset($type->settings[$key]);
+        $changed = TRUE;
+      }
+    }
+    if ($changed) {
+      node_type_save($type);
+    }
+  }
+}
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function og_menu_single_update_last_removed() {
+  return 7102;
+}
+
+/**
+ * Move Drupal 7 per content type variables into content type settings.
+ */
+function og_menu_single_update_1000() {
+  $map = array(
+    'og_menu_single_group_content__node__' => 'og_menu_single_group_content',
+    'og_menu_single_group__node__' => 'og_menu_single_group',
+  );
+  foreach (node_type_get_types() as $type_name => $type) {
+    $changed = FALSE;
+    foreach ($map as $prefix => $key) {
+      $value = update_variable_get($prefix . $type_name, NULL);
+      if ($value !== NULL) {
+        $type->settings[$key] = (int) $value;
+        $changed = TRUE;
+      }
+      update_variable_del($prefix . $type_name);
+    }
+    if ($changed) {
+      node_type_save($type);
+    }
+  }
+  // The block depth is now a per block setting (Backdrop layouts).
+  update_variable_del('og_menu_single_block_menu_depth');
+}
