@@ -32,9 +32,12 @@ function ctools_node_comment_form_content_type_render($subtype, $conf, $panel_ar
 
   if ($node->comment == COMMENT_NODE_OPEN) {
     if (user_access('post comments')) {
-      $comment = new stdClass();
-      $comment->nid = $node->nid;
-      $comment->pid = NULL;
+      // Backdrop: comment forms take a Comment entity, not a stdClass.
+      $comment = entity_create('comment', array(
+        'nid' => $node->nid,
+        'pid' => NULL,
+        'node_type' => 'comment_node_' . $node->type,
+      ));
       $form_state = array(
         'ctools comment alter' => TRUE,
         'node' => $node,
