@@ -206,7 +206,7 @@ class FeedsMapperLinkTestCase extends FeedsMapperTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content_link.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content_link.csv');
     $this->assertText('Created 2 nodes');
 
     // Check the imported nodes.
@@ -244,7 +244,7 @@ class FeedsMapperLinkTestCase extends FeedsMapperTestCase {
     }
 
     // Import CSV file with empty values.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content_empty.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content_empty.csv');
     $this->assertText('Updated 2 nodes');
 
     // Check if all values were cleared out for both nodes.
@@ -276,7 +276,7 @@ class FeedsMapperLinkTestCase extends FeedsMapperTestCase {
     }
 
     // Re-import the first file again and check if the values returned.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content_link.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content_link.csv');
     $this->assertText('Updated 2 nodes');
     for ($i = 1; $i <= 2; $i++) {
       $this->backdropGet("node/$i/edit");
@@ -297,7 +297,7 @@ class FeedsMapperLinkTestCase extends FeedsMapperTestCase {
     }
 
     // Import CSV file with non-existent values.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content_non_existent.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content_non_existent.csv');
     $this->assertText('Updated 2 nodes');
 
     // Check if all values were cleared out for node 1.
@@ -355,7 +355,7 @@ class FeedsMapperLinkTestCase extends FeedsMapperTestCase {
         'target' => 'field_alpha:url',
       ),
     ));
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Failed importing 1 node.');
     $this->assertText("Field validation errors in item 'Ut wisi enim ad minim veniam'");
     $this->assertText('The value Ut wisi provided for alpha_link_field_label is not a valid URL.');

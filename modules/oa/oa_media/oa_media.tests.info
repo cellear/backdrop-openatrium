@@ -1,0 +1,5 @@
+[OaMediaWebTestCase]
+name = Open Atrium Media
+description = Colorbox settings, file displays and fields, the First Image formatter, the media_colorbox override and the media library space filter.
+group = OA
+file = tests/oa_media.test

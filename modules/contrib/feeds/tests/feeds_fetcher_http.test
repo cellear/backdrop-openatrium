@@ -33,7 +33,7 @@ class FeedsFileHTTPTestCase extends FeedsWebTestCase {
     module_load_include('inc', 'feeds', 'plugins/FeedsProcessor');
 
     // Do not use curl as that will result into HTTP requests returning a 404.
-    variable_set('feeds_never_use_curl', TRUE);
+    config_set('feeds.settings', 'feeds_never_use_curl', TRUE);
   }
 
   /**
@@ -317,7 +317,7 @@ class FeedsFileHTTPTestCase extends FeedsWebTestCase {
   public function testHTTPCacheOverride() {
     global $settings;
     // Revert back to the default cache class.
-    $settings['cache_class_cache_feeds_http'] = 'BackdropDatabaseCache';
+    $settings['cache_class_feeds_http'] = 'BackdropDatabaseCache';
 
     // Import. We cannot test with a simple feeds_http_request() call here,
     // because there is no way to override a cache class on a single request.
@@ -353,7 +353,7 @@ class FeedsFileHTTPTestCase extends FeedsWebTestCase {
     global $settings;
 
     // Revert back to the default cache class.
-    $settings['cache_class_cache_feeds_http'] = 'BackdropDatabaseCache';
+    $settings['cache_class_feeds_http'] = 'BackdropDatabaseCache';
 
     // Create a real cached file by performing an import.
     $this->setUpImporter();
@@ -585,7 +585,7 @@ class FeedsFileHTTPTestCase extends FeedsWebTestCase {
    * dir is removed.
    */
   public function testAbortImportWhenTemporaryFileIsDeleted() {
-    $source_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/many_nodes_ordered.csv';
+    $source_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/many_nodes_ordered.csv';
     $this->setUpMultipleCronRuns($source_url);
 
     // Run the first cron.

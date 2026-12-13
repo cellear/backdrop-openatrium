@@ -321,6 +321,25 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   node types may not reach `hook_node_type_insert()`), and idempotently.
 - 2026-12-13 (command_buttons): core link instances need
   `settings.attributes.configurable_class` or link.module warns on every form.
+- 2026-12-13 (oa_media): A Features override of another module's view becomes
+  an in-place edit of that module's `views.view.*` config in `hook_install()`
+  (`config()->set('display.default.display_options.filters.X', ...)`).
+  Backdrop's `config_install_default_config()` never overwrites existing
+  config, so shipping a second copy in `config/` does nothing.
+- 2026-12-13 (oa_media): Views' file reverse relationship
+  (`reverse_FIELD_node`) only exists once the file field has an instance on a
+  node type; code that joins through its alias (`FIELD_file_managed`) must
+  check `$query->relationships` first.
+- 2026-12-13 (oa_media): Visiting `user` (Activity) in a test raises an
+  "Undefined array key value" warning from oa_recent_activity's exposed
+  `field_oa_message_section_target_id` numeric filter (oa_river, pre-existing).
+- 2026-12-13: Backdrop's `cache($bin)` strips a `cache_` prefix and reads the
+  class from setting `cache_class_<bin>`; `new BackdropDatabaseCache($bin)`
+  adds `cache_` itself. D7 code passing `'cache_foo'` to the class constructor
+  hits a nonexistent `cache_cache_foo` table and silently never caches (feeds).
+  Backdrop cache classes have no D7 `clear()`.
+- 2026-12-13: Backdrop's `user_save($account)` takes no `$edit` array; D7
+  `user_save($account, array('status' => 0))` silently does nothing.
 - 2026-12-13 (oa_events): D7 apps granted their OG permissions (e.g.
   members' "create oa_event content") through `hook_apps_app_info()`'s
   `og permissions`, applied by the Apps module. Backdrop has no Apps, so

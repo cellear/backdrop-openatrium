@@ -31,7 +31,8 @@ class FeedsHTTPCacheTest extends FeedsWebTestCase {
     parent::setUp();
 
     // Create an instance of FeedsHTTPCache to test with.
-    $this->cache = new FeedsHTTPCache('cache_feeds_http');
+    // Backdrop cache bins are named without the "cache_" table prefix.
+    $this->cache = new FeedsHTTPCache('feeds_http');
   }
 
   /**
@@ -377,7 +378,9 @@ class FeedsHTTPCacheTest extends FeedsWebTestCase {
    * variable.
    */
   public function testClearExpiredUsingCacheLifeTime() {
-    variable_set('cache_lifetime', 120);
+    // D7 only garbage-collected a bin once cache_lifetime had passed since
+    // its last flush. Backdrop has neither setting: garbage collection always
+    // removes expired items, so the "too recent" stage below doesn't apply.
 
     // Create a cache entry that should not expire.
     $cid_permanent = $this->createCacheRecordUsingApi();
@@ -393,21 +396,6 @@ class FeedsHTTPCacheTest extends FeedsWebTestCase {
     // Create a cache entry that expires in the future.
     $cid_expire_future = static::randomName();
     $this->cache->set($cid_expire_future, $this->createHttpResponse(), REQUEST_TIME + 60);
-
-    // Call clear. Nothing should be cleared because the last cache flush was
-    // too recently.
-    //variable_set('cache_flush_cache_feeds_http', REQUEST_TIME - 90);
-    $this->cache->clear();
-
-    // Ensure all cached files still exist as cache lifetime has not exceeded.
-    $this->assertCacheItemExists($cid_permanent);
-    $this->assertCacheItemExists($cid_expire_past);
-    $this->assertCacheItemExists($cid_expire_now);
-    $this->assertCacheItemExists($cid_expire_future);
-    $this->assertCacheFileExists($cid_permanent);
-    $this->assertCacheFileExists($cid_expire_past);
-    $this->assertCacheFileExists($cid_expire_now);
-    $this->assertCacheFileExists($cid_expire_future);
 
     // Now do as if cache lifetime has passed.
     //variable_set('cache_flush_cache_feeds_http', REQUEST_TIME - 121);
@@ -521,7 +509,7 @@ class FeedsHTTPCacheTest extends FeedsWebTestCase {
    * Tests failing to create cache directory.
    */
   public function testSaveFileException() {
-    variable_set('feeds_http_file_cache_dir', 'file://non-writeable-dir/feeds');
+    config_set('feeds.settings', 'feeds_http_file_cache_dir', 'file://non-writeable-dir/feeds');
 
     $cid = static::randomName();
     $response = $this->createHttpResponse();
