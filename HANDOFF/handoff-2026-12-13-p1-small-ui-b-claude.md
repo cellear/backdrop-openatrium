@@ -51,4 +51,4 @@ on main with identical counts. Worth a separate look before P2.
 ## Files
 
 modules/contrib/{select2widget,trash_flag,media_colorbox}/ (new),
-LEARNINGS/porting.md (6 bullets), this handoff.
+DOC/dependency-catalog.md (select2 row), LEARNINGS/porting.md (6 bullets), this handoff.

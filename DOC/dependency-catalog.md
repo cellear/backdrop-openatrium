@@ -30,7 +30,7 @@ Latest 1.x release tag on 2026-12-13, copied without `.git`. "Used for" is a fir
 | chosen | 1.x-2.1.4 | 7.x-2.0 | select widgets |
 | colorbox | 1.x-2.17.5 | 7.x-2.10 | media popups |
 | plupload | 1.x-1.7.4 | 7.x-1.7 | oa_files uploads |
-| select2 | 1.x-1.0.6 | — | select2widget (needs port) builds on it |
+| select2 | 1.x-1.0.6 | — | select2widget (ported in P1 task 9, `modules/contrib/select2widget`) builds on it |
 | realname | 1.x-1.0.7 | 7.x-1.3 | user display names |
 | markdown | 1.x-1.6.2 | 7.x-1.1 | oa_markdown |
 | mailsystem | 1.x-3.0.8 | 7.x-2.35 | mail routing |
