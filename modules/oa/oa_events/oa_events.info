@@ -1,0 +1,47 @@
+name = Open Atrium Events
+description = Event Calendar for Open Atrium
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.48.0-dev
+
+; Drupal 7 oa_events 7.x-2.48 dependencies, Backdrop names. Dropped:
+; features, strongarm (config/), entity (core), date_all_day (folded into
+; oa_events: Backdrop's date has no all-day module), date_views (in core date),
+; paragraphs (oa_related adds it; it fatals during profile install, see
+; LEARNINGS/porting.md), media (only field_oa_media's widget, which the
+; profile already enables) and oa_layouts (only its panelizer settings).
+dependencies[] = colors
+dependencies[] = ctools
+dependencies[] = date
+dependencies[] = date_ical
+dependencies[] = date_repeat
+dependencies[] = date_repeat_field
+dependencies[] = entityreference
+dependencies[] = field_group
+dependencies[] = file
+dependencies[] = fullcalendar
+dependencies[] = fullcalendar_colors
+dependencies[] = fullcalendar_create
+dependencies[] = fullcalendar_legend
+dependencies[] = fullcalendar_options
+dependencies[] = geophp
+dependencies[] = geofield
+dependencies[] = geofield_map
+dependencies[] = geocoder
+dependencies[] = link
+dependencies[] = message
+dependencies[] = oa_core
+dependencies[] = oa_sections
+dependencies[] = og
+dependencies[] = og_ui
+dependencies[] = options
+dependencies[] = page_manager
+dependencies[] = panelizer
+dependencies[] = select2widget
+dependencies[] = text
+dependencies[] = views
+dependencies[] = views_content
+dependencies[] = views_load_more
+
+stylesheets[all][] = oa-events.css

@@ -1,0 +1,35 @@
+<?php
+/**
+ * @file
+ * Install, update and uninstall functions for oa_comment.
+ */
+
+/**
+ * Implements hook_install().
+ *
+ * Backdrop port of the D7 strongarm export (oa_comment.strongarm.inc): the
+ * fasttoggle variables are keys of fasttoggle.settings.
+ */
+function oa_comment_install() {
+  $config = config('fasttoggle.settings');
+  $config->set('fasttoggle_comments_rw_only', 0);
+  $config->set('fasttoggle_comment_status_settings', array(
+    'status_status' => 'status_status',
+  ));
+  $config->set('fasttoggle_label_style', '1');
+  $config->save();
+
+  // Drupal 7 Open Atrium granted the comment permissions only through
+  // oa_worktracker's permission export (administrator and authenticated
+  // user); oa_comment grants them so comments work without that app.
+  $permissions = array(
+    'access comments',
+    'post comments',
+    'edit own comments',
+    'skip comment approval',
+  );
+  user_role_grant_permissions(BACKDROP_AUTHENTICATED_ROLE, $permissions);
+  if (user_role_load('administrator')) {
+    user_role_grant_permissions('administrator', $permissions);
+  }
+}

@@ -1,0 +1,19 @@
+name = Open Atrium Comments
+description = Configure core comments
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.17.0-dev
+
+; Drupal 7 dependencies mapped to Backdrop: strongarm is replaced by
+; hook_install() (fasttoggle.settings) and config/ (views, oa_comment.settings).
+dependencies[] = comment
+dependencies[] = ctools
+dependencies[] = fasttoggle_comment
+dependencies[] = oa_core
+dependencies[] = oa_date
+dependencies[] = views
+dependencies[] = views_content
+dependencies[] = views_load_more
+
+configure = admin/openatrium/setting

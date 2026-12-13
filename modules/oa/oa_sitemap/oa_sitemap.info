@@ -1,0 +1,16 @@
+name = Open Atrium Site Map
+description = A site map tool for OA2
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.12.0-dev
+
+; Drupal 7 dependencies; the three Page Manager pages stay a CTools export
+; (oa_sitemap.pages_default.inc). panels added: the pages use it.
+dependencies[] = ctools
+dependencies[] = oa_angular
+dependencies[] = oa_core
+dependencies[] = oa_sections
+dependencies[] = oa_wizard
+dependencies[] = page_manager
+dependencies[] = panels

@@ -1,0 +1,5 @@
+[OaCommentWebTestCase]
+name = Open Atrium Comments
+description = Replying to a discussion (discussion.feature), the comment form and template, modal reply/edit, author unpublishing, settings and topic views.
+group = OA
+file = tests/oa_comment.test
