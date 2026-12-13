@@ -1,0 +1,11 @@
+name = FullCalendar Create
+description = Click or select days on a FullCalendar view to create content in a modal, with its date field prepopulated.
+type = module
+backdrop = 1.x
+package = FullCalendar
+dependencies[] = fullcalendar
+dependencies[] = ctools
+
+; Ported to Backdrop from fullcalendar_create 7.x-1.0-alpha1 (as shipped in
+; Open Atrium 7.x-2.652).
+version = 1.x-1.0.0-alpha1

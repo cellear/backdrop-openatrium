@@ -1,0 +1,5 @@
+[DhtmlMenuTestCase]
+name = DHTML Menu
+description = Tests DHTML Menu settings, menu markup and filtering.
+group = DHTML Menu
+file = dhtml_menu.test

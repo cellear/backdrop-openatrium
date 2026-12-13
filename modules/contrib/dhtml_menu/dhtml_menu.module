@@ -1,0 +1,113 @@
+<?php
+
+/**
+ * @file
+ * Initialization and various hook implementations.
+ */
+
+require_once __DIR__ . '/dhtml_menu.theme.inc';
+
+/**
+ * Implements hook_config_info().
+ */
+function dhtml_menu_config_info() {
+  $prefixes['dhtml_menu.settings'] = array(
+    'label' => t('DHTML Menu settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Returns the module settings, with defaults for missing keys.
+ *
+ * Backdrop port: replaces variable_get('dhtml_menu_settings'). The settings
+ * keep the D7 array structure (nav, animation, effects, filter), so a D7
+ * dhtml_menu_settings value (e.g. Open Atrium's oa_wiki strongarm) can be
+ * saved as is with dhtml_menu_settings_save().
+ */
+function dhtml_menu_settings() {
+  $settings = config_get('dhtml_menu.settings');
+  $settings = is_array($settings) ? $settings : array();
+  unset($settings['_config_name']);
+  return backdrop_array_merge_deep(_dhtml_menu_defaults(), $settings);
+}
+
+/**
+ * Saves the module settings.
+ */
+function dhtml_menu_settings_save(array $settings) {
+  $config = config('dhtml_menu.settings');
+  foreach (array('nav', 'animation', 'effects', 'filter') as $key) {
+    if (isset($settings[$key])) {
+      $config->set($key, $settings[$key]);
+    }
+  }
+  $config->save();
+  backdrop_static_reset('dhtml_menu_preprocess_menu_link');
+}
+
+/**
+ * Default settings.
+ */
+function _dhtml_menu_defaults() {
+  return array(
+    'nav' => 'open',
+    'animation' => array(
+      'effects' => array(
+        'height' => 'height',
+        'opacity' => 'opacity',
+      ),
+      'speed' => 500,
+    ),
+    'effects' => array(
+      'siblings' => 'close-same-tree',
+      'children' => 'none',
+      'remember' => 0,
+    ),
+    'filter' => array(
+      'type' => 'blacklist',
+      'list' => array(),
+    ),
+  );
+}
+
+/**
+ * Implements hook_help().
+ */
+function dhtml_menu_help($path) {
+  switch ($path) {
+    case 'admin/config/user-interface/dhtml_menu':
+      $text = '<p>' . t('DHTML Menu adds dynamic functionality to the menus of your site. Ordinarily, reaching the child elements below an item requires you to visit its page. With this module enabled, clicking on an item with child elements will expand it without leaving the page, saving you the time of waiting for the page to load.') . '</p>';
+      $text .= '<p>' . t('<strong>Note:</strong> Links that gain a dynamic Javascript effect naturally stop working as normal links. Since you will still need to visit a page that has sub-items (like the <a href="@url">main administration page</a>), this module provides several different options for static and dynamic navigation to coexist.', array('@url' => url('admin'))) . '</p>';
+      return $text;
+  }
+}
+
+/**
+ * Implements hook_init().
+ *
+ * Adds CSS, JavaScript and settings to the page.
+ */
+function dhtml_menu_init() {
+  $path = backdrop_get_path('module', 'dhtml_menu');
+  backdrop_add_css($path . '/dhtml_menu.css');
+  backdrop_add_library('system', 'jquery.once');
+  backdrop_add_js($path . '/dhtml_menu.js');
+  backdrop_add_js(array('dhtmlMenu' => dhtml_menu_settings()), 'setting');
+}
+
+/**
+ * Implements hook_menu().
+ */
+function dhtml_menu_menu() {
+  $menu['admin/config/user-interface/dhtml_menu'] = array(
+    'title' => 'DHTML Menu',
+    'description' => 'Configure the behavior of DHTML Menu.',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('dhtml_menu_settings_form'),
+    'access arguments' => array('administer site configuration'),
+    'file' => 'dhtml_menu.admin.inc',
+  );
+  return $menu;
+}
