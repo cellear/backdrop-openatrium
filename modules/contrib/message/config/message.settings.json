@@ -1,0 +1,15 @@
+{
+    "_config_name": "message.settings",
+    "_module": "message",
+    "purge_enable": false,
+    "purge_quota": null,
+    "purge_days": null,
+    "delete_cron_limit": 100,
+    "delete_on_entity_delete": [
+        "node",
+        "user",
+        "taxonomy_term",
+        "comment"
+    ],
+    "use_queue": false
+}

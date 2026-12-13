@@ -1,0 +1,16 @@
+name = Message example
+description = Message example.
+backdrop = 1.x
+type = module
+package = Message
+dependencies[] = ctools
+dependencies[] = entity_token
+dependencies[] = entityreference
+dependencies[] = list
+dependencies[] = message
+stylesheets[all][] = css/message_example.css
+
+; Ported from message 7.x-1.12 (message_example submodule). The D7 version
+; was a Features module; see ../PORTING.md for what changed.
+version = 1.x-1.12
+project = message
