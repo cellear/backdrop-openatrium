@@ -1,0 +1,5 @@
+[OaStylesTestCase]
+name = Open Atrium styles
+description = Panels pane/region styles (Open Atrium Pane, Bootstrap Well, Bootstrap menus) and flag button classes.
+group = OA
+file = tests/oa_styles.test
