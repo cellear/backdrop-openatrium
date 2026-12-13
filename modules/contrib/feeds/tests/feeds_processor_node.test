@@ -128,7 +128,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
     // Enable replace existing and import updated feed file.
     $this->backdropPost("node/$nid/import", array(), 'Import');
     $this->setSettings('syndication', 'FeedsNodeProcessor', array('update_existing' => 1));
-    $feed_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed_changes.rss2';
+    $feed_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed_changes.rss2';
     $this->editFeedNode($nid, $feed_url);
     $this->backdropPost("node/$nid/import", array(), 'Import');
     $this->assertText('Updated 2 nodes');
@@ -272,7 +272,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
 
     // Enable replace existing and import updated feed file.
     $this->setSettings('syndication_standalone', 'FeedsNodeProcessor', array('update_existing' => 1));
-    $feed_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed_changes.rss2';
+    $feed_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed_changes.rss2';
     $this->importURL('syndication_standalone', $feed_url);
     $this->assertText('Updated 2 nodes');
 
@@ -299,7 +299,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
 
     // Enable unpublish missing nodes and import updated feed file.
     $this->setSettings('syndication_standalone', 'FeedsNodeProcessor', array('update_non_existent' => FEEDS_UNPUBLISH_NON_EXISTENT, 'update_existing' => FEEDS_REPLACE_EXISTING));
-    $missing_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed_missing.rss2';
+    $missing_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed_missing.rss2';
     $this->importURL('syndication_standalone', $missing_url);
     $this->assertText('Unpublished 1 node');
     $this->assertFeedItemCount(10);
@@ -360,7 +360,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
 
     // Create a feed node.
     $edit = array(
-      'files[feeds]' => $this->absolutePath() . '/tests/feeds/backdropplanet.rss2',
+      'files[feeds]' => $this->absolutePath() . '/tests/resources/drupalplanet.rss2',
     );
     $this->backdropPost('import/syndication_standalone', $edit, 'Import');
     $this->assertText('Created 25 nodes');
@@ -423,7 +423,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
    * Test using non-normal URLs like feed:// and webcal://.
    */
   public function testOddFeedSchemes() {
-    $url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed.rss2';
+    $url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed.rss2';
 
     $schemes = array('feed', 'webcal');
     $item_count = 0;
@@ -469,7 +469,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
       'status' => 1,
     );
 
-    $account = user_save(backdrop_anonymous_user(), $edit);
+    $account = $this->feedsUserSave(entity_create('user', array()), $edit);
 
     // Adding a mapping to the user_name will invoke authorization.
     $this->addMappings('syndication',
@@ -494,7 +494,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
     $edit = array(
       'roles' => $this->admin_user->roles,
     );
-    $account = user_save($account, $edit);
+    $account = $this->feedsUserSave($account, $edit);
 
     $this->backdropPost("node/$nid/import", array(), 'Import');
     $this->assertText('Created 10 nodes.');
@@ -576,7 +576,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
       ),
     ));
 
-    $this->importFile('syndication', $this->absolutePath() . '/tests/feeds/many_nodes_ordered.csv', 'Schedule import');
+    $this->importFile('syndication', $this->absolutePath() . '/tests/resources/many_nodes_ordered.csv', 'Schedule import');
     $this->assertEqual(0, db_query("SELECT COUNT(*) FROM {node}")->fetchField());
 
     // Assert that the import button is disabled.
@@ -625,7 +625,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
     ));
 
     // Import 86 nodes.
-    $this->importFile('syndication', $this->absolutePath() . '/tests/feeds/many_nodes_ordered.csv');
+    $this->importFile('syndication', $this->absolutePath() . '/tests/resources/many_nodes_ordered.csv');
     $this->assertEqual(86, db_query("SELECT COUNT(*) FROM {node}")->fetchField());
 
     // Turn on "Process in background option" and turn off periodic import.
@@ -685,7 +685,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
       ),
     ));
 
-    $this->importFile('syndication', $this->absolutePath() . '/tests/feeds/many_nodes_ordered.csv', 'Schedule import');
+    $this->importFile('syndication', $this->absolutePath() . '/tests/resources/many_nodes_ordered.csv', 'Schedule import');
     $this->assertEqual(0, db_query("SELECT COUNT(*) FROM {node}")->fetchField());
 
     // Assert that the import button is disabled.
@@ -743,7 +743,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
 
     // Do a first import, no nodes should be created.
     $edit = array(
-      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed.rss2',
+      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed.rss2',
     );
     $this->backdropPost('import/syndication', $edit, 'Import');
     $this->assertText('There are no new nodes');
@@ -803,7 +803,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
     ));
 
     // Create account with uid 201.
-    user_save(backdrop_anonymous_user(), array(
+    $this->feedsUserSave(entity_create('user', array()), array(
       'uid' => 201,
       'name' => 'Morticia',
       'mail' => 'morticia@example.com',
@@ -815,7 +815,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
     ));
 
     // Create account with uid 202.
-    user_save(backdrop_anonymous_user(), array(
+    $this->feedsUserSave(entity_create('user', array()), array(
       'uid' => 202,
       'name' => 'Joe',
       'mail' => 'joe@example.com',
@@ -850,7 +850,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content_uid.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content_uid.csv');
     $this->assertText('Created 2 nodes');
 
     // And assert that the two created nodes have the expected author assigned.
@@ -890,7 +890,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Created 2 nodes');
 
     // Assert changed date of nodes.
@@ -935,7 +935,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
       ),
     ));
 
-    $raw = file_get_contents($this->absolutePath() . '/tests/feeds/many_nodes.csv');
+    $raw = file_get_contents($this->absolutePath() . '/tests/resources/many_nodes.csv');
     feeds_source('syndication', 0)->pushImport(new FeedsFetcherResult($raw));
     $this->assertEqual(86, db_query("SELECT COUNT(*) FROM {node}")->fetchField());
   }
@@ -961,7 +961,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
     ));
 
     // Import file.
-    $this->importFile('syndication', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('syndication', $this->absolutePath() . '/tests/resources/users.csv');
     $this->assertText('Created 5 nodes');
 
     // Ensure that no nodes are updated when only non-mapped columns changed.
@@ -969,7 +969,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
       'skip_hash_check' => FALSE,
       'update_existing' => FEEDS_UPDATE_EXISTING,
     ));
-    $this->importFile('syndication', $this->absolutePath() . '/tests/feeds/users_updated.csv');
+    $this->importFile('syndication', $this->absolutePath() . '/tests/resources/users_updated.csv');
     $this->assertText('There are no new nodes.');
   }
 

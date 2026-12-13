@@ -1,0 +1,297 @@
+<?php
+
+/**
+ * @file
+ * Tests for oa_media (Backdrop port, P3 task 5).
+ *
+ * Drupal 7 oa_media had no tests and no acceptance feature of its own; this
+ * covers what it exported (Colorbox settings, file field, file displays,
+ * the media_default view filters) and its code (First Image formatter,
+ * media_colorbox override, the space filter query alter).
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+class OaMediaWebTestCase extends oa_coreBaseWebTest {
+  // Also set in the base class; repeated so scripts/test-site.sh runs this
+  // class on the openatrium test site.
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Open Atrium Media',
+      'description' => 'Colorbox settings, file displays and fields, the First Image formatter, the media_colorbox override and the media library space filter.',
+      'group' => 'OA',
+    );
+  }
+
+  protected function setUp() {
+    parent::setUp();
+    backdrop_flush_all_caches();
+  }
+
+  /**
+   * Creates a managed file of the given kind.
+   */
+  protected function createFile($kind, $name) {
+    if ($kind == 'image') {
+      $source = current($this->backdropGetTestFiles('image'));
+      $uri = file_unmanaged_copy($source->uri, 'public://' . $name . '.png');
+    }
+    else {
+      $uri = 'public://' . $name . '.txt';
+      file_put_contents($uri, 'Text of ' . $name);
+    }
+    $file = entity_create('file', array(
+      'uri' => $uri,
+      'filename' => backdrop_basename($uri),
+      'filemime' => file_get_mimetype($uri),
+      'uid' => 1,
+      'status' => FILE_STATUS_PERMANENT,
+    ));
+    $file->save();
+    return file_load($file->fid, TRUE);
+  }
+
+  /**
+   * Adds field_oa_media (oa_core's base field) to the section type.
+   *
+   * In Open Atrium the discussion, wiki and event apps add it to their types.
+   */
+  protected function addMediaFieldToSections($display = array()) {
+    $instance = array(
+      'field_name' => 'field_oa_media',
+      'entity_type' => 'node',
+      'bundle' => 'oa_section',
+      'label' => 'Attachments',
+      'settings' => array('file_extensions' => 'txt png jpg'),
+      'widget' => array('type' => 'file_generic'),
+    );
+    if ($display) {
+      $instance['display']['default'] = $display;
+    }
+    field_create_instance($instance);
+    field_info_cache_clear();
+    views_invalidate_cache();
+    backdrop_static_reset();
+  }
+
+  protected function attach($node, array $files) {
+    $node = node_load($node->nid, NULL, TRUE);
+    foreach ($files as $file) {
+      $node->field_oa_media[LANGUAGE_NONE][] = array('fid' => $file->fid, 'display' => 1);
+    }
+    $node->save();
+    return $node;
+  }
+
+  /**
+   * Runs the media browser library display, returns the file names found.
+   */
+  protected function mediaLibrary($input = array(), $display_id = 'media_browser_1') {
+    $view = views_get_view('media_default', TRUE);
+    $view->set_display($display_id);
+    $view->set_exposed_input($input);
+    $view->set_items_per_page(0);
+    $view->execute();
+    $names = array();
+    foreach ($view->result as $row) {
+      $names[] = db_query('SELECT filename FROM {file_managed} WHERE fid = :fid', array(':fid' => $row->fid))->fetchField();
+    }
+    sort($names);
+    return $names;
+  }
+
+  /**
+   * The Features exports were applied when the profile installed oa_media.
+   */
+  function testInstall() {
+    $this->assertTrue(module_exists('oa_media'), 'The openatrium profile enables oa_media.');
+
+    // Strongarm Colorbox variables.
+    $colorbox = config('colorbox.settings');
+    $this->assertEqual($colorbox->get('colorbox_custom_settings_activate'), '1', 'Custom Colorbox settings are active.');
+    $this->assertEqual($colorbox->get('colorbox_maxheight'), '95%', 'Colorbox max height is 95%.');
+    $this->assertEqual($colorbox->get('colorbox_transition_type'), 'elastic', 'Colorbox transition is elastic.');
+    $this->assertEqual($colorbox->get('colorbox_style'), backdrop_get_path('module', 'colorbox') . '/libraries/colorbox/example1', 'Colorbox uses the Example 1 style of its bundled library.');
+
+    // Fields.
+    $instance = field_info_instance('file', 'field_file_title', 'document');
+    $this->assertTrue($instance, 'Documents have a File Title field.');
+    $this->assertEqual($instance['display']['preview']['type'], 'colorbox_link', 'The File Title is a Colorbox link in the preview view mode.');
+    $this->assertTrue(field_info_instance('file', 'field_file_image_alt_text', 'image'), 'Images have an Alt Text field.');
+    $this->assertTrue(field_info_instance('file', 'field_file_image_title_text', 'image'), 'Images have a Title Text field.');
+
+    // Document view modes (Strongarm field_bundle_settings_file__document).
+    $settings = field_view_mode_settings('file', 'document');
+    foreach (array('teaser', 'preview', 'colorbox', 'link') as $view_mode) {
+      $this->assertTrue(!empty($settings[$view_mode]['custom_settings']), "Documents have their own $view_mode display.");
+    }
+
+    // File displays from hook_file_default_displays(), through file_entity.
+    $displays = file_entity_displays('image', 'colorbox');
+    $this->assertTrue(!empty($displays['file_field_colorbox']['status']), 'Images in the colorbox view mode use the Colorbox formatter.');
+    $displays = file_entity_displays('image', 'default');
+    $this->assertTrue(!empty($displays['file_field_image']['status']), 'Images use the image formatter by default.');
+    $displays = file_entity_displays('document', 'preview');
+    $this->assertTrue(!empty($displays['file_field_file_download_link']['status']), 'Document previews are download links.');
+    $this->assertEqual($displays['file_field_oa_media_formatter']['settings']['image_style'], 'thumbnail', 'The First Image formatter is offered as a file display.');
+    $displays = file_entity_displays('video', 'teaser');
+    $this->assertTrue(empty($displays['file_field_file_default']['status']), 'hook_file_default_displays_alter(): no generic file display for video teasers.');
+    $this->assertTrue(empty($displays['media_youtube_video']['status']), 'hook_file_default_displays_alter(): no YouTube player for video teasers.');
+    $this->assertEqual($displays['media_youtube_image']['settings']['image_style'], 'panopoly_image_quarter', 'hook_file_default_displays_alter(): YouTube teaser images use the quarter style.');
+
+    // Features override of the media_default view.
+    $view = config('views.view.media_default');
+    $filters = $view->get('display.default.display_options.filters');
+    $this->assertEqual($filters['og_group_ref_target_id']['relationship'], 'reverse_field_oa_media_node', 'The media library has a Space filter through the files\' nodes.');
+    $this->assertEqual($filters['oa_section_ref_target_id']['expose']['label'], 'Section', 'The media library has a Section filter.');
+    $this->assertTrue($view->get('display.default.display_options.relationships.reverse_field_oa_media_node'), 'The media library relates files to nodes.');
+    $this->assertNull($view->get('display.default.display_options.fields.filename.link_to_file'), 'File names in the media library are not links.');
+    $this->assertEqual($view->get('display.media_browser_my_files.display_options.filters.og_group_ref_target_id.value'), 'All', '"My files" has a Space filter.');
+    $this->assertTrue($view->get('display.media_browser_my_files.display_options.relationships.uid'), '"My files" keeps its user relationship.');
+
+    // The CSS from the .info file is on pages.
+    $this->backdropGet('user/password');
+    $this->assertRaw('oa_media.css', 'oa_media.css is added to pages.');
+  }
+
+  /**
+   * The First Image formatter shows a thumbnail of the first image.
+   */
+  function testFirstImageFormatter() {
+    $this->addMediaFieldToSections(array(
+      'label' => 'hidden',
+      'type' => 'oa_media_formatter',
+      'settings' => array('image_style' => 'thumbnail'),
+    ));
+    extract($this->createOaSpaceAndUsers());
+    $text = $this->createFile('text', 'notes');
+    $image = $this->createFile('image', 'diagram');
+    $image2 = $this->createFile('image', 'second');
+
+    $section = $this->createNodeInOaSpace($space, array('type' => 'oa_section', 'title' => 'Media section', 'uid' => $space_admin->uid));
+    $this->attach($section, array($text, $image, $image2));
+    // Section pages are Panelizer layouts that leave the field out, so render
+    // the field itself.
+    $section = node_load($section->nid, NULL, TRUE);
+    $build = field_view_field('node', $section, 'field_oa_media', 'default');
+    $output = backdrop_render($build);
+    $this->assertEqual(substr_count($output, 'oa-media-first-thumbnail'), 1, 'One thumbnail is shown.');
+    $this->assertTrue(preg_match('@<div class="oa-media-first-thumbnail"><img [^>]*src="[^"]*styles/thumbnail/[^"]*diagram[^"]*"@', $output), 'It is the first image, in the thumbnail style.');
+    $this->assertFalse(strpos($output, 'notes.txt'), 'Text files are skipped.');
+
+    // Without images, nothing is shown.
+    $section2 = $this->createNodeInOaSpace($space, array('type' => 'oa_section', 'title' => 'Text only', 'uid' => $space_admin->uid));
+    $section2 = $this->attach($section2, array($text));
+    $build = field_view_field('node', node_load($section2->nid, NULL, TRUE), 'field_oa_media', 'default');
+    $output = backdrop_render($build);
+    $this->assertFalse(strpos($output, 'oa-media-first-thumbnail'), 'No thumbnail without images.');
+
+    // The settings form offers the image styles.
+    $this->assertTrue(oa_media_field_formatter_settings_summary(NULL, field_info_instance('node', 'field_oa_media', 'oa_section'), 'default'), 'The formatter has a settings summary.');
+    $element = oa_media_field_formatter_settings_form(NULL, field_info_instance('node', 'field_oa_media', 'oa_section'), 'default', array(), $form_state);
+    $this->assertTrue(isset($element['image_style']['#options']['panopoly_image_quarter']), 'The settings form lists image styles by machine name.');
+  }
+
+  /**
+   * oa_media's media_colorbox override links images and downloads directly.
+   */
+  function testMediaColorboxOverride() {
+    $registry = theme_get_registry();
+    $this->assertEqual($registry['media_colorbox']['function'], 'oa_media_media_colorbox', 'oa_media overrides theme_media_colorbox().');
+
+    $image = $this->createFile('image', 'photo');
+    $text = $this->createFile('text', 'report');
+    $this->assertEqual($image->type, 'image', 'The image file is an image.');
+    $this->assertEqual($text->type, 'document', 'The text file is a document.');
+    $settings = array(
+      'file_view_mode' => 'preview',
+      'colorbox_view_mode' => 'default',
+      'fixed_width' => '',
+      'fixed_height' => '',
+      'colorbox_gallery' => 'post',
+      'colorbox_gallery_custom' => '',
+      'colorbox_caption' => 'title',
+      'audio_playlist' => 0,
+    );
+    $variables = array(
+      'entity_id' => 7,
+      'field' => array('field_name' => 'field_oa_media'),
+      'display_settings' => $settings,
+      'langcode' => LANGUAGE_NONE,
+      'item_class' => 'extra',
+      'item_style' => '',
+    );
+
+    // An image links to the file itself (private files go through Backdrop's
+    // private file access), not to the media_colorbox callback.
+    $output = theme('media_colorbox', array('file_id' => $image->fid, 'path' => 'media_colorbox/' . $image->fid . '/default/und', 'title' => 'Photo caption') + $variables);
+    $this->assertTrue(strpos($output, 'href="' . check_plain(file_create_url($image->uri)) . '"') !== FALSE, 'An image links to the file URL.');
+    $this->assertTrue(strpos($output, 'class="media-colorbox extra"') !== FALSE, 'An image opens in Colorbox.');
+    $this->assertTrue(strpos($output, 'rel="gallery-7"') !== FALSE, 'The gallery is per post.');
+    $this->assertTrue(strpos($output, 'title="Photo caption"') !== FALSE, 'The title is the caption.');
+
+    // A document whose preview is a download link isn't a Colorbox popup.
+    $output = theme('media_colorbox', array('file_id' => $text->fid, 'path' => 'media_colorbox/' . $text->fid . '/default/und', 'title' => 'Report') + $variables);
+    $this->assertTrue(strpos($output, 'href="' . check_plain(file_create_url($text->uri)) . '"') !== FALSE, 'A document download link goes to the file URL.');
+    $this->assertFalse(strpos($output, 'media-colorbox'), 'A document download link does not open in Colorbox.');
+    $this->assertTrue(strpos($output, 'report.txt') !== FALSE, 'The download link text is shown.');
+    $this->assertFalse(strpos($output, '<a href="' . check_plain(file_create_url($text->uri)) . '"', 10), 'The inner download link was stripped.');
+
+    // In another view mode the document opens in Colorbox at the given path.
+    $output = theme('media_colorbox', array('file_id' => $text->fid, 'path' => 'media_colorbox/' . $text->fid . '/default/und', 'title' => 'Report', 'display_settings' => array('file_view_mode' => 'default') + $settings) + $variables);
+    $this->assertTrue(strpos($output, 'media_colorbox/' . $text->fid . '/default/und') !== FALSE, 'Other document displays keep the Colorbox path.');
+    $this->assertTrue(strpos($output, 'media-colorbox') !== FALSE, 'They open in Colorbox.');
+
+    // Caption trimming follows the Colorbox settings.
+    config_set('colorbox.settings', 'colorbox_caption_trim', '1');
+    config_set('colorbox.settings', 'colorbox_caption_trim_length', '10');
+    $output = theme('media_colorbox', array('file_id' => $image->fid, 'path' => 'x', 'title' => 'A very long caption indeed') + $variables);
+    $this->assertTrue(strpos($output, 'title="A ver..."') !== FALSE, 'Long captions are trimmed.');
+  }
+
+  /**
+   * The media library only lists space files, filtered by space.
+   */
+  function testMediaLibrarySpaceFilter() {
+    extract($this->createOaSpaceAndUsers());
+    $other_space = $this->createOaSpace(array('uid' => $space_admin->uid, 'title' => 'Other space'));
+    $orphan = $this->createFile('text', 'orphan');
+
+    // Before any node type has field_oa_media the library still works and
+    // isn't filtered (no relationship to join spaces through). Apps such as
+    // oa_wiki put field_oa_media on their types, and then only space files
+    // are listed from the start.
+    $field = field_info_field('field_oa_media');
+    if (empty($field['bundles'])) {
+      $this->assertEqual($this->mediaLibrary(), array('orphan.txt'), 'Without field_oa_media instances the library lists every file.');
+    }
+    else {
+      $this->assertEqual($this->mediaLibrary(), array(), 'With field_oa_media on an app\'s type the library lists no orphan files.');
+    }
+
+    $this->addMediaFieldToSections();
+    $mine = $this->createFile('text', 'mine');
+    $theirs = $this->createFile('text', 'theirs');
+    $section = $this->createNodeInOaSpace($space, array('type' => 'oa_section', 'title' => 'Here', 'uid' => $space_admin->uid));
+    $this->attach($section, array($mine));
+    $other_section = $this->createNodeInOaSpace($other_space, array('type' => 'oa_section', 'title' => 'There', 'uid' => $space_admin->uid));
+    $this->attach($other_section, array($theirs));
+
+    $this->assertEqual($this->mediaLibrary(), array('mine.txt', 'theirs.txt'), 'Unfiltered, the library lists files attached to space content only.');
+    $this->assertEqual($this->mediaLibrary(array('og_group_ref_target_id' => $space->nid)), array('mine.txt'), 'Filtered by space, it lists that space\'s files.');
+    $this->assertEqual($this->mediaLibrary(array('og_group_ref_target_id' => $other_space->nid)), array('theirs.txt'), 'Filtered by the other space, it lists the other space\'s files.');
+
+    // The WYSIWYG media browser isn't limited to space files.
+    $_GET['id'] = 'media_wysiwyg';
+    $this->assertEqual($this->mediaLibrary(), array('mine.txt', 'orphan.txt', 'theirs.txt'), 'In the WYSIWYG media browser every file is listed.');
+    unset($_GET['id']);
+
+    // The library page renders with the Space and Section filters.
+    $this->backdropLogin($this->backdropCreateUser(array('access content', 'access media browser', 'view files')));
+    $this->backdropGet('admin/content/file/thumbnails');
+    $this->backdropGet('media/browser', array('query' => array('render' => 'media-popup', 'plugins' => 'media_default--media_browser_1')));
+    $this->assertResponse(200, 'The media browser opens.');
+  }
+}

@@ -64,7 +64,7 @@ class FeedsCSVParserTestCase extends FeedsWebTestCase {
 
     // Try to import a CSV file that is not UTF-8 encoded. No encoding warning
     // should be shown, but import should fail.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/encoding_SJIS.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/encoding_SJIS.csv');
     $this->assertNoText('Source file is not in UTF-8 encoding.');
   }
 
@@ -99,7 +99,7 @@ class FeedsCSVParserTestCase extends FeedsWebTestCase {
 
     // Try to import a CSV file that is not UTF-8 encoded. Import should be
     // halted and an encoding warning should be shown.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/encoding_SJIS.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/encoding_SJIS.csv');
     $this->assertNoText('Failed importing 4 nodes.');
     $this->assertText('Source file is not in UTF-8 encoding.');
   }
