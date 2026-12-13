@@ -117,7 +117,9 @@ function paragraphs_requirements($phase) {
   $requirements = array();
 
   // Make sure schema version is appropriate.
-  if (backdrop_get_installed_schema_version('paragraphs') == 7102) {
+  // Open Atrium patch: not during install, where the profile installer runs
+  // this before the module is in {system} (see PORTING.md).
+  if ($phase != 'install' && backdrop_get_installed_schema_version('paragraphs') == 7102) {
     backdrop_set_installed_schema_version('paragraphs', 999);
   }
 

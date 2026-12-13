@@ -1,0 +1,45 @@
+<?php
+/**
+ * @file
+ * Install hooks for Open Atrium Related Content.
+ */
+
+/**
+ * Implements hook_install().
+ *
+ * Paragraph bundles, fields and the references view come from config/.
+ * Drupal 7's Features Template added field_oa_related to the content types
+ * listed by hook_oa_related_allowed_default(); do that here.
+ */
+function oa_related_install() {
+  // Field instances installed from config don't refresh Entity Plus's
+  // property info (see LEARNINGS/porting.md).
+  backdrop_static_reset('paragraphs_bundles');
+  cache_clear_all('paragraphs_bundles', 'cache');
+  paragraphs_bundle_load(NULL, TRUE);
+  field_info_cache_clear();
+  entity_property_info_cache_clear();
+  oa_related_sync_instances();
+  // Drupal 7 enabled related-content references for every group content type
+  // with a "featured" Panelizer view mode as those were saved.
+  foreach (array_keys(node_type_get_names()) as $type) {
+    if (_oa_related_has_panelizer_viewmode($type, 'featured')) {
+      _oa_related_enable_related($type, TRUE);
+    }
+  }
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function oa_related_uninstall() {
+  if ($field = field_info_field('field_oa_related')) {
+    foreach ($field['bundles'] as $entity_type => $bundles) {
+      foreach ($bundles as $bundle) {
+        if ($instance = field_info_instance($entity_type, 'field_oa_related', $bundle)) {
+          field_delete_instance($instance, FALSE);
+        }
+      }
+    }
+  }
+}

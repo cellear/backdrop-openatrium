@@ -1,0 +1,5 @@
+[OaRelatedTestCase]
+name = Open Atrium Related Content
+description = Paragraph bundles and fields, the Related Content field on content types, paragraph rendering, the Referenced From pane and the paragraph widget.
+group = OA - Apps
+file = tests/oa_related.test

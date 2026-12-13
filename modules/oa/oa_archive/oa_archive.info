@@ -1,0 +1,10 @@
+name = Open Atrium Archive
+description = Add archive options for spaces and content in Open Atrium.
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.6.0-dev
+dependencies[] = flag
+dependencies[] = oa_core
+dependencies[] = trash_flag
+dependencies[] = views

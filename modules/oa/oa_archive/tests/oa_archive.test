@@ -1,0 +1,184 @@
+<?php
+/**
+ * @file
+ * Tests for oa_archive (no Drupal 7 tests or acceptance features).
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+/**
+ * Tests archiving content.
+ */
+class OaArchiveTestCase extends oa_coreBaseWebTest {
+  // scripts/test-site.sh runs a class on the openatrium site only if its own
+  // file sets the profile.
+  protected $profile = 'openatrium';
+
+  protected $archiver;
+  protected $space;
+  protected $sectionA;
+  protected $sectionB;
+
+  protected function setUp() {
+    parent::setUp();
+    $this->archiver = $this->backdropCreateUser(array(
+      'access content',
+      'trash any content',
+      'untrash any content',
+      'view trash bin',
+      'view trash content',
+    ));
+    $this->space = $this->createOaSpace(array('title' => 'Archive me', 'uid' => $this->archiver->uid));
+    $this->sectionA = $this->createNodeInOaSpace($this->space, array('type' => 'oa_section', 'title' => 'Section A', 'uid' => $this->archiver->uid));
+    $this->sectionB = $this->createNodeInOaSpace($this->space, array('type' => 'oa_section', 'title' => 'Section B', 'uid' => $this->archiver->uid));
+    node_access_rebuild();
+  }
+
+  /**
+   * Whether a node is flagged with the trash ("archive") flag.
+   */
+  protected function isArchived($nid) {
+    return (bool) db_query("SELECT COUNT(*) FROM {flagging} WHERE flag_name = 'trash' AND entity_type = 'node' AND entity_id = :nid", array(':nid' => $nid))->fetchField();
+  }
+
+  /**
+   * Archives or unarchives a node through the flag confirm form.
+   */
+  protected function archiveInBrowser($action, $node) {
+    $this->backdropGet('flag/confirm/' . $action . '/trash/' . $node->nid);
+    $this->assertResponse(200);
+    $button = $action == 'flag' ? 'Archive This' : 'Remove from archive';
+    $this->backdropPost(NULL, array(), $button);
+  }
+
+  /**
+   * trash_flag's flag and view use the "Archive" wording.
+   */
+  public function testArchiveWording() {
+    $flag = flag_get_flag('trash');
+    $this->assertEqual($flag->title, 'Archive');
+    $this->assertEqual($flag->flag_short, 'Archive This');
+    $this->assertEqual($flag->unflag_short, 'Remove from archive');
+    $this->assertEqual($flag->flag_message, 'Item has been archived');
+    $this->assertEqual($flag->unflag_denied_text, 'Archived');
+    $this->assertEqual($flag->flag_confirmation, 'Are you sure you want to archive this item? You may be unable to access it after archiving.');
+
+    $view = config('views.view.trash_flag_bin');
+    $this->assertEqual($view->get('display.page.display_options.path'), 'archive', 'The archive page is at /archive.');
+    $this->assertEqual($view->get('display.page_1.display_options.path'), 'node/%/archive', 'The space archive tab is at node/%/archive.');
+    $this->assertNull($view->get('display.default.display_options.filters'), 'The view has no filters.');
+
+    // The confirm form speaks of archiving.
+    $this->backdropLogin($this->archiver);
+    $this->backdropGet('flag/confirm/flag/trash/' . $this->sectionA->nid);
+    $this->assertText('Are you sure you want to archive this item?');
+    $this->assertFieldByXPath('//input[@type="submit"]', 'Archive This', 'The confirm button says "Archive This".');
+
+    // The archive page, empty.
+    $this->backdropGet('archive');
+    $this->assertResponse(200);
+    $this->assertText('Show Archive', 'The archive page is titled "Show Archive".');
+    $this->assertText('No content has been archived.');
+    $this->backdropGet('trash-bin');
+    $this->assertResponse(404, 'The old Trash Bin path is gone.');
+  }
+
+  /**
+   * Archiving a space archives its sections; unarchiving restores them, but
+   * keeps a section that was archived on its own.
+   */
+  public function testArchiveSpaceCascades() {
+    $this->backdropLogin($this->archiver);
+
+    // Section B is archived first, on its own.
+    $this->archiveInBrowser('flag', $this->sectionB);
+    $this->assertText('Item has been archived');
+    $this->assertTrue($this->isArchived($this->sectionB->nid), 'Section B is archived.');
+    $this->assertFalse($this->isArchived($this->space->nid), 'The space is not archived.');
+
+    // Archive the space: the batch archives section A too.
+    $this->archiveInBrowser('flag', $this->space);
+    $this->assertTrue($this->isArchived($this->space->nid), 'The space is archived.');
+    $this->assertTrue($this->isArchived($this->sectionA->nid), 'Archiving the space archived section A.');
+    $this->assertTrue($this->isArchived($this->sectionB->nid), 'Section B is still archived.');
+    backdrop_static_reset('states');
+    $this->assertEqual(state_get('oa_archive_node_' . $this->space->nid . '_already_archived'), array($this->sectionB->nid), 'The already archived section is remembered.');
+
+    // The archive page lists them.
+    $this->backdropGet('archive');
+    $this->assertText('Section A');
+    $this->assertText('Section B');
+    $this->assertNoText('No content has been archived.');
+
+    // Unarchive the space: section A comes back, section B stays archived.
+    $this->archiveInBrowser('unflag', $this->space);
+    $this->assertText('Item removed from archive');
+    $this->assertFalse($this->isArchived($this->space->nid), 'The space is unarchived.');
+    $this->assertFalse($this->isArchived($this->sectionA->nid), 'Unarchiving the space unarchived section A.');
+    $this->assertTrue($this->isArchived($this->sectionB->nid), 'Section B, archived before the space, stays archived.');
+    backdrop_static_reset('states');
+    $this->assertNull(state_get('oa_archive_node_' . $this->space->nid . '_already_archived'), 'The remembered list is cleared.');
+
+    // Flagging from code (no form) cascades without a batch.
+    $flag = flag_get_flag('trash');
+    $flag->flag('flag', $this->space->nid, $this->archiver);
+    $this->assertTrue($this->isArchived($this->sectionA->nid), 'Archiving from code archives the sections directly.');
+    $flag->flag('unflag', $this->space->nid, $this->archiver);
+    $this->assertFalse($this->isArchived($this->sectionA->nid), 'Unarchiving from code unarchives them.');
+  }
+
+  /**
+   * Archived content gets the space's trash_flag grant; members need
+   * "view trash content" in the space to see it.
+   */
+  public function testArchivedAccess() {
+    $private = $this->createOaSpace(array(
+      'title' => 'Private space',
+      'uid' => $this->archiver->uid,
+      'group_access' => array(LANGUAGE_NONE => array(array('value' => 1))),
+    ));
+    $section = $this->createNodeInOaSpace($private, array('type' => 'oa_section', 'title' => 'Private section', 'uid' => $this->archiver->uid));
+    $member = $this->backdropCreateUser(array('access content'));
+    og_group('node', $private, array('entity' => $member));
+    node_access_rebuild();
+
+    $this->backdropLogin($member);
+    $this->backdropGet('node/' . $section->nid);
+    $this->assertResponse(200, 'A member sees the section before it is archived.');
+
+    $flag = flag_get_flag('trash');
+    $flag->flag('flag', $section->nid, $this->archiver);
+    $grants = db_query("SELECT realm, gid FROM {node_access} WHERE nid = :nid", array(':nid' => $section->nid))->fetchAllKeyed();
+    $this->assertEqual($grants, array('trash_flag' => $private->nid + 1), 'An archived section only has the space\'s trash_flag grant.');
+
+    $this->backdropGet('node/' . $section->nid);
+    $this->assertResponse(403, 'A member without "view trash content" cannot see archived content.');
+
+    // Members with the OG permission see it in the space.
+    $roles = array_flip(og_roles('node', 'oa_space', $private->nid));
+    og_role_grant_permissions($roles[OG_AUTHENTICATED_ROLE], array('view trash content'));
+    $this->assertTrue(og_user_access('node', $private->nid, 'view trash content', $member), 'Members may view archived content in the space.');
+    $grants = oa_archive_node_grants($member, 'view');
+    $this->assertTrue(empty($grants), 'No grant without a space context.');
+
+    // Unarchive: the normal grants come back.
+    $flag->flag('unflag', $section->nid, $this->archiver);
+    $realms = db_query("SELECT realm FROM {node_access} WHERE nid = :nid", array(':nid' => $section->nid))->fetchCol();
+    $this->assertFalse(in_array('trash_flag', $realms), 'Unarchived content loses the trash_flag grant.');
+    $this->backdropGet('node/' . $section->nid);
+    $this->assertResponse(200, 'A member sees the section again after unarchiving.');
+  }
+
+  /**
+   * oa_archive.settings:disable_delete denies deleting content.
+   */
+  public function testDisableDelete() {
+    $editor = $this->backdropCreateUser(array('access content', 'delete any panopoly_page content'));
+    $page = $this->backdropCreateNode(array('type' => 'panopoly_page', 'uid' => 1));
+    $this->assertTrue(node_access('delete', $page, $editor), 'Deleting is allowed by default.');
+    config_set('oa_archive.settings', 'disable_delete', TRUE);
+    backdrop_static_reset('node_access');
+    $this->assertFalse(node_access('delete', $page, $editor), 'With disable_delete, deleting is denied.');
+  }
+
+}

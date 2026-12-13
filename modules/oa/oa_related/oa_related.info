@@ -1,0 +1,23 @@
+name = Open Atrium Related Content
+description = Adds Related Content functionality to Open Atrium
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.15.0-dev
+stylesheets[all][] = oa_related.css
+; Drupal 7 also needed features and features_template (replaced by config/
+; and oa_related_sync_instances()). media_colorbox is used by the Media
+; Gallery paragraph's display, as in Drupal 7.
+dependencies[] = ctools
+dependencies[] = entity_plus
+dependencies[] = entityreference
+dependencies[] = file
+dependencies[] = list
+dependencies[] = media
+dependencies[] = media_colorbox
+dependencies[] = oa_core
+dependencies[] = options
+dependencies[] = paragraphs
+dependencies[] = references_dialog
+dependencies[] = text
+dependencies[] = views

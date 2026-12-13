@@ -34,6 +34,10 @@ function og_session_context_og_context_negotiation_info() {
 function og_session_context_get_context() {
   $item = menu_get_item();
   $nid = NULL;
+  // No router item on a 404 page.
+  if (empty($item['path'])) {
+    return NULL;
+  }
 
   // Special support for /comment/reply/%.
   if ($item['path'] == 'comment/reply/%') {

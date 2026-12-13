@@ -1,0 +1,33 @@
+{
+    "_config_name": "field.field.field_image_alignment",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "field_image_alignment",
+    "locked": 0,
+    "module": "list",
+    "settings": {
+        "allowed_values": {
+            "left": "Align Left",
+            "right": "Align Right",
+            "center": "Center",
+            "full": "Full width",
+            "grid2": "2 columns",
+            "grid3": "3 columns",
+            "grid4": "4 columns",
+            "grid5": "5 columns",
+            "preview": "Preview listing",
+            "table": "Media file table"
+        },
+        "allowed_values_function": "oa_related_paragraphs_field_allowed_values"
+    },
+    "translatable": 0,
+    "type": "list_text",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

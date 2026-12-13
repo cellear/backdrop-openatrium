@@ -1,0 +1,228 @@
+<?php
+/**
+ * @file
+ * Tests for oa_related (no Drupal 7 tests or acceptance features).
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+/**
+ * Tests related content paragraphs.
+ */
+class OaRelatedTestCase extends oa_coreBaseWebTest {
+  // scripts/test-site.sh runs a class on the openatrium site only if its own
+  // file sets the profile.
+  protected $profile = 'openatrium';
+
+  protected $admin;
+  protected $space;
+  protected $target;
+
+  protected function setUp() {
+    parent::setUp();
+    $this->admin = $this->backdropCreateUser(array(
+      'access content',
+      'administer site configuration',
+      'create oa_space content',
+      'edit any oa_space content',
+      'create oa_section content',
+      'edit any oa_section content',
+      'use text format panopoly_wysiwyg_text',
+      'use text format panopoly_html_text',
+    ));
+    $this->space = $this->createOaSpace(array(
+      'title' => 'Related space',
+      'uid' => $this->admin->uid,
+      'body' => array(LANGUAGE_NONE => array(array('value' => 'Space body text', 'format' => 'panopoly_html_text'))),
+    ));
+    $this->target = $this->createNodeInOaSpace($this->space, array(
+      'type' => 'oa_section',
+      'title' => 'Referenced section',
+      'uid' => $this->admin->uid,
+      'body' => array(LANGUAGE_NONE => array(array('value' => 'Referenced section body', 'format' => 'panopoly_html_text'))),
+    ));
+    og_group('node', $this->space, array('entity' => $this->admin));
+    node_access_rebuild();
+  }
+
+  /**
+   * Adds a paragraph to a node's field_oa_related.
+   */
+  protected function addParagraph($node, $bundle, array $values) {
+    $item = entity_create('paragraphs_item', array('bundle' => $bundle, 'field_name' => 'field_oa_related'));
+    $item->setHostEntity('node', $node);
+    foreach ($values as $field_name => $field_items) {
+      $item->{$field_name}[LANGUAGE_NONE] = $field_items;
+    }
+    $item->save();
+    return $item;
+  }
+
+  /**
+   * Bundles, fields and the related field on the default content types.
+   */
+  public function testInstalledStructure() {
+    $bundles = paragraphs_bundle_load();
+    foreach (array('paragraph_content' => 'Related Content', 'paragraph_media' => 'Media Gallery', 'paragraph_snippet' => 'Snippet', 'paragraph_text' => 'Text') as $bundle => $name) {
+      $this->assertTrue(isset($bundles[$bundle]) && $bundles[$bundle]->name == $name, format_string('Paragraph bundle @b (@n) exists.', array('@b' => $bundle, '@n' => $name)));
+    }
+    $expected = array(
+      'paragraph_content' => array('field_oa_content_layout', 'field_oa_related_content'),
+      'paragraph_media' => array('field_image_alignment', 'field_oa_media'),
+      'paragraph_snippet' => array('field_paragraph_layout', 'field_paragraph_lock_revision', 'field_snippet_content', 'field_snippet_showtitle', 'field_snippet_title_override', 'field_snippet_viewmode'),
+      'paragraph_text' => array('field_paragraph_layout', 'field_paragraph_text'),
+    );
+    foreach ($expected as $bundle => $fields) {
+      $instances = array_keys(field_info_instances('paragraphs_item', $bundle));
+      sort($instances);
+      $this->assertEqual($instances, $fields, format_string('Bundle @b has its fields.', array('@b' => $bundle)));
+    }
+
+    // hook_oa_related_allowed_default() (oa_core): spaces and sections.
+    $this->assertTrue(field_info_instance('node', 'field_oa_related', 'oa_space'), 'Spaces have the Related Content field.');
+    $this->assertTrue(field_info_instance('node', 'field_oa_related', 'oa_section'), 'Sections have the Related Content field.');
+    $this->assertFalse(field_info_instance('node', 'field_oa_related', 'panopoly_page'), 'Other content types do not.');
+    $instance = field_info_instance('node', 'field_oa_related', 'oa_space');
+    $this->assertEqual($instance['widget']['type'], 'paragraphs_embed');
+    $this->assertEqual($instance['display']['default']['type'], 'paragraphs_view');
+    $this->assertEqual(count(array_filter($instance['settings']['allowed_bundles'])), 4, 'All four bundles are allowed.');
+
+    // Layout options come from hook_oa_related_field_info().
+    $field = field_info_field('field_paragraph_layout');
+    $values = list_allowed_values($field, field_info_instance('paragraphs_item', 'field_paragraph_layout', 'paragraph_text'), 'paragraphs_item');
+    $this->assertEqual($values, array('2' => '2 Columns', '3' => '3 Columns', '4' => '4 Columns', 'full' => 'Callout', 'left' => 'Callout Left', 'right' => 'Callout Right'), 'Text layouts.');
+    $field = field_info_field('field_image_alignment');
+    $values = list_allowed_values($field, field_info_instance('paragraphs_item', 'field_image_alignment', 'paragraph_media'), 'paragraphs_item');
+    $this->assertEqual(count($values), 10, 'Ten media layouts.');
+    $this->assertEqual($values['grid3'], '3 Columns');
+    $field = field_info_field('field_oa_content_layout');
+    $values = list_allowed_values($field, field_info_instance('paragraphs_item', 'field_oa_content_layout', 'paragraph_content'), 'paragraphs_item');
+    $this->assertEqual(array_keys($values), array('table', 'preview', 'full', 'list'), 'Related content layouts.');
+
+    // The references dialog view.
+    $view = views_get_view('open_atrium_references_search');
+    $this->assertTrue($view && isset($view->display['oa_references_dialog']), 'The references search view has its dialog display.');
+  }
+
+  /**
+   * The Open Atrium settings form adds and removes the field per type.
+   */
+  public function testSettingsSyncInstances() {
+    $this->backdropLogin($this->admin);
+    $this->backdropGet('admin/openatrium/setting');
+    $this->assertText('Content that can reference other content');
+    $this->assertFieldChecked('edit-oa-related-allowed-types-oa-section');
+    $edit = array(
+      'oa_related_allowed_types[oa_section]' => FALSE,
+      'oa_related_paragraph_bundles[paragraph_media]' => FALSE,
+    );
+    if ($this->xpath('//input[@name=:name]', array(':name' => 'oa_related_allowed_types[oa_team]'))) {
+      $edit['oa_related_allowed_types[oa_team]'] = TRUE;
+    }
+    $this->backdropPost(NULL, $edit, t('Save configuration'));
+    field_info_cache_clear();
+    $this->assertTrue(field_info_instance('node', 'field_oa_related', 'oa_space'), 'Spaces, which the form does not list, keep the field.');
+    $this->assertFalse(field_info_instance('node', 'field_oa_related', 'oa_section'), 'Unchecking sections removes their field.');
+    if (isset($edit['oa_related_allowed_types[oa_team]'])) {
+      $this->assertTrue(field_info_instance('node', 'field_oa_related', 'oa_team'), 'Checking teams adds the field.');
+    }
+    $instance = field_info_instance('node', 'field_oa_related', 'oa_space');
+    $this->assertFalse(isset($instance['settings']['allowed_bundles']['paragraph_media']) && $instance['settings']['allowed_bundles']['paragraph_media'], 'The Media Gallery bundle is no longer allowed.');
+    $this->assertEqual($instance['settings']['allowed_bundles']['paragraph_text'], 'paragraph_text', 'Text is still allowed.');
+
+    backdrop_static_reset('config');
+    $this->backdropGet('admin/openatrium/setting');
+    $this->assertNoFieldChecked('edit-oa-related-allowed-types-oa-section', 'The setting is saved.');
+  }
+
+  /**
+   * Text and related-content paragraphs render with the OA layouts.
+   */
+  public function testParagraphRendering() {
+    $this->addParagraph($this->space, 'paragraph_text', array(
+      'field_paragraph_text' => array(array('value' => '<p>Callout paragraph text</p>', 'format' => 'panopoly_html_text')),
+      'field_paragraph_layout' => array(array('value' => 'full')),
+    ));
+    $space = node_load($this->space->nid, NULL, TRUE);
+    $this->addParagraph($space, 'paragraph_content', array(
+      'field_oa_related_content' => array(array('target_id' => $this->target->nid)),
+      'field_oa_content_layout' => array(array('value' => 'list')),
+    ));
+    $space = node_load($this->space->nid, NULL, TRUE);
+    $this->assertEqual(count($space->field_oa_related[LANGUAGE_NONE]), 2, 'The space has two paragraphs.');
+
+    // Rendered field.
+    $build = field_view_field('node', $space, 'field_oa_related');
+    $html = backdrop_render($build);
+    $this->assertTrue(strpos($html, 'Callout paragraph text') !== FALSE, 'The text paragraph renders.');
+    $this->assertTrue(strpos($html, 'oa-callout-full') !== FALSE && strpos($html, 'oa-callout') !== FALSE, 'The Callout layout adds its classes.');
+    $this->assertTrue(strpos($html, 'Referenced section') !== FALSE, 'The related content paragraph lists the referenced node.');
+
+    // On the page.
+    $this->backdropLogin($this->admin);
+    $this->backdropGet('node/' . $this->space->nid);
+    $this->assertResponse(200);
+    $this->assertText('Callout paragraph text', 'The space page shows the text paragraph.');
+    $this->assertLink('Referenced section', 0, 'The space page links the related content.');
+  }
+
+  /**
+   * The "Referenced From" pane lists nodes whose paragraphs reference a node.
+   */
+  public function testReferencedFromPane() {
+    $this->addParagraph($this->space, 'paragraph_content', array(
+      'field_oa_related_content' => array(array('target_id' => $this->target->nid)),
+      'field_oa_content_layout' => array(array('value' => 'list')),
+    ));
+    ctools_include('content');
+    ctools_include('context');
+    $plugin = ctools_get_content_type('oa_related_ref');
+    $this->assertEqual($plugin['title'], 'Referenced From', 'The pane plugin is available.');
+    $context = ctools_context_create('node', node_load($this->target->nid));
+    $original_user = $GLOBALS['user'];
+    $GLOBALS['user'] = user_load(1);
+    $block = oa_related_ref_render('oa_related_ref', array(), array(), $context);
+    $GLOBALS['user'] = $original_user;
+    $this->assertTrue($block && strpos($block->content, 'Related space') !== FALSE, 'The referenced node lists the space that references it.');
+    $this->assertEqual($block->title, 'Referenced from');
+
+    $context = ctools_context_create('node', node_load($this->space->nid));
+    $block = oa_related_ref_render('oa_related_ref', array(), array(), $context);
+    $this->assertFalse($block, 'A node nobody references has no pane.');
+  }
+
+  /**
+   * The paragraph widget on the space form: add a Text paragraph and save.
+   */
+  public function testParagraphWidget() {
+    $this->backdropLogin($this->admin);
+    $this->backdropGet('node/' . $this->space->nid . '/edit');
+    $this->assertResponse(200);
+    $buttons = $this->xpath('//input[@type="submit" and contains(@name, "add_more_add_more_bundle_paragraph_text")]');
+    $this->assertTrue(!empty($buttons), 'The form has the "Add Text" button.');
+    $this->assertTrue(!empty($buttons) && strpos((string) $buttons[0]['class'], 'paragraphs-add-mode-button') !== FALSE, 'The add button is shown as an icon.');
+    if (empty($buttons)) {
+      return;
+    }
+    $name = (string) $buttons[0]['name'];
+    // The button's HTML value is an icon (oa_related_preprocess_
+    // paragraphs_field_multiple_value_form()); AJAX submits it by name.
+    // Paragraphs' AJAX response has HTML5 tags (details, svg) that the test
+    // browser's DOMDocument warns about; those warnings aren't failures.
+    $use_errors = libxml_use_internal_errors(TRUE);
+    $this->backdropPostAJAX(NULL, array(), $name);
+    libxml_clear_errors();
+    libxml_use_internal_errors($use_errors);
+    $this->assertFieldByName('field_oa_related[und][0][field_paragraph_text][und][0][value]', '', 'A Text paragraph was added to the form.');
+    $this->assertTrue($this->xpath('//input[@type="submit" and @value="Remove Text"]'), 'The remove button names the bundle.');
+    $this->assertNoRaw('Paragraph type:', 'The bundle title is shown without "Paragraph type:".');
+    $edit = array(
+      'field_oa_related[und][0][field_paragraph_text][und][0][value]' => 'Paragraph from the form',
+    );
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $space = node_load($this->space->nid, NULL, TRUE);
+    $this->assertEqual(isset($space->field_oa_related[LANGUAGE_NONE]) ? count($space->field_oa_related[LANGUAGE_NONE]) : 0, 1, 'The space saved one paragraph.');
+    $this->assertText('Paragraph from the form', 'The new paragraph shows on the space page.');
+  }
+
+}

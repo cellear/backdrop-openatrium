@@ -1,0 +1,5 @@
+[OaMarkdownTestCase]
+name = Open Atrium Markdown
+description = The Markdown text format is installed, usable by administrators and renders Markdown.
+group = OA - Apps
+file = tests/oa_markdown.test

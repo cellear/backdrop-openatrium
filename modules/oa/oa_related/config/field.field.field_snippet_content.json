@@ -1,0 +1,36 @@
+{
+    "_config_name": "field.field.field_snippet_content",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "field_snippet_content",
+    "locked": 0,
+    "module": "entityreference",
+    "settings": {
+        "handler": "base",
+        "handler_settings": {
+            "behaviors": {
+                "views-select-list": {
+                    "status": 0
+                }
+            },
+            "lock_revision": 0,
+            "reference_revisions": 1,
+            "sort": {
+                "type": "none"
+            },
+            "target_bundles": []
+        },
+        "profile2_private": false,
+        "target_type": "node"
+    },
+    "translatable": 0,
+    "type": "entityreference",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

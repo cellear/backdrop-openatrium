@@ -1,0 +1,50 @@
+<?php
+/**
+ * @file
+ * Install hooks for Open Atrium Archive.
+ */
+
+/**
+ * Implements hook_install().
+ *
+ * Drupal 7 renamed trash_flag's "Trash" to "Archive" with a Features Override
+ * export. On Backdrop the flag and the Trash Bin view are saved config by the
+ * time this module is enabled, so rewrite them.
+ */
+function oa_archive_install() {
+  backdrop_static_reset('flag_get_flags');
+  backdrop_static_reset('flag_get_default_flags');
+  if ($flag = flag_get_flag('trash')) {
+    foreach (oa_archive_flag_overrides() as $key => $value) {
+      $flag->$key = $value;
+    }
+    $flag->save();
+    backdrop_static_reset('flag_get_flags');
+  }
+  oa_archive_alter_trash_bin_view();
+}
+
+/**
+ * Implements hook_uninstall().
+ *
+ * Restore trash_flag's own wording and view.
+ */
+function oa_archive_uninstall() {
+  if (module_exists('trash_flag') && ($flag = flag_get_flag('trash'))) {
+    $defaults = trash_flag_flag_default_flags();
+    foreach (array_keys(oa_archive_flag_overrides()) as $key) {
+      if (isset($defaults['trash'][$key])) {
+        $flag->$key = $defaults['trash'][$key];
+      }
+    }
+    $flag->save();
+    backdrop_static_reset('flag_get_flags');
+  }
+  if (module_exists('trash_flag')) {
+    $file = backdrop_get_path('module', 'trash_flag') . '/config/views.view.trash_flag_bin.json';
+    $data = json_decode(file_get_contents($file), TRUE);
+    config('views.view.trash_flag_bin')->setData($data)->save();
+    views_invalidate_cache();
+    menu_rebuild();
+  }
+}

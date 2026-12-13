@@ -1,0 +1,46 @@
+{
+    "_config_name": "field.instance.paragraphs_item.paragraph_snippet.field_snippet_title_override",
+    "bundle": "paragraph_snippet",
+    "default_value": null,
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 4
+        },
+        "paragraphs_editor_preview": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "paragraphs_item",
+    "field_name": "field_snippet_title_override",
+    "label": "Title Override",
+    "required": 0,
+    "settings": {
+        "linkit": {
+            "button_text": "Search",
+            "enable": 0,
+            "profile": ""
+        },
+        "text_processing": 0,
+        "user_register_form": false,
+        "allowed_formats": []
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "size": 60
+        },
+        "type": "text_textfield",
+        "weight": 6
+    },
+    "default_value_function": null
+}
