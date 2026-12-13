@@ -1,0 +1,155 @@
+<?php
+
+/**
+ * @file
+ * Provides install and update hooks for oa_search.
+ */
+
+
+/**
+ * Implements hook_install().
+ */
+function oa_search_install() {
+  // Drupal 7 Features override of search_active_modules: user search on.
+  $config = config('search.settings');
+  $active = (array) $config->get('search_active_modules');
+  if (!in_array('user', $active)) {
+    $active[] = 'user';
+  }
+  $config->set('search_active_modules', array_values($active));
+  $config->save();
+
+  // The searches Facet API knows about for the user indexes (a state value
+  // in Backdrop's search_api_facetapi; panopoly_search does the node ones).
+  $search_ids = state_get('search_api_facets_search_ids', array());
+  $search_ids['user_index']['search_api_views:oa_user_search:search_user_results'] = 'search_api_views:oa_user_search:search_user_results';
+  $search_ids['solr_user_index']['search_api_views:oa_user_solr_search:search_user_solr_results'] = 'search_api_views:oa_user_solr_search:search_user_solr_results';
+  state_set('search_api_facets_search_ids', $search_ids);
+
+  oa_search_install_facets();
+
+  // Not carried over: the strongarm variables facetapi:block_cache:* (no
+  // block cache setting in Backdrop's Facet API).
+
+  // During a profile install CTools has already cached the Page Manager
+  // defaults without this module (see panopoly_search_install()).
+  ctools_include('export');
+  ctools_export_load_object_reset('page_manager_handlers');
+  ctools_export_load_object_reset('page_manager_pages');
+  backdrop_static_reset('ctools_plugin_api_info');
+  backdrop_static_reset('_ctools_export_get_defaults');
+
+  oa_search_enable_pages();
+  oa_search_rebuild_index();
+}
+
+/**
+ * Implements hook_enable().
+ */
+function oa_search_enable() {
+  oa_search_rebuild_index();
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function oa_search_uninstall() {
+  module_load_include('inc', 'oa_search', 'oa_search.facetapi_defaults');
+  if (db_table_exists('facetapi')) {
+    db_delete('facetapi')
+      ->condition('name', array_keys(oa_search_facetapi_default_facet_settings()))
+      ->execute();
+  }
+  $search_ids = state_get('search_api_facets_search_ids', array());
+  unset($search_ids['user_index'], $search_ids['solr_user_index']);
+  state_set('search_api_facets_search_ids', $search_ids);
+}
+
+/**
+ * Saves the Drupal 7 default facet settings to the {facetapi} table.
+ *
+ * Backdrop's Facet API doesn't invoke hook_facetapi_default_facet_settings()
+ * (same as panopoly_search_install_facets()). Rows that exist are left alone.
+ */
+function oa_search_install_facets() {
+  module_load_include('inc', 'oa_search', 'oa_search.facetapi_defaults');
+  $existing = db_query('SELECT name FROM {facetapi}')->fetchCol();
+  foreach (oa_search_facetapi_default_facet_settings() as $name => $facet) {
+    if (in_array($name, $existing)) {
+      continue;
+    }
+    unset($facet->disabled, $facet->api_version);
+    $facet->enabled = (int) $facet->enabled;
+    $facet->hash = facetapi_hash_delta($name);
+    $facet->export_type = 0;
+    facetapi_export_crud_save('facetapi', $facet);
+  }
+  backdrop_static_reset('facetapi_export_load_object');
+  backdrop_static_reset('facetapi_export_load_object_all');
+  backdrop_static_reset('facetapi_get_searcher_settings');
+  backdrop_static_reset('facetapi_get_enabled_facets');
+  cache_clear_all('facetapi:', 'cache', TRUE);
+}
+
+/**
+ * Use the OA search pages: Page Manager's search/node and search/user, not
+ * panopoly_search's search/site page.
+ */
+function oa_search_enable_pages() {
+  $pages = array(
+    'search-node' => FALSE,
+    'search-user' => FALSE,
+    'page-panopoly_search' => TRUE,
+  );
+  ctools_include('export');
+  ctools_export_load_object_reset('page_manager_pages');
+  foreach ($pages as $page_name => $disable) {
+    $page = page_manager_cache_load($page_name);
+    if ($page && ($function = ctools_plugin_get_function($page->subtask, 'enable callback'))) {
+      $function($page, $disable);
+    }
+  }
+  menu_rebuild();
+}
+
+/**
+ * Adds the database node and user indexes to the database server.
+ */
+function oa_search_rebuild_index() {
+  if (module_exists('search_api')) {
+    $server = search_api_server_load('database_server');
+    if ($server) {
+      foreach (array('database_node_index', 'user_index') as $database_index) {
+        if ($index = search_api_index_load($database_index)) {
+          $server->addIndex($index);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Queue the indexes to be re-indexed.
+ */
+function oa_search_queue_reindex() {
+  if (module_exists('search_api')) {
+    $server = search_api_server_load('database_server');
+    if ($server) {
+      foreach (array('database_node_index', 'user_index') as $database_index) {
+        if ($index = search_api_index_load($database_index)) {
+          $index->reindex();
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * Drupal 7 updates 7001-7202 were for sites upgrading between Open Atrium
+ * releases.
+ */
+function oa_search_update_last_removed() {
+  return 7202;
+}

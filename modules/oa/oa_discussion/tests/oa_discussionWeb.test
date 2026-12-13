@@ -1,0 +1,142 @@
+<?php
+
+/**
+ * @file
+ * Backdrop port: the scenarios of the acceptance feature discussion.feature
+ * (tests/behat/features), same steps and expectations, as SimpleTests.
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+/**
+ * discussion.feature: post, reply, discussion section topic list.
+ */
+class oa_discussionWeb extends oa_coreBaseWebTest {
+  // scripts/test-site.sh runs a class on the openatrium site only if its own
+  // file sets the profile.
+  protected $profile = 'openatrium';
+
+  protected $space;
+  protected $alice;
+  protected $bob;
+
+  /**
+   * Background: two plain users, members of the private space "Lunch Club".
+   */
+  protected function setUp() {
+    parent::setUp();
+    $this->alice = $this->backdropCreateUser();
+    $this->bob = $this->backdropCreateUser();
+    // A private space, created as the Behat "spaces" step does.
+    $this->space = $this->createOaSpace(array(
+      'title' => 'Lunch Club',
+      'uid' => 1,
+      'group_group' => array(LANGUAGE_NONE => array(array('value' => 1))),
+      'group_access' => array(LANGUAGE_NONE => array(array('value' => 1))),
+    ));
+    og_group('node', $this->space->nid, array('entity' => $this->alice, 'field_name' => 'og_user_node'));
+    og_group('node', $this->space->nid, array('entity' => $this->bob, 'field_name' => 'og_user_node'));
+  }
+
+  /**
+   * Creates a discussion post in the space, as "content in spaces" does.
+   */
+  protected function createDiscussion($title, $author, $body = '', $section = NULL) {
+    $info = array(
+      'type' => 'oa_discussion_post',
+      'title' => $title,
+      'uid' => $author->uid,
+    );
+    if ($body !== '') {
+      $info['body'][LANGUAGE_NONE][0] = array('value' => $body, 'format' => 'panopoly_wysiwyg_text');
+    }
+    if ($section) {
+      $info['oa_section_ref'][LANGUAGE_NONE][0]['target_id'] = $section->nid;
+    }
+    return $this->createNodeInOaSpace($this->space, $info);
+  }
+
+  /**
+   * Scenario: A member starts a discussion.
+   */
+  public function testMemberStartsDiscussion() {
+    $this->backdropLogin($this->alice);
+    $this->backdropGet('node/' . $this->space->nid);
+    $this->assertResponse(200, 'A member can see the private space.');
+    $this->backdropGet('node/add/oa-discussion-post');
+    $this->assertResponse(200, 'A plain space member can open the discussion form.');
+    $edit = array(
+      'title' => 'Where to eat?',
+      'body[und][0][value]' => 'Pizza or sushi this Friday?',
+    );
+    $this->backdropPost(NULL, $edit, t('Publish'));
+    $this->assertText('Discussion Post Where to eat? has been created.');
+    $this->assertText('Pizza or sushi this Friday?');
+    $this->assertText('New Reply');
+
+    $node = $this->backdropGetNodeByTitle('Where to eat?');
+    $this->assertEqual($node->og_group_ref[LANGUAGE_NONE][0]['target_id'], $this->space->nid, 'The discussion is in the space from the context.');
+    $this->assertEqual($node->status, 1, 'The discussion is published.');
+
+    // A user outside the private space can't see it.
+    $outsider = $this->backdropCreateUser();
+    $this->backdropLogin($outsider);
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertResponse(403, 'A non-member cannot see a discussion in a private space.');
+  }
+
+  /**
+   * Scenario: Another member replies to a discussion.
+   */
+  public function testMemberReplies() {
+    $node = $this->createDiscussion('Where to eat?', $this->alice, 'Pizza or sushi this Friday?');
+    $this->backdropLogin($this->bob);
+    $this->backdropGet('node/' . $node->nid);
+    $this->backdropPost(NULL, array('comment_body[und][0][value]' => 'Sushi, please.'), t('Save'));
+    $this->assertText('Sushi, please.');
+    $this->assertText('Pizza or sushi this Friday?');
+    $cid = db_query('SELECT cid FROM {comment} WHERE nid = :nid', array(':nid' => $node->nid))->fetchField();
+    $this->assertTrue($cid, 'The reply is saved as a comment.');
+    $this->assertEqual(db_query('SELECT status FROM {comment} WHERE cid = :cid', array(':cid' => $cid))->fetchField(), 1, 'The reply is published.');
+  }
+
+  /**
+   * Scenario: The discussion section lists topics.
+   */
+  public function testDiscussionSectionListsTopics() {
+    $terms = taxonomy_term_load_multiple_by_name('Discussion Section', 'section_type');
+    $this->assertTrue($terms, 'The "Discussion Section" section type exists.');
+    $term = reset($terms);
+    $layout = field_get_items('taxonomy_term', $term, 'field_oa_section_layout');
+    $this->assertEqual($layout[0]['value'], 'node:oa_section:oa_section_discussion', 'It uses the discussion section layout.');
+    $types = field_get_items('taxonomy_term', $term, 'field_oa_node_types');
+    $this->assertEqual($types[0]['value'], 'oa_discussion_post', 'It allows discussion posts.');
+
+    // As the Behat step "the :type section :section in :space" does.
+    ctools_include('export');
+    $default = ctools_export_crud_load('panelizer_defaults', $layout[0]['value']);
+    $this->assertTrue($default, 'The discussion section panelizer default exists.');
+    $section = $this->createNodeInOaSpace($this->space, array(
+      'type' => 'oa_section',
+      'title' => 'Talk',
+      'uid' => 1,
+      'field_oa_section' => array(LANGUAGE_NONE => array(array('tid' => $term->tid))),
+      'panelizer' => array('page_manager' => clone $default),
+    ));
+    $this->createDiscussion('Friday plans', $this->alice, '', $section);
+
+    $this->backdropLogin($this->bob);
+    $this->backdropGet('node/' . $section->nid);
+    $this->assertResponse(200);
+    // The topic list is the oa_comment_topics view pane (oa_comment, P3
+    // task 2). Until oa_comment is enabled, check the layout instead.
+    if (module_exists('oa_comment')) {
+      $this->assertText('Friday plans');
+    }
+    else {
+      $this->assertRaw('radix-bryant-flipped', 'The section renders the discussion section layout.');
+      $this->pass('Topic list not checked: oa_comment (P3 task 2) provides the oa_comment_topics view.');
+    }
+  }
+
+}

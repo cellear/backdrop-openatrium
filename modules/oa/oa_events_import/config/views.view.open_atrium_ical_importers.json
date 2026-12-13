@@ -1,0 +1,141 @@
+{
+    "_config_name": "views.view.open_atrium_ical_importers",
+    "name": "open_atrium_ical_importers",
+    "description": "",
+    "module": "oa_events_import",
+    "storage": 4,
+    "tag": "default",
+    "disabled": false,
+    "base_table": "node",
+    "human_name": "Open Atrium iCal Importers",
+    "core": null,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "use_ajax": true,
+                "use_more_always": false,
+                "access": {
+                    "type": "og_context",
+                    "perm": "update any oa_ical_importer content"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "full"
+                },
+                "style_plugin": "table",
+                "style_options": {
+                    "columns": {
+                        "title": "title"
+                    },
+                    "default": "-1",
+                    "info": {
+                        "title": {
+                            "sortable": 0,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": "",
+                            "empty_column": 0
+                        }
+                    }
+                },
+                "empty": {
+                    "area": {
+                        "id": "area",
+                        "table": "views",
+                        "field": "area",
+                        "empty": true,
+                        "content": "You do not currently have any iCal feeds for this space.",
+                        "format": "panopoly_wysiwyg_text"
+                    }
+                },
+                "fields": {
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "alter": {
+                            "word_boundary": false,
+                            "ellipsis": false
+                        },
+                        "element_label_colon": false
+                    },
+                    "edit_node": {
+                        "id": "edit_node",
+                        "table": "views_entity_node",
+                        "field": "edit_node",
+                        "element_label_colon": false
+                    }
+                },
+                "sorts": {
+                    "created": {
+                        "id": "created",
+                        "table": "node",
+                        "field": "created",
+                        "order": "DESC"
+                    }
+                },
+                "arguments": {
+                    "og_group_ref_target_id": {
+                        "id": "og_group_ref_target_id",
+                        "table": "og_membership",
+                        "field": "og_group_ref_target_id",
+                        "default_action": "default",
+                        "default_argument_type": "og_context",
+                        "summary": {
+                            "number_of_records": "0",
+                            "format": "default_summary"
+                        },
+                        "summary_options": {
+                            "items_per_page": "25"
+                        }
+                    }
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "node",
+                        "field": "status",
+                        "value": 1,
+                        "group": 1,
+                        "expose": {
+                            "operator": false
+                        }
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "value": {
+                            "oa_ical_importer": "oa_ical_importer"
+                        }
+                    }
+                }
+            }
+        },
+        "oa_ical_feeds": {
+            "display_title": "Content pane",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "pane_category": {
+                    "name": "Open Atrium Events",
+                    "weight": "0"
+                }
+            }
+        }
+    }
+}

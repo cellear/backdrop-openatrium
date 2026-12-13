@@ -40,6 +40,7 @@ define( 'ICALCREATOR_VERSION', 'iCalcreator 2.20.4' );
  * @author Kjell-Inge Gustafsson, kigkonsult <ical@kigkonsult.se>
  * @since 2.9.6 - 2011-05-14
  */
+#[\AllowDynamicProperties]
 class vcalendar {
             //  calendar property variables
   var $calscale;
@@ -1936,6 +1937,7 @@ class vcalendar {
  * @author Kjell-Inge Gustafsson, kigkonsult <ical@kigkonsult.se>
  * @since 2.9.6 - 2011-05-14
  */
+#[\AllowDynamicProperties]
 class calendarComponent {
             //  component property variables
   var $uid;

@@ -1,0 +1,32 @@
+name = Open Atrium Discussion
+description = Discussion forums for Open Atrium
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.41.0-dev
+
+; Drupal 7 dependencies mapped to Backdrop: features and strongarm are
+; replaced by config/ and hook_install(); entity is Entity Plus (via message);
+; field_group, file, options, text and views are Backdrop core. paragraphs is
+; dropped: only the "Related" pane (field_oa_related, from oa_related) uses
+; it, and oa_related brings it (see PORTING.md).
+dependencies[] = comment
+dependencies[] = ctools
+dependencies[] = entityreference
+dependencies[] = field_group
+dependencies[] = media
+dependencies[] = message
+dependencies[] = oa_core
+dependencies[] = oa_layouts
+dependencies[] = oa_messages
+dependencies[] = oa_sections
+dependencies[] = og
+dependencies[] = og_ui
+dependencies[] = og_vocab
+dependencies[] = page_manager
+dependencies[] = panelizer
+dependencies[] = panels
+dependencies[] = panels_breadcrumbs
+dependencies[] = select2widget
+dependencies[] = views_content
+dependencies[] = views_load_more

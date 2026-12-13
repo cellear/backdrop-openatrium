@@ -1,0 +1,172 @@
+<?php
+
+/**
+ * @file
+ * Tests for oa_wizard (Backdrop port, P3 task 10). Drupal 7 had none.
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+class OaWizardWebTestCase extends oa_coreBaseWebTest {
+  // Also set in the base class; repeated so scripts/test-site.sh runs this
+  // class on the openatrium test site.
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Open Atrium wizards',
+      'description' => 'Default wizards, step parsing, wizard admin pages, the add-content pane and the wizard modal callback.',
+      'group' => 'OA',
+    );
+  }
+
+  protected function setUp() {
+    parent::setUp();
+    entity_info_cache_clear();
+    backdrop_static_reset();
+  }
+
+  /**
+   * The default wizards and their steps.
+   */
+  function testDefaultWizards() {
+    $this->assertTrue(field_info_instance('oa_wizard', 'field_wizard_steps', 'wizard'), 'The steps field is on wizards.');
+    $this->assertTrue(field_info_instance('oa_wizard', 'field_wizard_type', 'wizard'), 'The content type field is on wizards.');
+
+    $space = oa_wizard_machine_name_load('space_wizard');
+    $this->assertTrue($space instanceof OaWizard, 'The space wizard exists.');
+    $this->assertEqual($space->title, 'Space Wizard');
+    $this->assertEqual($space->field_wizard_type[LANGUAGE_NONE][0]['value'], 'oa_space', 'The space wizard creates spaces.');
+    $section = oa_wizard_machine_name_load('section_wizard');
+    $this->assertEqual($section->field_wizard_type[LANGUAGE_NONE][0]['value'], 'oa_section', 'The section wizard creates sections.');
+
+    $steps = oa_wizard_get_steps('space_wizard');
+    $this->assertEqual(count($steps), 3, 'The space wizard has three steps.');
+    $this->assertEqual($steps[0], array('title' => 'Title', 'fields' => array('title')), 'Step 1: title.');
+    $this->assertEqual($steps[1]['fields'], array('field_oa_space_type'), 'Step 2: space type.');
+    $this->assertEqual($steps[2], array('title' => 'Space Access', 'fields' => array('group_access')), 'Step 3: access.');
+    $steps = oa_wizard_get_steps('section_wizard');
+    $this->assertEqual($steps[2]['fields'], array('field_oa_group_ref', 'field_oa_team_ref', 'field_oa_user_ref'), 'Section visibility step lists the three reference fields.');
+
+    $options = oa_wizard_wizard_options(TRUE);
+    $this->assertEqual($options, array('section_wizard' => 'Section Wizard', 'space_wizard' => 'Space Wizard'), 'Wizard options list both wizards.');
+
+    // Deleting a default wizard reverts it to the code default (Entity API
+    // exportable behaviour, as in D7).
+    $section->title = 'Changed';
+    oa_wizard_save($section);
+    $this->assertEqual(oa_wizard_machine_name_load('section_wizard')->title, 'Changed', 'The section wizard was changed.');
+    oa_wizard_delete($section->wizard_id);
+    entity_get_controller('oa_wizard')->resetCache();
+    $reverted = oa_wizard_machine_name_load('section_wizard');
+    $this->assertTrue($reverted && $reverted->title == 'Section Wizard', 'Deleting a default wizard reverts it.');
+  }
+
+  /**
+   * The wizard admin pages: list, add, view, edit, delete.
+   */
+  function testAdminPages() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access administration pages'));
+    $this->backdropLogin($admin);
+
+    $this->backdropGet('admin/structure/wizards');
+    $this->assertResponse(200);
+    $this->assertText('Wizard');
+    $this->assertLink('list');
+    $this->assertLink('add');
+
+    $this->backdropGet('admin/structure/wizards/manage/wizard');
+    $this->assertResponse(200);
+    $this->assertText('Space Wizard', 'The wizard list shows the space wizard.');
+    $this->assertText('Section Wizard', 'The wizard list shows the section wizard.');
+
+    $this->backdropGet('admin/structure/wizards/manage/wizard/add');
+    $this->assertResponse(200);
+    $edit = array(
+      'title' => 'Team Wizard',
+      'name' => 'team_wizard',
+      'field_wizard_type[' . LANGUAGE_NONE . ']' => 'oa_team',
+      'field_wizard_steps[' . LANGUAGE_NONE . '][0][value]' => "title: Title | fields: [title]\ntitle: Members | fields: [field_oa_team_users]",
+    );
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $this->assertText('The entity has been saved.');
+    $wizard = oa_wizard_machine_name_load('team_wizard');
+    $this->assertTrue($wizard, 'The new wizard was saved.');
+    $this->assertUrl('admin/structure/wizards/view/' . $wizard->wizard_id);
+    $this->assertText('Team Wizard', 'The wizard page shows its title.');
+    $this->assertEqual(oa_wizard_get_steps('team_wizard'), array(
+      array('title' => 'Title', 'fields' => array('title')),
+      array('title' => 'Members', 'fields' => array('field_oa_team_users')),
+    ), 'The new wizard\'s steps parse.');
+
+    $this->backdropGet('admin/structure/wizards/view/' . $wizard->wizard_id . '/edit');
+    $this->assertResponse(200);
+    $this->backdropPost(NULL, array('title' => 'Team Wizard 2'), t('Save'));
+    entity_get_controller('oa_wizard')->resetCache();
+    $this->assertEqual(oa_wizard_load($wizard->wizard_id)->title, 'Team Wizard 2', 'The wizard was renamed.');
+
+    $this->backdropGet('admin/structure/wizards/view/' . $wizard->wizard_id . '/delete');
+    $this->backdropPost(NULL, array(), t('Delete'));
+    $this->assertText('Team Wizard 2 has been deleted.');
+    entity_get_controller('oa_wizard')->resetCache();
+    $this->assertFalse(oa_wizard_machine_name_load('team_wizard'), 'The wizard was deleted.');
+
+    // Others can't manage wizards.
+    $this->backdropLogin($this->backdropCreateUser(array('access administration pages')));
+    $this->backdropGet('admin/structure/wizards');
+    $this->assertResponse(403);
+  }
+
+  /**
+   * The "Add Content Wizard" pane and the wizard modal callback.
+   */
+  function testWizardModal() {
+    $creator = $this->backdropCreateUser(array('create oa_space content', 'access content'));
+    $plain = $this->backdropCreateUser(array('access content'));
+
+    // The pane shows a modal link for each wizard the user may use.
+    ctools_include('content');
+    $GLOBALS['user'] = $creator;
+    backdrop_static_reset('node_access');
+    $conf = array('wizards' => array('space_wizard' => 'space_wizard', 'section_wizard' => 'section_wizard'), 'button_class' => 'btn', 'title_prefix' => 'New ');
+    $block = ctools_content_render('oa_wizard_add_content', 'oa_wizard_add_content', $conf, array(), array(), array());
+    $this->assertTrue($block && strpos($block->content, 'api/oa_wizard/space-wizard') !== FALSE, 'The pane links to the space wizard.');
+    $this->assertTrue(strpos($block->content, 'ctools-modal-oa-wizard') !== FALSE, 'The link opens in a CTools modal.');
+    $this->assertTrue(strpos($block->content, 'btn btn-default') !== FALSE, 'Bootstrap 3 default button class added.');
+    $this->assertTrue(strpos($block->content, 'section-wizard') === FALSE, 'No section wizard link without permission to create sections.');
+    $GLOBALS['user'] = $plain;
+    backdrop_static_reset('node_access');
+    $block = ctools_content_render('oa_wizard_add_content', 'oa_wizard_add_content', $conf, array(), array(), array());
+    $this->assertFalse($block, 'No pane for users who can use no wizard.');
+    $GLOBALS['user'] = user_load(1);
+
+    // The modal callback returns the node form as AJAX commands.
+    $this->backdropLogin($creator);
+    $json = $this->backdropGetAJAX('api/oa_wizard/space-wizard');
+    $display = NULL;
+    foreach ((array) $json as $command) {
+      if (isset($command['command']) && $command['command'] == 'modal_display') {
+        $display = $command;
+      }
+    }
+    $this->assertTrue($display, 'The wizard callback opens a modal.');
+    $this->assertEqual($display['title'], 'Add New Space', 'The modal is titled after the node type.');
+    $this->assertTrue(strpos($display['output'], 'oa-space-node-form') !== FALSE || strpos($display['output'], 'node-form') !== FALSE, 'The modal holds the space node form.');
+    $this->assertTrue(strpos($display['output'], 'name="oa_wizard_name"') === FALSE, 'The wizard name is a form value, not an input.');
+    $settings = NULL;
+    foreach ((array) $json as $command) {
+      if (isset($command['command']) && $command['command'] == 'settings' && isset($command['settings']['oa_wizard'])) {
+        $settings = $command['settings']['oa_wizard'];
+      }
+    }
+    $this->assertEqual(count($settings['steps']), 3, 'The wizard steps are passed to the JavaScript.');
+
+    // Users who can't create the type are denied.
+    $this->backdropLogin($plain);
+    $this->backdropGet('api/oa_wizard/space-wizard');
+    $this->assertResponse(403);
+    $this->backdropGet('api/oa_wizard/no-such-wizard');
+    $this->assertResponse(403);
+  }
+
+}

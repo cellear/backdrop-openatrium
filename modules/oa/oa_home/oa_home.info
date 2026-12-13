@@ -1,0 +1,15 @@
+name = Open Atrium Home
+description = Default Home Page for Open Atrium
+package = Open Atrium
+backdrop = 1.x
+type = module
+version = 1.x-2.5.0-dev
+
+; Backdrop port: the Features export (page_manager_pages oa_homepage) stays a
+; CTools default in oa_home.pages_default.inc. oa_core provides
+; oa_core_realname() and oa_core_body_classes() (D7 had them through the
+; profile).
+dependencies[] = ctools
+dependencies[] = page_manager
+dependencies[] = panels
+dependencies[] = oa_core

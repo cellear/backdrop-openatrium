@@ -3,7 +3,8 @@ FullCalendar (Legacy version)
 
 Provides a Views display, style and row plugin for displaying nodes in
 calendar form, using Adam Shaw's [FullCalendar](http://arshaw.com/fullcalendar)
-jQuery plugin (v1.5.1), which is bundled within the module.
+jQuery plugin (v1.6.4), which is bundled within the module (the Backdrop Open
+Atrium port replaced the original v1.5.1: see PORTING.md).
 
 NOTE: For a more recent version of FullCalendar and support for a wider range
 of date fields, you may wish to look into the more recent

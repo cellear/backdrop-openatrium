@@ -1,0 +1,85 @@
+<?php
+
+/**
+ * @file
+ * Backdrop port: Drupal 7 oa_events_import had no tests and no acceptance
+ * feature covers it. This checks the iCal importer end to end.
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+/**
+ * Tests importing events from an iCal feed.
+ */
+class oa_events_importWeb extends oa_coreBaseWebTest {
+  // scripts/test-site.sh runs a class on the openatrium site only if its own
+  // file sets the profile.
+  protected $profile = 'openatrium';
+
+  /**
+   * An importer node imports the feed's events into its space and section.
+   */
+  public function testImport() {
+    $space = $this->createOaSpace(array('title' => 'Imports Co', 'uid' => 1));
+    $section = $this->createNodeInOaSpace($space, array('type' => 'oa_section', 'title' => 'Calendar', 'uid' => 1));
+
+    $ics = implode("\r\n", array(
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OA test//EN',
+      'BEGIN:VEVENT', 'UID:oa-import-1@example.com', 'DTSTAMP:20261201T000000Z',
+      'DTSTART:20270110T150000Z', 'DTEND:20270110T160000Z',
+      'SUMMARY:Imported planning', 'DESCRIPTION:From iCal', 'END:VEVENT',
+      'BEGIN:VEVENT', 'UID:oa-import-2@example.com', 'DTSTAMP:20261201T000000Z',
+      'DTSTART:20270111T150000Z', 'DTEND:20270111T160000Z',
+      'RRULE:FREQ=WEEKLY;COUNT=3', 'SUMMARY:Weekly sync', 'END:VEVENT',
+      'END:VCALENDAR', '',
+    ));
+    $uri = file_unmanaged_save_data($ics, 'public://oa-import.ics', FILE_EXISTS_REPLACE);
+    $url = file_create_url($uri);
+
+    $importer = $this->createNodeInOaSpace($space, array(
+      'type' => 'oa_ical_importer',
+      'title' => 'Team calendar',
+      'uid' => 1,
+      'oa_section_ref' => array(LANGUAGE_NONE => array(array('target_id' => $section->nid))),
+      'feeds' => array('FeedsHTTPFetcher' => array('source' => $url)),
+    ));
+    $source = feeds_source('ical_importer', $importer->nid);
+    $config = $source->getConfig();
+    $this->assertEqual($config['FeedsHTTPFetcher']['source'], $url, 'The importer node stores the feed URL.');
+    while (FEEDS_BATCH_COMPLETE != $source->import());
+
+    $single = $this->backdropGetNodeByTitle('Imported planning', TRUE);
+    $this->assertTrue($single, 'The event was imported.');
+    $this->assertEqual($single->type, 'oa_event');
+    $this->assertEqual($single->og_group_ref[LANGUAGE_NONE][0]['target_id'], $space->nid, 'The event is in the importer\'s space.');
+    $this->assertEqual($single->oa_section_ref[LANGUAGE_NONE][0]['target_id'], $section->nid, 'The event is in the importer\'s section.');
+    $this->assertEqual($single->field_oa_date[LANGUAGE_NONE][0]['value'], gmmktime(15, 0, 0, 1, 10, 2027), 'The start date is imported.');
+    $this->assertEqual($single->field_oa_date[LANGUAGE_NONE][0]['value2'], gmmktime(16, 0, 0, 1, 10, 2027), 'The end date is imported.');
+    $this->assertTrue(og_is_member('node', $space->nid, 'node', $single), 'The event is group content of the space.');
+
+    $repeating = $this->backdropGetNodeByTitle('Weekly sync', TRUE);
+    $this->assertEqual(count($repeating->field_oa_date[LANGUAGE_NONE]), 3, 'The repeat rule creates three dates.');
+    $this->assertTrue(strpos($repeating->field_oa_date[LANGUAGE_NONE][0]['rrule'], 'FREQ=WEEKLY') !== FALSE, 'The repeat rule is stored.');
+
+    // Importing again updates instead of duplicating (GUID is unique).
+    while (FEEDS_BATCH_COMPLETE != $source->import());
+    $count = db_query("SELECT COUNT(*) FROM {node} WHERE type = 'oa_event' AND title = 'Imported planning'")->fetchField();
+    $this->assertEqual($count, 1, 'A second import doesn\'t duplicate events.');
+
+    // The space's "iCal Imports" page lists the importer.
+    $admin = $this->backdropCreateUser(array('administer group', 'access content'));
+    $this->backdropLogin($admin);
+    // The page's view takes the space from OG context: as in Drupal 7, the
+    // manager comes from the space (session context), not straight to the URL.
+    $this->backdropGet('node/' . $space->nid);
+    $this->backdropGet('group/node/' . $space->nid . '/admin/ical');
+    $this->assertResponse(200);
+    $this->assertText('Team calendar', 'The iCal Imports page lists the importer.');
+
+    // The calendar export of the space has the imported event.
+    $this->backdropGet('node/' . $single->nid);
+    $this->assertResponse(200);
+    $this->assertText('Imported planning');
+  }
+
+}

@@ -1,0 +1,145 @@
+{
+    "_config_name": "views.view.oa_user_solr_search",
+    "name": "oa_user_solr_search",
+    "description": "",
+    "module": "oa_search",
+    "storage": 4,
+    "tag": "default",
+    "disabled": false,
+    "base_table": "search_api_index_solr_user_index",
+    "human_name": "User Solr Search",
+    "core": 0,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "use_more_always": false,
+                "access": {
+                    "type": "perm",
+                    "perm": "search content"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "full",
+                    "options": {
+                        "items_per_page": "20",
+                        "offset": "0",
+                        "id": "0",
+                        "quantity": "9"
+                    }
+                },
+                "style_plugin": "default",
+                "row_plugin": "fields",
+                "fields": {
+                    "uid": {
+                        "id": "uid",
+                        "table": "search_api_index_solr_user_index",
+                        "field": "uid"
+                    },
+                    "field_user_display_name": {
+                        "id": "field_user_display_name",
+                        "table": "search_api_index_solr_user_index",
+                        "field": "field_user_display_name",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "mail": {
+                        "id": "mail",
+                        "table": "search_api_index_solr_user_index",
+                        "field": "mail",
+                        "label": "",
+                        "element_label_colon": false,
+                        "link_to_entity": 0
+                    },
+                    "field_user_picture": {
+                        "id": "field_user_picture",
+                        "table": "search_api_index_solr_user_index",
+                        "field": "field_user_picture",
+                        "label": "",
+                        "element_label_colon": false,
+                        "click_sort_column": "fid",
+                        "settings": {
+                            "image_style": "panopoly_image_thumbnail",
+                            "image_link": "content"
+                        }
+                    },
+                    "field_user_about": {
+                        "id": "field_user_about",
+                        "table": "search_api_index_solr_user_index",
+                        "field": "field_user_about",
+                        "label": "",
+                        "element_label_colon": false
+                    }
+                },
+                "sorts": {
+                    "search_api_relevance": {
+                        "id": "search_api_relevance",
+                        "table": "search_api_index_solr_user_index",
+                        "field": "search_api_relevance",
+                        "order": "DESC"
+                    }
+                },
+                "arguments": {
+                    "search_api_views_fulltext": {
+                        "id": "search_api_views_fulltext",
+                        "table": "search_api_index_solr_user_index",
+                        "field": "search_api_views_fulltext",
+                        "default_action": "empty",
+                        "default_argument_type": "fixed",
+                        "summary": {
+                            "format": "default_summary"
+                        },
+                        "break_phrase": 0,
+                        "not": 0
+                    }
+                }
+            }
+        },
+        "search_user_solr_results": {
+            "display_title": "User Search Results",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "pane_category": {
+                    "name": "Search",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": 0,
+                    "items_per_page": "items_per_page",
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": "title_override",
+                    "exposed_form": "exposed_form",
+                    "exposed_form_configure": 0,
+                    "fields_override": "fields_override"
+                },
+                "argument_input": {
+                    "search_api_views_fulltext": {
+                        "type": "context",
+                        "context": "string.html_safe",
+                        "context_optional": 0,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "Search: Fulltext search"
+                    }
+                }
+            }
+        }
+    }
+}

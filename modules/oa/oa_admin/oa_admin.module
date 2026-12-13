@@ -1,0 +1,21 @@
+<?php
+/**
+ * @file
+ * Code for the Open Atrium Admin feature.
+ */
+
+/**
+ * Enables or disables core's content admin view.
+ */
+function _oa_admin_set_core_view_status($enabled) {
+  $config = config('views.view.node_admin_content');
+  if (!$config->isNew() && $config->get('disabled') != !$enabled) {
+    $config->set('disabled', !$enabled);
+    $config->save();
+    // empty cache now
+    if (function_exists('views_invalidate_cache')) {
+      views_invalidate_cache();
+    }
+    state_set('menu_rebuild_needed', TRUE);
+  }
+}

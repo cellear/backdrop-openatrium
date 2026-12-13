@@ -1,0 +1,129 @@
+<?php
+
+/**
+ * @file
+ * Backdrop port: covers the scenarios of the acceptance feature
+ * tests/behat/features/events.feature (same steps, same expectations).
+ * Drupal 7 oa_events had no tests.
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+/**
+ * Tests events, the calendar section and the iCal export.
+ */
+class oa_eventsWeb extends oa_coreBaseWebTest {
+  // scripts/test-site.sh runs a class on the openatrium site only if its own
+  // file sets the profile.
+  protected $profile = 'openatrium';
+
+  protected $space;
+  protected $section;
+  protected $planner;
+
+  protected function setUp() {
+    parent::setUp();
+    // Background: a public space "Events Co" with member oa_planner and a
+    // "Calendar Section" section named "Calendar".
+    $this->planner = $this->backdropCreateUser();
+    $this->space = $this->createOaSpace(array('title' => 'Events Co', 'uid' => 1));
+    og_group('node', $this->space, array('entity' => $this->planner));
+
+    $terms = taxonomy_term_load_multiple_by_name('Calendar Section', 'section_type');
+    $this->assertEqual(count($terms), 1, 'oa_events creates the "Calendar Section" section type.');
+    $term = reset($terms);
+    // The section form applies the section type's layout (with JS); the
+    // acceptance feature's API step does the same.
+    $layout = field_get_items('taxonomy_term', $term, 'field_oa_section_layout');
+    $this->assertEqual($layout[0]['value'], 'node:oa_section:calendar_section', 'The Calendar Section type uses the calendar layout.');
+    ctools_include('export');
+    $default = ctools_export_crud_load('panelizer_defaults', $layout[0]['value']);
+    $this->assertTrue($default, 'oa_events provides the calendar section layout.');
+    $this->section = $this->createNodeInOaSpace($this->space, array(
+      'type' => 'oa_section',
+      'title' => 'Calendar',
+      'uid' => 1,
+      'field_oa_section' => array(LANGUAGE_NONE => array(array('tid' => $term->tid))),
+      'panelizer' => array('page_manager' => clone $default),
+    ));
+  }
+
+  /**
+   * Visits the space, then fills in and publishes the event form.
+   */
+  protected function createEvent($title, $date, $start, $end, $location = NULL) {
+    $this->backdropGet('node/' . $this->space->nid);
+    $this->backdropGet('node/add/oa-event');
+    $this->assertResponse(200, 'A space member can open the event form.');
+    $edit = array(
+      'title' => $title,
+      'oa_section_ref[' . LANGUAGE_NONE . ']' => $this->section->nid,
+      'field_oa_date[' . LANGUAGE_NONE . '][0][value][date]' => $date,
+      'field_oa_date[' . LANGUAGE_NONE . '][0][value][time]' => $start,
+      'field_oa_date[' . LANGUAGE_NONE . '][0][value2][date]' => $date,
+      'field_oa_date[' . LANGUAGE_NONE . '][0][value2][time]' => $end,
+    );
+    if ($location) {
+      $edit['field_oa_address[' . LANGUAGE_NONE . '][0][value]'] = $location;
+    }
+    // "I select "Calendar" from "Section"".
+    $this->assertOptionByText('oa_section_ref[' . LANGUAGE_NONE . ']', 'Calendar');
+    // "I fill in "Location"".
+    $this->assertFieldByXPath('//label[normalize-space(text())="Location"]', NULL, 'The form has a Location field.');
+    $this->backdropPost(NULL, $edit, t('Publish'));
+  }
+
+  /**
+   * Asserts that a select has an option with the given label.
+   */
+  protected function assertOptionByText($name, $text) {
+    $options = $this->xpath('//select[@name=:name]//option[normalize-space(text())=:text]', array(':name' => $name, ':text' => $text));
+    return $this->assertTrue(!empty($options), format_string('Select @name has option "@text".', array('@name' => $name, '@text' => $text)));
+  }
+
+  /**
+   * Scenario: A member creates an event.
+   */
+  public function testCreateEvent() {
+    $this->backdropLogin($this->planner);
+    $this->createEvent('Quarterly review', 'Jan 15 2027', '10:00am', '11:00am', 'Room 101');
+    $this->assertText('Event Quarterly review has been created.');
+    $this->assertText('Room 101');
+    $this->assertText('Friday, Jan 15, 2027');
+    $this->assertText('10:00AM - 11:00AM');
+
+    $node = $this->backdropGetNodeByTitle('Quarterly review', TRUE);
+    $this->assertEqual($node->og_group_ref[LANGUAGE_NONE][0]['target_id'], $this->space->nid, 'The event is in the space.');
+    $this->assertEqual($node->oa_section_ref[LANGUAGE_NONE][0]['target_id'], $this->section->nid, 'The event is in the Calendar section.');
+  }
+
+  /**
+   * Scenario: The calendar section shows the event.
+   */
+  public function testCalendarSection() {
+    $this->backdropLogin($this->planner);
+    $this->createEvent('Team offsite', 'Feb 3 2027', '09:00am', '05:00pm');
+    $this->assertText('Event Team offsite has been created.');
+    $this->backdropGet('node/' . $this->section->nid);
+    $this->assertResponse(200);
+    $calendar = $this->xpath('//*[contains(concat(" ", normalize-space(@class), " "), " fullcalendar-content ")]');
+    $this->assertTrue(!empty($calendar), 'The section page has a calendar.');
+    $this->assertTrue($calendar && strpos((string) $calendar[0]->asXML(), 'Team offsite') !== FALSE, 'The calendar lists the event.');
+    $this->assertText('Upcoming Events');
+  }
+
+  /**
+   * Scenario: An event can be exported to iCal.
+   */
+  public function testIcalExport() {
+    $this->backdropLogin($this->planner);
+    $this->createEvent('Board meeting', 'Mar 1 2027', '02:00pm', '03:00pm');
+    $node = $this->backdropGetNodeByTitle('Board meeting', TRUE);
+    $this->assertTrue($node, 'The event was saved.');
+    $this->backdropGet('calendar/' . $node->nid . '/export.ics');
+    $this->assertResponse(200);
+    $this->assertRaw('BEGIN:VEVENT');
+    $this->assertRaw('SUMMARY:Board meeting');
+  }
+
+}

@@ -1,0 +1,67 @@
+<?php
+/**
+ * @file
+ * Test helper for oa_comment.
+ */
+
+/**
+ * Creates the oa_discussion_post content type if oa_discussion hasn't.
+ *
+ * oa_comment's views and the discussion.feature reply scenario are about
+ * Discussion Posts, which oa_discussion (another Open Atrium app) provides.
+ * This stand-in has what oa_comment needs: open, threaded comments, a body,
+ * and the space (og_group_ref) and section (oa_section_ref) fields.
+ */
+function oa_comment_test_create_discussion_type() {
+  if (node_type_get_type('oa_discussion_post')) {
+    return;
+  }
+  $type = node_type_set_defaults(array(
+    'type' => 'oa_discussion_post',
+    'name' => 'Discussion Post',
+    'base' => 'node_content',
+    'module' => 'node',
+    'custom' => TRUE,
+    'modified' => TRUE,
+    'locked' => FALSE,
+    'is_new' => TRUE,
+  ));
+  $type->settings['comment_enabled'] = TRUE;
+  $type->settings['comment_default'] = COMMENT_NODE_OPEN;
+  $type->settings['comment_mode'] = COMMENT_MODE_THREADED;
+  $type->settings['comment_form_location'] = COMMENT_FORM_BELOW;
+  $type->settings['comment_preview'] = BACKDROP_OPTIONAL;
+  $type->settings['draft_enabled'] = TRUE;
+  node_type_save($type);
+  node_add_body_field($type);
+
+  // Space and section fields, as on oa_section.
+  foreach (array('og_group_ref', 'oa_section_ref') as $field_name) {
+    if (field_info_instance('node', $field_name, 'oa_discussion_post')) {
+      continue;
+    }
+    $instance = array(
+      'field_name' => $field_name,
+      'entity_type' => 'node',
+      'bundle' => 'oa_discussion_post',
+      'label' => $field_name == 'og_group_ref' ? 'Space' : 'Section',
+    );
+    if ($source = field_info_instance('node', $field_name, 'oa_section')) {
+      $instance = array('bundle' => 'oa_discussion_post') + $source;
+      unset($instance['id']);
+    }
+    elseif ($field_name == 'og_group_ref') {
+      og_create_field(OG_AUDIENCE_FIELD, 'node', 'oa_discussion_post');
+      continue;
+    }
+    else {
+      $instance['widget'] = array('type' => 'options_select');
+    }
+    field_create_instance($instance);
+  }
+  if (function_exists('entity_property_info_cache_clear')) {
+    entity_property_info_cache_clear();
+  }
+  node_type_cache_reset();
+  field_info_cache_clear();
+}

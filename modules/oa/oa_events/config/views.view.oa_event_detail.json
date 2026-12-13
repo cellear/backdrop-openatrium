@@ -1,0 +1,574 @@
+{
+    "_config_name": "views.view.oa_event_detail",
+    "name": "oa_event_detail",
+    "description": "",
+    "module": "oa_events",
+    "storage": 4,
+    "tag": "OA",
+    "disabled": false,
+    "base_table": "node",
+    "human_name": "Open Atrium Event Detail",
+    "core": null,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "use_ajax": true,
+                "use_more_always": false,
+                "access": {
+                    "type": "perm"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "full",
+                    "options": {
+                        "items_per_page": "5",
+                        "offset": "0",
+                        "id": "0",
+                        "quantity": "9"
+                    }
+                },
+                "style_plugin": "default",
+                "row_plugin": "fields",
+                "relationships": {
+                    "flag_content_rel": {
+                        "id": "flag_content_rel",
+                        "table": "node",
+                        "field": "flag_content_rel",
+                        "required": 0,
+                        "flag": "subscribe_section_content"
+                    }
+                },
+                "fields": {
+                    "field_oa_date_1": {
+                        "id": "field_oa_date_1",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date",
+                        "label": "",
+                        "element_label_colon": false,
+                        "type": "oa_events_date_formatter",
+                        "settings": {
+                            "format_type": "long",
+                            "fromto": "both",
+                            "multiple_number": "",
+                            "multiple_from": "",
+                            "multiple_to": "",
+                            "show_repeat_rule": "show"
+                        },
+                        "delta_offset": "0"
+                    },
+                    "field_oa_date": {
+                        "id": "field_oa_date",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date",
+                        "label": "Date",
+                        "element_label_colon": false,
+                        "type": "oa_events_upcoming_date",
+                        "settings": {
+                            "format_type": "long",
+                            "fromto": "both",
+                            "multiple_number": "",
+                            "multiple_from": "",
+                            "multiple_to": "",
+                            "show_repeat_rule": "show"
+                        },
+                        "delta_offset": "0"
+                    },
+                    "field_oa_address": {
+                        "id": "field_oa_address",
+                        "table": "field_data_field_oa_address",
+                        "field": "field_oa_address",
+                        "label": "",
+                        "alter": {
+                            "text": "[field_oa_address]\n[field_oa_event_link]"
+                        },
+                        "element_label_colon": false
+                    },
+                    "field_oa_date_2": {
+                        "id": "field_oa_date_2",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date",
+                        "label": "",
+                        "element_label_colon": false,
+                        "type": "oa_events_addthis",
+                        "settings": {
+                            "format_type": "long",
+                            "fromto": "both",
+                            "multiple_number": "",
+                            "multiple_from": "",
+                            "multiple_to": "",
+                            "show_repeat_rule": "show"
+                        },
+                        "delta_offset": "0"
+                    },
+                    "body": {
+                        "id": "body",
+                        "table": "field_data_body",
+                        "field": "body",
+                        "element_label_colon": false,
+                        "settings": {
+                            "trim_length": "600"
+                        }
+                    },
+                    "field_oa_media": {
+                        "id": "field_oa_media",
+                        "table": "field_data_field_oa_media",
+                        "field": "field_oa_media",
+                        "label": "",
+                        "element_label_colon": false,
+                        "hide_empty": true,
+                        "click_sort_column": "fid",
+                        "type": "oa_media_formatter",
+                        "settings": {
+                            "image_style": "thumbnail"
+                        },
+                        "delta_offset": "0"
+                    },
+                    "ops": {
+                        "id": "ops",
+                        "table": "flagging",
+                        "field": "ops",
+                        "relationship": "flag_content_rel",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "field_oa_media_1": {
+                        "id": "field_oa_media_1",
+                        "table": "field_data_field_oa_media",
+                        "field": "field_oa_media",
+                        "click_sort_column": "fid",
+                        "type": "file_table",
+                        "delta_offset": "0"
+                    },
+                    "term_node_tid": {
+                        "id": "term_node_tid",
+                        "table": "node",
+                        "field": "term_node_tid",
+                        "label": "",
+                        "element_label_colon": false,
+                        "type": "ul",
+                        "vocabularies": {
+                            "announcementtype": 0,
+                            "barrier": 0,
+                            "bicompendium": 0,
+                            "panopoly_categories": 0,
+                            "eventtype": 0,
+                            "focusarea": 0,
+                            "keywords": 0,
+                            "meaningfuluse": 0,
+                            "publicationtype": 0,
+                            "settings": 0,
+                            "targetaudience": 0,
+                            "tooltype": 0
+                        }
+                    }
+                },
+                "arguments": {
+                    "nid": {
+                        "id": "nid",
+                        "table": "node",
+                        "field": "nid",
+                        "default_action": "default",
+                        "default_argument_type": "node",
+                        "summary": {
+                            "number_of_records": "0",
+                            "format": "default_summary"
+                        },
+                        "summary_options": {
+                            "items_per_page": "25"
+                        }
+                    }
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "node",
+                        "field": "status",
+                        "value": 1,
+                        "group": 1,
+                        "expose": {
+                            "operator": false
+                        }
+                    },
+                    "field_oa_date_value": {
+                        "id": "field_oa_date_value",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date_value",
+                        "operator": ">=",
+                        "default_date": "now"
+                    }
+                }
+            }
+        },
+        "event_details": {
+            "display_title": "Event Details",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "fields": false,
+                    "filter_groups": false,
+                    "filters": false
+                },
+                "fields": {
+                    "field_oa_date_1": {
+                        "id": "field_oa_date_1",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date",
+                        "label": "",
+                        "element_label_colon": false,
+                        "type": "oa_events_date_formatter",
+                        "settings": {
+                            "format_type": "long",
+                            "fromto": "both",
+                            "multiple_number": "",
+                            "multiple_from": "",
+                            "multiple_to": "",
+                            "show_repeat_rule": "show"
+                        },
+                        "delta_offset": "0"
+                    },
+                    "field_oa_date": {
+                        "id": "field_oa_date",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date",
+                        "label": "Date",
+                        "element_label_colon": false,
+                        "type": "oa_events_upcoming_date",
+                        "settings": {
+                            "format_type": "long",
+                            "fromto": "both",
+                            "multiple_number": "",
+                            "multiple_from": "",
+                            "multiple_to": "",
+                            "show_repeat_rule": "show"
+                        },
+                        "delta_offset": "0"
+                    },
+                    "field_oa_address": {
+                        "id": "field_oa_address",
+                        "table": "field_data_field_oa_address",
+                        "field": "field_oa_address",
+                        "label": "Where",
+                        "alter": {
+                            "text": "[field_oa_address]\n[field_oa_event_link]"
+                        },
+                        "element_label_colon": false
+                    },
+                    "field_oa_date_2": {
+                        "id": "field_oa_date_2",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date",
+                        "label": "",
+                        "element_label_colon": false,
+                        "type": "oa_events_addthis",
+                        "settings": {
+                            "format_type": "long",
+                            "fromto": "both",
+                            "multiple_number": "",
+                            "multiple_from": "",
+                            "multiple_to": "",
+                            "show_repeat_rule": "show"
+                        },
+                        "delta_offset": "0"
+                    },
+                    "body": {
+                        "id": "body",
+                        "table": "field_data_body",
+                        "field": "body",
+                        "element_label_colon": false,
+                        "settings": {
+                            "trim_length": "600"
+                        }
+                    },
+                    "field_oa_related": {
+                        "id": "field_oa_related",
+                        "table": "field_data_field_oa_related",
+                        "field": "field_oa_related",
+                        "label": "",
+                        "element_label_colon": false,
+                        "settings": {
+                            "view_mode": "full"
+                        },
+                        "delta_offset": "0",
+                        "separator": ""
+                    }
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "node",
+                        "field": "status",
+                        "value": 1,
+                        "group": 1,
+                        "expose": {
+                            "operator": false
+                        }
+                    }
+                },
+                "pane_category": {
+                    "name": "Open Atrium Events",
+                    "weight": "0"
+                },
+                "argument_input": {
+                    "nid": {
+                        "type": "context",
+                        "context": "entity:node.nid",
+                        "context_optional": 0,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "Content: Nid"
+                    }
+                }
+            }
+        },
+        "event_details_list": {
+            "display_title": "Event Detail List",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "use_ajax": false,
+                    "relationships": false,
+                    "fields": false,
+                    "sorts": false,
+                    "arguments": false,
+                    "filter_groups": false,
+                    "filters": false
+                },
+                "use_ajax": true,
+                "relationships": {
+                    "flag_content_rel": {
+                        "id": "flag_content_rel",
+                        "table": "node",
+                        "field": "flag_content_rel",
+                        "label": "archived",
+                        "required": 0,
+                        "flag": "trash",
+                        "user_scope": "any"
+                    }
+                },
+                "fields": {
+                    "field_oa_date_1": {
+                        "id": "field_oa_date_1",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date",
+                        "label": "",
+                        "element_label_colon": false,
+                        "type": "oa_events_date_formatter",
+                        "settings": {
+                            "format_type": "long",
+                            "fromto": "both",
+                            "multiple_number": "",
+                            "multiple_from": "",
+                            "multiple_to": "",
+                            "show_repeat_rule": "show"
+                        },
+                        "group_rows": false,
+                        "delta_offset": "0"
+                    },
+                    "field_oa_date": {
+                        "id": "field_oa_date",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date",
+                        "label": "Date",
+                        "element_label_colon": false,
+                        "type": "oa_events_upcoming_date",
+                        "settings": {
+                            "format_type": "long",
+                            "fromto": "both",
+                            "multiple_number": "",
+                            "multiple_from": "",
+                            "multiple_to": "",
+                            "show_repeat_rule": "show"
+                        },
+                        "delta_offset": "0"
+                    },
+                    "body": {
+                        "id": "body",
+                        "table": "field_data_body",
+                        "field": "body",
+                        "element_label_colon": false
+                    },
+                    "term_node_tid": {
+                        "id": "term_node_tid",
+                        "table": "node",
+                        "field": "term_node_tid",
+                        "label": "",
+                        "element_label_colon": false,
+                        "type": "ul",
+                        "vocabularies": {
+                            "announcementtype": 0,
+                            "barrier": 0,
+                            "bicompendium": 0,
+                            "panopoly_categories": 0,
+                            "eventtype": 0,
+                            "focusarea": 0,
+                            "keywords": 0,
+                            "meaningfuluse": 0,
+                            "publicationtype": 0,
+                            "settings": 0,
+                            "targetaudience": 0,
+                            "tooltype": 0
+                        }
+                    },
+                    "field_oa_address": {
+                        "id": "field_oa_address",
+                        "table": "field_data_field_oa_address",
+                        "field": "field_oa_address",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "timestamp": {
+                        "id": "timestamp",
+                        "table": "history",
+                        "field": "timestamp",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "label": "",
+                        "alter": {
+                            "alter_text": true,
+                            "text": "[title] [timestamp]"
+                        },
+                        "element_label_colon": false
+                    },
+                    "field_oa_date_2": {
+                        "id": "field_oa_date_2",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date",
+                        "label": "",
+                        "element_label_colon": false,
+                        "type": "oa_events_addthis",
+                        "settings": {
+                            "format_type": "long",
+                            "fromto": "both",
+                            "multiple_number": "",
+                            "multiple_from": "",
+                            "multiple_to": "",
+                            "show_repeat_rule": "show"
+                        },
+                        "delta_offset": "0"
+                    }
+                },
+                "sorts": {
+                    "field_oa_date_value": {
+                        "id": "field_oa_date_value",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date_value"
+                    }
+                },
+                "arguments": {
+                    "og_group_ref_target_id": {
+                        "id": "og_group_ref_target_id",
+                        "table": "og_membership",
+                        "field": "og_group_ref_target_id",
+                        "default_action": "default",
+                        "default_argument_type": "og_context",
+                        "summary": {
+                            "number_of_records": "0",
+                            "format": "default_summary"
+                        },
+                        "summary_options": {
+                            "items_per_page": "25"
+                        }
+                    },
+                    "oa_section_ref_target_id": {
+                        "id": "oa_section_ref_target_id",
+                        "table": "field_data_oa_section_ref",
+                        "field": "oa_section_ref_target_id",
+                        "default_argument_type": "fixed",
+                        "summary": {
+                            "number_of_records": "0",
+                            "format": "default_summary"
+                        },
+                        "summary_options": {
+                            "items_per_page": "25"
+                        }
+                    }
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "node",
+                        "field": "status",
+                        "value": 1,
+                        "group": 1,
+                        "expose": {
+                            "operator": false
+                        }
+                    },
+                    "field_oa_date_value": {
+                        "id": "field_oa_date_value",
+                        "table": "field_data_field_oa_date",
+                        "field": "field_oa_date_value",
+                        "operator": ">=",
+                        "default_date": "now"
+                    },
+                    "flagged": {
+                        "id": "flagged",
+                        "table": "flagging",
+                        "field": "flagged",
+                        "relationship": "flag_content_rel",
+                        "value": "0",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "",
+                            "label": "Include archived content",
+                            "operator": "flagged_op",
+                            "identifier": "flagged",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    }
+                },
+                "pane_category": {
+                    "name": "Open Atrium Events",
+                    "weight": "0"
+                },
+                "argument_input": {
+                    "og_group_ref_target_id": {
+                        "type": "none",
+                        "context": "entity:field_collection_item.archived",
+                        "context_optional": 0,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "Content: Groups audience (og_group_ref)"
+                    },
+                    "oa_section_ref_target_id": {
+                        "type": "none",
+                        "context": "entity:field_collection_item.archived",
+                        "context_optional": 0,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "Content: Open Atrium Section (oa_section_ref)"
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,7 @@
+name = Open Atrium Comments test helper
+description = Creates a stand-in Discussion Post content type for oa_comment's tests when oa_discussion is not installed.
+type = module
+backdrop = 1.x
+package = Testing
+hidden = TRUE
+dependencies[] = oa_comment
