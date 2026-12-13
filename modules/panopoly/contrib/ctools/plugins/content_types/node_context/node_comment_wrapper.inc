@@ -41,8 +41,10 @@ function ctools_node_comment_wrapper_content_type_render($subtype, $conf, $panel
 
   // Add in the comments.
   if (($node->comment_count && user_access('access comments')) || user_access('administer comments')) {
-    $mode = variable_get('comment_default_mode_' . $node->type, COMMENT_MODE_THREADED);
-    $comments_per_page = variable_get('comment_default_per_page_' . $node->type, 50);
+    // Backdrop: per-type comment settings are node type settings.
+    $node_type = node_type_get_type($node->type);
+    $mode = isset($node_type->settings['comment_mode']) ? $node_type->settings['comment_mode'] : COMMENT_MODE_THREADED;
+    $comments_per_page = isset($node_type->settings['comment_per_page']) ? $node_type->settings['comment_per_page'] : 50;
     if ($cids = comment_get_thread($node, $mode, $comments_per_page)) {
       $comments = comment_load_multiple($cids);
       comment_prepare_thread($comments);
@@ -55,9 +57,12 @@ function ctools_node_comment_wrapper_content_type_render($subtype, $conf, $panel
   // Stuff in the comment form.
   if ($node->comment == COMMENT_NODE_OPEN) {
     if (user_access('post comments')) {
-      $comment = new stdClass();
-      $comment->nid = $node->nid;
-      $comment->pid = NULL;
+      // Backdrop: comment forms take a Comment entity, not a stdClass.
+      $comment = entity_create('comment', array(
+        'nid' => $node->nid,
+        'pid' => NULL,
+        'node_type' => 'comment_node_' . $node->type,
+      ));
       $form_state = array(
         'ctools comment alter' => TRUE,
         'node' => $node,

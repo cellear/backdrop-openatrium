@@ -1,0 +1,11 @@
+[oa_discussion]
+name = OA Discussions
+description = Test that create discussions correctly
+group = OA - Discussion
+file = tests/oa_discussion.test
+
+[oa_discussionWeb]
+name = Discussions (acceptance)
+description = discussion.feature: a member starts a discussion, another member replies, the discussion section lists topics.
+group = OA - Discussion
+file = tests/oa_discussionWeb.test
