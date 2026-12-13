@@ -36,17 +36,17 @@ function oa_sitemap_app_render($subtype, $conf, $args, $context) {
   }
   $space_id = isset($node) ? $node->nid : 0;
 
-  $title = (empty($node) || !empty($conf['oa_sitemap_parent'])) ? variable_get('site_name', '') : $node->title;
+  $title = (empty($node) || !empty($conf['oa_sitemap_parent'])) ? config_get('system.core', 'site_name') : $node->title;
   // Don't sanitize title yet, it will get handled by drupal_set_title and by
   // {{}} sanitization in angular
   $page_title = !empty($title) ? t('Site Map for !space', array('!space' => $title)) : t('Site Map');
 
-  $base = drupal_get_path('module', 'oa_sitemap');
+  $base = backdrop_get_path('module', 'oa_sitemap');
 
   ctools_include('modal');
   ctools_modal_add_js();
 
-  drupal_set_title($page_title);
+  backdrop_set_title($page_title);
 
   $terms = oa_sections_get_icons();
   $icons = array();
@@ -61,10 +61,10 @@ function oa_sitemap_app_render($subtype, $conf, $args, $context) {
         'file' => array(
           '#theme' => 'image_style',
           '#style_name' => 'oa_medium_thumbnail',
-          '#path' => $file->uri,
+          '#uri' => $file->uri,
         ),
       );
-      $icon = drupal_render($content);
+      $icon = backdrop_render($content);
     }
     else {
       $icon = '<i class="icon-th-large"></i>';
@@ -80,7 +80,7 @@ function oa_sitemap_app_render($subtype, $conf, $args, $context) {
 
   $header_vars = array();
 
-  drupal_add_js(array(
+  backdrop_add_js(array(
     'oa_sitemap' => array(
       'topID' => $space_id,
       'icons' => $icons,
@@ -91,7 +91,7 @@ function oa_sitemap_app_render($subtype, $conf, $args, $context) {
       'sectionHelp' => !empty($conf['oa_sitemap_section_help']['value']) ? $conf['oa_sitemap_section_help']['value'] : '',
       'basePath' => base_path() . $base,
       'title' => $page_title,
-      'option_token' => drupal_get_token('sitemap-option'),
+      'option_token' => backdrop_get_token('sitemap-option'),
       'current_space_context' => oa_core_get_space_context(),
     ),
     'oa-sitemap-section' => array(
@@ -112,22 +112,16 @@ function oa_sitemap_app_render($subtype, $conf, $args, $context) {
     ),
   ), 'setting');
 
-  $form['space'] = array(
-    '#type' => 'og_group_ref',
-    '#title' => t('Space'),
-    '#allow_current' => TRUE,
-  );
-
-  $form = drupal_get_form('oa_sitemap_search_form');
-  $header_vars['sitemap_search'] = drupal_render($form);
+  $form = backdrop_get_form('oa_sitemap_search_form');
+  $header_vars['sitemap_search'] = backdrop_render($form);
 
   oa_angular_add(array('sanitize', 'ngDraggable', 'resource', 'route'));
 
-  drupal_add_js($base . '/js/oa_sitemap_services.js');
-  drupal_add_js($base . '/js/oa_sitemap_filters.js');
-  drupal_add_js($base . '/js/oa_sitemap_components.js');
-  drupal_add_js($base . '/js/oa_sitemap_app.js');
-  drupal_add_css($base . '/css/oa_sitemap_app.css');
+  backdrop_add_js($base . '/js/oa_sitemap_services.js');
+  backdrop_add_js($base . '/js/oa_sitemap_filters.js');
+  backdrop_add_js($base . '/js/oa_sitemap_components.js');
+  backdrop_add_js($base . '/js/oa_sitemap_app.js');
+  backdrop_add_css($base . '/css/oa_sitemap_app.css');
 
   $block = new stdClass();
   $block->title = '';

@@ -4,31 +4,48 @@
  * Code for the Open Atrium Site Map feature.
  */
 
-include_once 'oa_sitemap.features.inc';
+/**
+ * Implements hook_ctools_plugin_api().
+ */
+function oa_sitemap_ctools_plugin_api($module = NULL, $api = NULL) {
+  if ($module == "page_manager" && $api == "pages_default") {
+    return array("version" => "1");
+  }
+}
 
 /**
  * Implements hook_menu().
  */
 function oa_sitemap_menu() {
+  // Backdrop: JSON delivery. Drupal 7 printed JSON (or returned TRUE) from
+  // the page callback; Backdrop then appends a full HTML page.
   $items['api/oa/sitemap/%'] = array(
     'page callback' => 'oa_sitemap_spaces_callback',
     'page arguments' => array(3),
     'access arguments' => array('access content'),
+    'delivery callback' => 'backdrop_json_deliver',
+    'type' => MENU_CALLBACK,
   );
   $items['api/oa/sitemap-update/%node'] = array(
     'page callback' => 'oa_sitemap_update_callback',
     'page arguments' => array(3),
     'access arguments' => array('access content'),
+    'delivery callback' => 'backdrop_json_deliver',
+    'type' => MENU_CALLBACK,
   );
   $items['api/oa/sitemap-delete/%node'] = array(
     'page callback' => 'oa_sitemap_delete_callback',
     'page arguments' => array(3),
     'access arguments' => array('access content'),
+    'delivery callback' => 'backdrop_json_deliver',
+    'type' => MENU_CALLBACK,
   );
   $items['api/oa/sitemap-option/%'] = array(
     'page callback' => 'oa_sitemap_option_callback',
     'page arguments' => array(3),
     'access arguments' => array('access content'),
+    'delivery callback' => 'backdrop_json_deliver',
+    'type' => MENU_CALLBACK,
   );
 
   return $items;
@@ -47,7 +64,7 @@ function oa_sitemap_ctools_plugin_directory($owner, $plugin_type) {
  * Implements hook_theme().
  */
 function oa_sitemap_theme() {
-  $path = drupal_get_path('module', 'oa_sitemap') . '/templates';
+  $path = backdrop_get_path('module', 'oa_sitemap') . '/templates';
   return array(
     'oa_sitemap_header' => array(
       'template' => 'oa-sitemap-header',
@@ -74,8 +91,8 @@ function oa_sitemap_theme() {
 function oa_sitemap_spaces_callback($nid) {
   $spaces = array();
   oa_sitemap_spaces($nid, $spaces, !empty($_GET['nids']) ? $_GET['nids'] : array());
-  drupal_json_output($spaces);
-  return;
+  // An object, as D7's drupal_json_output() gave: keys are node IDs.
+  return (object) $spaces;
 }
 
 /**
@@ -103,9 +120,8 @@ function _oa_sitemap_batch_goto($url = NULL, $options = array()) {
  * @param $node
  */
 function oa_sitemap_update_callback($node) {
-  if (!node_access('update', $node) || empty($_REQUEST['token']) || !drupal_valid_token($_REQUEST['token'], 'sitemap-node-' . $node->nid)) {
-    ajax_deliver(MENU_ACCESS_DENIED);
-    return;
+  if (!node_access('update', $node) || empty($_REQUEST['token']) || !backdrop_valid_token($_REQUEST['token'], 'sitemap-node-' . $node->nid)) {
+    return MENU_ACCESS_DENIED;
   }
 
   $new_node = $_POST['node'];
@@ -137,7 +153,7 @@ function oa_sitemap_update_callback($node) {
       batch_process('sitemap/' . $new_node['parent_id'], 'batch', '_oa_sitemap_batch_goto');
       $batch_redirect = _oa_sitemap_batch_goto();
       // Tell the Javascript app that we need to redirect.
-      drupal_json_output(array(array('command' => 'redirect', 'url' => url($batch_redirect[0], array('absolute' => TRUE) + $batch_redirect[1]))));
+      return array(array('command' => 'redirect', 'url' => url($batch_redirect[0], array('absolute' => TRUE) + $batch_redirect[1])));
     }
   }
   return TRUE;
@@ -180,9 +196,8 @@ function _oa_sitemap_update_field($node, $field, $value, &$updated, $value_key =
  * @param $node
  */
 function oa_sitemap_delete_callback($node) {
-  if (!node_access('delete', $node) || empty($_REQUEST['token']) || !drupal_valid_token($_REQUEST['token'], 'sitemap-node-' . $node->nid)) {
-    ajax_deliver(MENU_ACCESS_DENIED);
-    return;
+  if (!node_access('delete', $node) || empty($_REQUEST['token']) || !backdrop_valid_token($_REQUEST['token'], 'sitemap-node-' . $node->nid)) {
+    return MENU_ACCESS_DENIED;
   }
   node_delete($node->nid);
   return TRUE;
@@ -194,13 +209,12 @@ function oa_sitemap_delete_callback($node) {
  */
 function oa_sitemap_option_callback($value) {
   global $user;
-  if (empty($_REQUEST['token']) || !drupal_valid_token($_REQUEST['token'], 'sitemap-option')) {
-    ajax_deliver(MENU_ACCESS_DENIED);
-    return;
+  if (empty($_REQUEST['token']) || !backdrop_valid_token($_REQUEST['token'], 'sitemap-option')) {
+    return MENU_ACCESS_DENIED;
   }
 
-  if (($user->uid == 0) && !drupal_session_started()) {
-    return;
+  if (($user->uid == 0) && !backdrop_session_started()) {
+    return FALSE;
   }
 
   $_SESSION['oa_sitemap_option'] = $value;
@@ -278,7 +292,7 @@ function oa_sitemap_spaces($node, &$spaces,  $seen_nids = array(), $parent_child
           empty($section->field_oa_team_ref_target_id) &&
           empty($section->field_oa_user_ref_target_id),
         'icon_id' => $id,
-        'token' => drupal_get_token('sitemap-node-' . $section->nid),
+        'token' => backdrop_get_token('sitemap-node-' . $section->nid),
       );
     }
 
@@ -315,7 +329,7 @@ function oa_sitemap_spaces($node, &$spaces,  $seen_nids = array(), $parent_child
     'sections' => $section_links,
     'subspaces' => array(),
     'children_fetched' => $parent_child_depth > 0,
-    'token' => drupal_get_token('sitemap-node-' . $nid),
+    'token' => backdrop_get_token('sitemap-node-' . $nid),
   );
 
   // Fetch the children.

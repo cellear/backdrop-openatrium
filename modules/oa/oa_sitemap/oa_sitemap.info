@@ -1,27 +1,16 @@
 name = Open Atrium Site Map
 description = A site map tool for OA2
-core = 7.x
+backdrop = 1.x
+type = module
 package = Open Atrium
+version = 1.x-2.12.0-dev
+
+; Drupal 7 dependencies; the three Page Manager pages stay a CTools export
+; (oa_sitemap.pages_default.inc). panels added: the pages use it.
 dependencies[] = ctools
 dependencies[] = oa_angular
 dependencies[] = oa_core
+dependencies[] = oa_sections
 dependencies[] = oa_wizard
 dependencies[] = page_manager
-apps[screenshots][] = app/screenshot.png
-apps[logo] = app/logo.png
-apps[author] = Phase2 Technology
-apps[author_url] = http://www.phase2technology.com/
-apps[server] = openatrium
-apps[package] = Core addons
-features[ctools][] = page_manager:pages_default:1
-features[features_api][] = api:2
-features[page_manager_pages][] = oa_sitemap
-features[page_manager_pages][] = sitemap_old
-features[page_manager_pages][] = space_sitemap
-
-; Information added by Drupal.org packaging script on 2016-10-21
-version = "7.x-2.12"
-core = "7.x"
-project = "oa_sitemap"
-datestamp = "1477055253"
-
+dependencies[] = panels
