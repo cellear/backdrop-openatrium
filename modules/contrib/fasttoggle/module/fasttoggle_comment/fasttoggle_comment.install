@@ -1,0 +1,16 @@
+<?php
+
+/**
+ * @file
+ * The installation file for fasttoggle_comment.module
+ */
+
+/**
+ * Implements hook_uninstall().
+ */
+function fasttoggle_comment_uninstall() {
+  $config = config('fasttoggle.settings');
+  $config->clear('fasttoggle_comment_status_settings');
+  $config->clear('fasttoggle_comments_rw_only');
+  $config->save();
+}

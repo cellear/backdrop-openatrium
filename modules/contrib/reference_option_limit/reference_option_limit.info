@@ -1,0 +1,7 @@
+name = Reference option limit
+description = Allows reference fields to have their available options limited by the values of other fields in the current entity.
+type = module
+backdrop = 1.x
+dependencies[] = options
+version = 1.x-1.4.0
+project = reference_option_limit

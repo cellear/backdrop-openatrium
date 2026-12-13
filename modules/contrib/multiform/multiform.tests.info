@@ -1,0 +1,5 @@
+[MultiformTestCase]
+name = Forms functionality
+description = Testing multiform functionality.
+group = Multiform
+file = tests/multiform.test

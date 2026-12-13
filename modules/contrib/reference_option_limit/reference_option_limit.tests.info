@@ -1,0 +1,5 @@
+[ReferenceOptionLimitTestCase]
+name = Reference option limit
+description = Field settings, limited options on entity forms, AJAX refresh and the empty behaviour.
+group = Reference option limit
+file = tests/reference_option_limit.test

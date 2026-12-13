@@ -9,6 +9,16 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   baseline's MariaDB container listens on 3306 (host network), so start the
   local mysqld with `mysqld_safe --port=3307` (socket clients are unaffected)
   and use `PORT_A=8090 PORT_B=8091 scripts/test-site.sh ...`.
+- 2026-12-13 (htmlmail): Backdrop's vendored Mail System returns
+  `mailsystem_get_classes()` as `array('labels' => ..., 'descriptions' => ...)`,
+  not D7's flat class list; it also skips `*Delegate*` classes. To capture a
+  formatted mail in a SimpleTest, `mailsystem_set(array($id => array('format'
+  => 'MyMailSystem', 'mail' => 'TestingMailSystem')))` and read
+  `backdropGetMails()`.
+- 2026-12-13 (htmlmail): `realpath(NULL)` (common in D7 templates) is a PHP 8.1
+  deprecation that SimpleTest reports as an exception; use `realpath('.')`.
+  Backdrop's standard profile doesn't enable Bartik: `theme_enable()` it in a
+  test that needs a second theme.
 - 2026-12-13: Backdrop vocabularies are config with no numeric ID. D7 modules
   that store or key by `vid` (og_vocab) should use the machine name; terms
   carry it in `$term->vocabulary`, and `TaxonomyVocabulary` isn't an entity,
@@ -128,6 +138,27 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   the .inc on a bootstrapped Backdrop site, `unset($view->core,
   $view->api_version, $view->disabled)`, set `$view->module`, `$view->save()`,
   and export `config('views.view.<name>')->get()` to the module's config/.
+- 2026-12-13: Backdrop's `_field_write_instance()` keeps only the top-level
+  instance keys in `field_defaults_instance()`. D7 modules that add their own
+  top-level instance keys (reference_option_limit's `options_limit*`) lose them
+  silently on save; store them in `$instance['settings']` instead.
+- 2026-12-13: D7 `node_type_form_submit()` saved every extra form value as a
+  `{key}_{type}` variable; Backdrop's only saves keys already in
+  `$type->settings`. Modules that add fields to the node type form (fasttoggle)
+  need their own submit handler.
+- 2026-12-13: Modules with runtime-built variable names (fasttoggle) port
+  easily by keeping the D7 names as keys of one config file behind a tiny
+  get/set/del helper; `system_settings_form()` with `#config` then saves them.
+- 2026-12-13: In a SimpleTest, Views data from modules enabled in `setUp()` is
+  missing in the test runner process until `module_implements_reset();
+  views_include_handlers(TRUE); views_invalidate_cache();`. A Views handler
+  that calls helpers in its module's `.views.inc` must include that file
+  itself: Backdrop loads it only while building Views data.
+- 2026-12-13: `ajax_render()` prepends a `settings` command, so check AJAX
+  responses by searching the commands, not `$commands[0]`.
+- 2026-12-13: The full `scripts/test-site.sh test` run on this repo includes
+  vendored projects whose tests already fail (comment_alter, conditional_fields,
+  feeds, entityreference_prepopulate); pass class names to run what you touch.
 - 2026-12-13: Backdrop's equivalent of D7's `hook_page_build()` page override is the menu route handler (`system.core:menu_route_handler`, set to `layout_route_handler` by Layout). Panels Everywhere installs its own handler that falls back to Layout's; to hand Layout content you already built, swap the router item's page callback and `menu_set_item(NULL, $item)` (Layout's main-content block calls the page callback itself). See modules/contrib/panels_everywhere/PORTING.md.
 - 2026-12-13: Backdrop's standard profile front page `home` is a Layout page (`layout_page_callback`), not D7's `node` listing; tests that check the front page need `site_frontpage` = `node`. The default theme is Basis, not Bartik.
 - 2026-12-13: `module_exists('block')` is TRUE on Backdrop (Custom blocks) but there's no `{block}` table; CTools' block pane queried it (fixed in backdrop-panopoly PR 68).
