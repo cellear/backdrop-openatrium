@@ -19,6 +19,15 @@ function oa_events_import_ctools_plugin_api($module = NULL, $api = NULL) {
 
 
 /**
+ * Implements hook_ctools_plugin_directory().
+ */
+function oa_events_import_ctools_plugin_directory($owner, $plugin_type) {
+  if ($owner == 'ctools' && $plugin_type == 'access') {
+    return 'plugins/access';
+  }
+}
+
+/**
  * Implements hook_og_ui_get_group_admin()
  *
  * Backdrop: Drupal 7 named this oa_events_og_ui_get_group_admin(), which
