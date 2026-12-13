@@ -43,3 +43,8 @@ All 22 site-A OA classes: 0 fails. Granting comment permissions surfaced the
 CTools comment pane warnings (stdClass comment) on every panelized page;
 syncing backdrop-panopoly PR 71 removed them. Remaining exceptions
 (OpenAtriumAccess 2/6, oa_users 4) were there before.
+
+Final run after merging main with oa_discussion, oa_wiki, oa_files,
+oa_notifications: all 29 site-A classes 0 fails, including
+OaCommentWebTestCase on the real oa_discussion type and oa_discussionWeb's
+"Friday plans" (oa_comment_topics pane) assertion.
