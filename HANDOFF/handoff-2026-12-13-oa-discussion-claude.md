@@ -13,8 +13,6 @@ the openatrium profile. Notes: its PORTING.md.
   (4), OpenAtriumAccessTestCase (6), OpenAtriumAccessAllTestCase (2), same
   counts on main (oa_recent_activity numeric filter warning).
 - `test-site.sh setup` installs the profile with oa_discussion.
-- OaMediaWebTestCase: its "no field_oa_media instance" check removes app
-  instances first (discussion posts have the field).
 
 ## Fixes outside the module
 
@@ -39,7 +37,5 @@ the openatrium profile. Notes: its PORTING.md.
   `oa_discussion_post` for a space with a Discussion Section. Smoke also
   needs the "Calendar Section" / "Document Section" terms (oa_events,
   oa_wiki).
-- oa_sectionsTeamsWeb::testCreateSection now deletes app section types
-  before its "only one Section Type" check (each app adds a term).
 - Behat `content in spaces` creates posts with node_object_prepare() on a
   stdClass (see acceptance-features.md P4 adjustments).

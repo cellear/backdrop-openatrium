@@ -77,5 +77,3 @@ discussion section page: the topic list is the `oa_comment_topics` view pane
   "Save", section type term + layout. The topic-list assertion runs once
   oa_comment is enabled; until then it checks the section renders the
   discussion layout. 84/0.
-- OaMediaWebTestCase's "no field_oa_media instance yet" check now removes
-  the instances apps ship (this module's) first.

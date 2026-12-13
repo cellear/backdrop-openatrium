@@ -1,0 +1,25 @@
+{
+    "_config_name": "field.field.field_oa_wiki_page_no_redirect",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "field_oa_wiki_page_no_redirect",
+    "locked": 0,
+    "module": "list",
+    "settings": {
+        "allowed_values": [
+            "",
+            ""
+        ],
+        "allowed_values_function": ""
+    },
+    "translatable": 0,
+    "type": "list_boolean",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}
