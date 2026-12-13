@@ -1,0 +1,25 @@
+<?php
+/**
+ * @file
+ * Install hooks for Open Atrium Permissions.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_permissions_install() {
+  // D7 strongarm: og_group_manager_full_access = 0. A group's author gets
+  // permissions only from their OG roles (oa_config gives new managers the
+  // "administrator member" role), not every OG permission.
+  // D7's og_group_manager_admin_role variable was a leftover OG 1.x setting
+  // that OG 2.x no longer reads, so it is not carried over.
+  config_set('og.settings', 'og_group_manager_full_access', FALSE);
+  oa_permissions_apply();
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function oa_permissions_uninstall() {
+  state_del('oa_permissions_applied');
+}

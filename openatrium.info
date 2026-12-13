@@ -161,3 +161,6 @@ dependencies[] = oa_config
 dependencies[] = oa_variables
 dependencies[] = oa_update
 dependencies[] = oa_section_context
+dependencies[] = oa_access
+dependencies[] = oa_adminrole
+dependencies[] = oa_permissions
