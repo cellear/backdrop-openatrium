@@ -73,11 +73,12 @@ function oa_files_ctools_plugin_directory($owner, $plugin_type) {
  * Implements hook_theme().
  */
 function oa_files_theme() {
-  $path = drupal_get_path('module', 'oa_files') . '/templates';
+  $path = backdrop_get_path('module', 'oa_files') . '/templates';
   return array(
     'oa_files' => array(
       'template' => 'oa-files',
       'variables' => array(
+        'instance' => 0,
       ),
       'path' => $path,
     ),
@@ -108,7 +109,7 @@ function oa_files_upload_multi_load($fids) {
 function _oa_files_get_redirect_options() {
   $options = array();
   if (isset($_GET['destination'])) {
-    $destination = drupal_get_destination();
+    $destination = backdrop_get_destination();
     unset($_GET['destination']);
     if ($destination) {
       $options['query']['destinations'] = $destination;
@@ -160,9 +161,9 @@ function oa_files_upload_create_documents_form_page($files) {
     print ajax_render($commands);
     print '</div>';
     print t('Processing...');
-    exit;
+    backdrop_exit();
   }
-  $render = drupal_render($output);
+  $render = backdrop_render($output);
   // The responsive table class causes a scrollbar, remove.
   return str_replace('table-responsive', '', $render);
 }
@@ -316,7 +317,8 @@ function oa_files_upload_create_documents_form_submit($form, &$form_state) {
  */
 function oa_files_create_document($file, $title, $gid = NULL, $sid = NULL) {
   global $user;
-  $node = (object) array(
+  // Backdrop: nodes are Node entities.
+  $node = entity_create('node', array(
     // Create oa_files.
     'type' => 'oa_wiki_page',
     'uid' => $user->uid,
@@ -331,11 +333,11 @@ function oa_files_create_document($file, $title, $gid = NULL, $sid = NULL) {
         ),
       ),
     ),
-    'language' => LANGUAGE_NONE,
+    'langcode' => LANGUAGE_NONE,
     // Set the Title of the Document node to the same title.
     'title' => $title,
     'is_new' => TRUE,
-  );
+  ));
 
   // Set the Space (og_group_ref) to the current Space Context.
   // Set the Section (oa_section_ref) to the current Section Context.
@@ -393,14 +395,14 @@ function oa_files_create_document($file, $title, $gid = NULL, $sid = NULL) {
       $propname = '';
       if (module_exists('og_vocab')) {
         $vids = og_vocab_get_accessible_vocabs('node', $node->type, OG_VOCAB_FIELD);
-        if (in_array($term->vid, $vids)) {
+        if (in_array($term->vocabulary, $vids)) {
           $fieldname = 'og_vocabulary';
           $propname = 'target_id';
         }
       }
       if (empty($fieldname)) {
         // did not find og vocab, so check for global taxonomy reference fields
-        $vocab = taxonomy_vocabulary_load($term->vid);
+        $vocab = taxonomy_vocabulary_load($term->vocabulary);
         $field_info = field_info_fields();
         $fields = field_info_instances('node', $node->type);
         foreach ($fields as $key => $field) {
@@ -422,12 +424,8 @@ function oa_files_create_document($file, $title, $gid = NULL, $sid = NULL) {
       }
     }
 
-    if (module_exists('workbench_moderation')) {
-      $node->workbench_moderation_state_new = variable_get('workbench_moderation_default_state_' . $node->type, workbench_moderation_state_none());
-    }
-
     node_save($node);
-    drupal_set_message(t('Document <a href="@url">@title</a> created.', array('@title' => $node->title, '@url' => url('node/' . $node->nid))));
+    backdrop_set_message(t('Document <a href="@url">@title</a> created.', array('@title' => $node->title, '@url' => url('node/' . $node->nid))));
   }
 
   return $node;
@@ -449,10 +447,10 @@ function oa_files_update_document($node, $row, $file) {
   $node->log = 'Update file via upload.';
   node_save($node);
   if (module_exists('oa_workbench')) {
-    drupal_set_message(t('New draft of <a href="@url">@title</a> created.', array('@title' => $node->title, '@url' => url('node/' . $node->nid))));
+    backdrop_set_message(t('New draft of <a href="@url">@title</a> created.', array('@title' => $node->title, '@url' => url('node/' . $node->nid))));
   }
   else {
-    drupal_set_message(t('Document <a href="@url">@title</a> updated.', array('@title' => $node->title, '@url' => url('node/' . $node->nid))));
+    backdrop_set_message(t('Document <a href="@url">@title</a> updated.', array('@title' => $node->title, '@url' => url('node/' . $node->nid))));
   }
 }
 
@@ -559,28 +557,38 @@ function oa_files_ctools_test() {
 }
 
 /**
- * Implements hook_page_alter().
- *
- * This is used to use our alternate template when ?render=media-popup is passed
- * in the URL.
+ * Whether the page is the ?render=oa-files-popup document dialog.
  */
-function oa_files_page_alter(&$page) {
-  if (variable_get('oa_files_include_js', TRUE)) {
-    oa_files_include_js();
-  }
-  if (isset($_GET['render']) && $_GET['render'] == 'oa-files-popup') {
-    drupal_add_css(drupal_get_path('module', 'oa_files') . '/css/oa_files.media.css', array('basename' => 'seven_style', 'group' => CSS_THEME));
-    $page['#theme'] = 'oa_files_dialog_page';
+function oa_files_is_popup() {
+  return isset($_GET['render']) && $_GET['render'] == 'oa-files-popup';
+}
 
+/**
+ * Implements hook_init().
+ *
+ * D7 swapped in the oa_files_dialog_page template from hook_page_alter() when
+ * ?render=oa-files-popup was passed. Backdrop has no hook_page_alter(): as in
+ * the Media port, the layout is suppressed so only the page content is
+ * rendered, and oa_files_preprocess_page() adds the CSS.
+ */
+function oa_files_init() {
+  if (oa_files_is_popup()) {
+    layout_suppress(TRUE);
     // Disable administration modules from adding output to the popup.
     // @see http://drupal.org/node/914786
     module_invoke_all('suppress', TRUE);
+  }
+}
 
-    foreach (element_children($page) as $key) {
-      if ($key != 'content') {
-        unset($page[$key]);
-      }
-    }
+/**
+ * Implements hook_preprocess_page().
+ */
+function oa_files_preprocess_page(&$variables) {
+  if (config_get('oa_files.settings', 'oa_files_include_js') !== FALSE) {
+    oa_files_include_js();
+  }
+  if (oa_files_is_popup()) {
+    backdrop_add_css(backdrop_get_path('module', 'oa_files') . '/css/oa_files.media.css', array('group' => CSS_THEME));
   }
 }
 
@@ -596,36 +604,38 @@ function template_preprocess_oa_files_dialog_page(&$variables) {
  * Include JS.
  */
 function oa_files_include_js() {
-  $included = &drupal_static(__FUNCTION__, FALSE);
+  $included = &backdrop_static(__FUNCTION__, FALSE);
   if (!$included) {
     $included = TRUE;
     $field = field_info_field('field_oa_media');
     $instance = field_info_instance('node', 'field_oa_media', 'oa_wiki_page');
-    $widget_settings = $instance['widget']['settings'];
+    if (!$field || !$instance || !module_exists('media')) {
+      return;
+    }
+    $widget_settings = $instance['widget']['settings'] + array(
+      'allowed_types' => array(),
+      'browser_plugins' => array(),
+      'allowed_schemes' => array(),
+    );
     $field_settings = $field['settings'];
+    // Backdrop: file settings live on the instance.
+    $field_settings += $instance['settings'];
     $multiselect = module_exists('plupload');
     $options = array(
       'types' => array_filter($widget_settings['allowed_types']),
-      'enabledPlugins' => array_filter($instance['widget']['settings']['browser_plugins']),
+      'enabledPlugins' => array_filter($widget_settings['browser_plugins']),
       'schemes' => array_filter($widget_settings['allowed_schemes']),
       'file_directory' => isset($field_settings['file_directory']) ? $field_settings['file_directory'] : '',
-      'file_extensions' => isset($field_settings['file_extensions']) ? $field_settings['file_extensions'] : variable_get('file_entity_default_allowed_extensions', OA_FILE_EXTENSIONS_DEFAULT),
+      'file_extensions' => isset($field_settings['file_extensions']) ? $field_settings['file_extensions'] : (config_get('oa_core.settings', 'file_entity_default_allowed_extensions') ?: OA_FILE_EXTENSIONS_DEFAULT),
       'max_filesize' => isset($field_settings['max_filesize']) ? $field_settings['max_filesize'] : 0,
       'uri_scheme' => !empty($field['settings']['uri_scheme']) ? $field['settings']['uri_scheme'] : file_default_scheme(),
       'multiselect' => $multiselect,
     );
-    drupal_load('module', 'media_wysiwyg');
-    if (function_exists('media_wysiwyg_include_browser_js')) {
-      // older versions of Media
-      media_wysiwyg_include_browser_js();
-    }
-    else {
-      drupal_add_library('media', 'media_browser');
-      drupal_add_library('media', 'media_browser_settings');
-    }
-    drupal_add_library('system', 'drupal.ajax');
-    drupal_add_js(drupal_get_path('module', 'oa_files') . '/js/upload.js');
-    drupal_add_js(array('oa_files_media_options' => array('global' => $options), 'oa_files_upload_url' => url('oa-files/upload/multi')), 'setting');
+    backdrop_add_library('media', 'media_browser');
+    backdrop_add_library('media', 'media_browser_settings');
+    backdrop_add_library('system', 'backdrop.ajax');
+    backdrop_add_js(backdrop_get_path('module', 'oa_files') . '/js/upload.js');
+    backdrop_add_js(array('oa_files_media_options' => array('global' => $options), 'oa_files_upload_url' => url('oa-files/upload/multi')), 'setting');
   }
 }
 
@@ -634,8 +644,8 @@ function oa_files_include_js() {
  */
 function oa_files_admin_paths() {
   $paths = array();
-  $dialog_theme = variable_get('media_dialog_theme', '');
-  if (empty($dialog_theme) || $dialog_theme == variable_get('admin_theme')) {
+  $dialog_theme = module_exists('media') ? media_dialog_get_theme_name() : '';
+  if (empty($dialog_theme) || $dialog_theme == config_get('system.core', 'admin_theme')) {
     $paths['oa-files/upload'] = TRUE;
     $paths['oa-files/upload/*'] = TRUE;
   }
@@ -649,11 +659,9 @@ function oa_files_admin_paths() {
  * @param $uri
  */
 function oa_files_download_uri($fid, $file_uri) {
-  $uri = array('path' => "file/{$fid}/download", 'options' => array());
-  if (!variable_get('file_entity_allow_insecure_download', FALSE)) {
-//    $uri['options']['query']['token'] = file_entity_get_download_token($file);
-    $uri['options']['query']['token'] = substr(drupal_hmac_base64("file/$fid/download:" . $file_uri, drupal_get_private_key() . drupal_get_hash_salt()), 0, 8);
-  }
+  // Backdrop: core File provides file/%file/download and its token.
+  $file = (object) array('fid' => $fid, 'uri' => $file_uri);
+  $uri = file_download_uri($file);
   return url($uri['path'], $uri['options']);
 }
 
@@ -715,19 +723,20 @@ function oa_files_addterm_callback($parent_tid = 0, $parent_vid = 0) {
   $new_term = $_POST['node'];
   $node_type = !empty($_POST['type']) ? str_replace('-', '_', $_POST['type']) : 'oa_wiki_page';
   $parent_term = null;
+  // Backdrop: vocabularies are identified by machine name.
   $vid = $parent_vid;
   if ($parent_tid) {
-    $parent_term = taxonomy_term_load($parent_term);
+    // D7 passed $parent_term (always NULL) here.
+    $parent_term = taxonomy_term_load($parent_tid);
     if ($parent_term) {
-      $vid = $parent_term->vid;
+      $vid = $parent_term->vocabulary;
     }
   }
 
-  if (!$vocab = taxonomy_vocabulary_load($vid)) {
-    ajax_deliver(MENU_ACCESS_DENIED);
-    return FALSE;
+  if (!$vid || !$vocab = taxonomy_vocabulary_load($vid)) {
+    return MENU_ACCESS_DENIED;
   }
-  if (empty($_REQUEST['token']) || !drupal_valid_token($_REQUEST['token'], 'add-term-' . $vid)) {
+  if (empty($_REQUEST['token']) || !backdrop_valid_token($_REQUEST['token'], 'add-term-' . $vid)) {
     return MENU_ACCESS_DENIED;
   }
 
@@ -747,15 +756,15 @@ function oa_files_addterm_callback($parent_tid = 0, $parent_vid = 0) {
   }
 
   if (!$allownew) {
-    ajax_deliver(MENU_ACCESS_DENIED);
-    return FALSE;
+    return MENU_ACCESS_DENIED;
   }
 
-  $term = new stdClass();
-  $term->name = $new_term['name'];
-  $term->vid = $vid;
+  $term = entity_create('taxonomy_term', array(
+    'name' => $new_term['name'],
+    'vocabulary' => $vid,
+  ));
   if (!empty($new_term['parent'])) {
-    $term->parent = $new_term['parent'][0];
+    $term->parent = array($new_term['parent'][0]);
   }
   taxonomy_term_save($term);
 
@@ -763,7 +772,10 @@ function oa_files_addterm_callback($parent_tid = 0, $parent_vid = 0) {
     'id' => 'tid' . $term->tid,
     'tid' => $term->tid,
   );
-  print drupal_json_output($return);
+  // Backdrop: a page callback that prints and returns NULL gets a full page
+  // appended; send the JSON and stop.
+  backdrop_json_output($return);
+  backdrop_exit();
 }
 
 /**
@@ -772,23 +784,25 @@ function oa_files_addterm_callback($parent_tid = 0, $parent_vid = 0) {
  */
 function oa_files_addmenu_callback($parent = NULL) {
   global $user;
-  if (empty($_REQUEST['token']) || !drupal_valid_token($_REQUEST['token'], 'add-node-' . ($parent ? $parent->nid : 'undefined'))) {
+  if (empty($_REQUEST['token']) || !backdrop_valid_token($_REQUEST['token'], 'add-node-' . ($parent ? $parent->nid : 'undefined'))) {
     return MENU_ACCESS_DENIED;
   }
 
   $new_node = $_POST['node'];
+  $section_id = NULL;
 
   $title = $new_node['name'];
-  $node = (object) array(
+  // Backdrop: nodes are Node entities.
+  $node = entity_create('node', array(
     // Create oa_files.
     'type' => 'oa_wiki_page',
     'uid' => $user->uid,
     'name' => $user->name,
-    'language' => LANGUAGE_NONE,
+    'langcode' => LANGUAGE_NONE,
     // Set the Title of the Document node to the same title.
     'title' => $title,
     'is_new' => TRUE,
-  );
+  ));
   if (($context = og_context()) && og_user_access($context['group_type'], $context['gid'], "create oa_wiki_page content")) {
     // @todo check access, e.g. can add to group/section.
     $node->og_group_ref = array(
@@ -842,7 +856,7 @@ function oa_files_addmenu_callback($parent = NULL) {
 
     node_save($node);
     $return = array(
-      'oa_files' => array('node_token' => array('node:' . $node->nid => drupal_get_token('add-node-' . $node->nid))),
+      'oa_files' => array('node_token' => array('node:' . $node->nid => backdrop_get_token('add-node-' . $node->nid))),
       'id' => $node->nid,
       'additions' => array(
         'date' => format_date($node->created, 'short'),
@@ -850,11 +864,11 @@ function oa_files_addmenu_callback($parent = NULL) {
         'editor' => node_access("update", $node),
       ),
     );
-    print drupal_json_output($return);
+    backdrop_json_output($return);
+    backdrop_exit();
   }
   else {
-    ajax_deliver(MENU_ACCESS_DENIED);
-    return FALSE;
+    return MENU_ACCESS_DENIED;
   }
 }
 
@@ -916,14 +930,14 @@ function oa_files_form_alter(&$form, &$form_state, $form_id) {
           $propname = '';
           if (module_exists('og_vocab')) {
             $vids = og_vocab_get_accessible_vocabs('node', $node->type, OG_VOCAB_FIELD);
-            if (in_array($term->vid, $vids)) {
+            if (in_array($term->vocabulary, $vids)) {
               $fieldname = 'og_vocabulary';
               $propname = 'target_id';
             }
           }
           if (empty($fieldname)) {
             // did not find og vocab, so check for global taxonomy reference fields
-            $vocab = taxonomy_vocabulary_load($term->vid);
+            $vocab = taxonomy_vocabulary_load($term->vocabulary);
             $field_info = field_info_fields();
             $fields = field_info_instances('node', $node->type);
             foreach ($fields as $key => $field) {
@@ -940,18 +954,18 @@ function oa_files_form_alter(&$form, &$form_state, $form_id) {
             }
           }
 
-          if (!empty($fieldname) && isset($form[$fieldname][LANGUAGE_NONE][0][$term->vid])) {
-            if (is_array($form[$fieldname][LANGUAGE_NONE][0][$term->vid]['#default_value'])) {
+          if (!empty($fieldname) && isset($form[$fieldname][LANGUAGE_NONE][0][$term->vocabulary])) {
+            if (is_array($form[$fieldname][LANGUAGE_NONE][0][$term->vocabulary]['#default_value'])) {
               // Set default term when field is an array of ids.
-              if (!in_array($term->tid, $form[$fieldname][LANGUAGE_NONE][0][$term->vid]['#default_value'])) {
-                $form[$fieldname][LANGUAGE_NONE][0][$term->vid]['#default_value'][] = $term->tid;
+              if (!in_array($term->tid, $form[$fieldname][LANGUAGE_NONE][0][$term->vocabulary]['#default_value'])) {
+                $form[$fieldname][LANGUAGE_NONE][0][$term->vocabulary]['#default_value'][] = $term->tid;
               }
             }
             else {
               // Set default term when field is a string.
-              if (strpos($form[$fieldname][LANGUAGE_NONE][0][$term->vid]['#default_value'], '(' . $term->tid . ')') === FALSE) {
-                $form[$fieldname][LANGUAGE_NONE][0][$term->vid]['#default_value'] = $term->name . ' (' . $term->tid . ')';
-                $form[$fieldname][LANGUAGE_NONE][0][$term->vid]['#init'][$term->tid] = $form[$fieldname][LANGUAGE_NONE][0][$term->vid]['#default_value'];
+              if (strpos($form[$fieldname][LANGUAGE_NONE][0][$term->vocabulary]['#default_value'], '(' . $term->tid . ')') === FALSE) {
+                $form[$fieldname][LANGUAGE_NONE][0][$term->vocabulary]['#default_value'] = $term->name . ' (' . $term->tid . ')';
+                $form[$fieldname][LANGUAGE_NONE][0][$term->vocabulary]['#init'][$term->tid] = $form[$fieldname][LANGUAGE_NONE][0][$term->vocabulary]['#default_value'];
               }
             }
           }
@@ -968,7 +982,7 @@ function oa_files_form_alter(&$form, &$form_state, $form_id) {
  */
 function oa_files_redirect_submit($form, &$form_state) {
   if (!empty($form['#custom_redirect'])) {
-    $options = drupal_parse_url($form['#custom_redirect']);
+    $options = backdrop_parse_url($form['#custom_redirect']);
     $form_state['redirect'] = array(
       $options['path'],
       array(

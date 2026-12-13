@@ -26,10 +26,3 @@ function oa_files_install_section_type() {
   );
   oa_core_create_term('section_type', 'Files Section', $params);
 }
-
-/**
- * Create Files Section type
- */
-function oa_files_update_7001() {
-  oa_files_install_section_type();
-}

@@ -12,7 +12,7 @@
     $scope.init = function(instance) {
 
       var maxId = 0;
-      var settings = Drupal.settings['oa_files_instance_' + instance];
+      var settings = Backdrop.settings['oa_files_instance_' + instance];
       var files = settings.files;
       var mode = settings.mode;
       var space = settings.space;
@@ -193,7 +193,7 @@
       });
       angular.extend($scope.actions['view'], {
         url: function (node) {
-          return Drupal.settings.basePath + node.url + '/view';
+          return Backdrop.settings.basePath + node.url + '/view';
         },
         show: function (node) {
           return (node != $scope.root);
@@ -204,7 +204,7 @@
       });
       angular.extend($scope.actions['edit'], {
         url: function (node) {
-          return Drupal.settings.basePath + node.url + '/edit?destination=' + settings.currentpath;
+          return Backdrop.settings.basePath + node.url + '/edit?destination=' + settings.currentpath;
         },
         show: function (node) {
           return node.editor;
@@ -235,7 +235,7 @@
           else {
             id = node.tid || topid;
           }
-          return Drupal.settings.basePath + 'oa-files/upload/ajax?' + parentfield + '=' + id;
+          return Backdrop.settings.basePath + 'oa-files/upload/ajax?' + parentfield + '=' + id;
         },
         show: function (node) {
           return $scope.allowfiles && node.isfolder;
@@ -255,7 +255,7 @@
           else {
             id = node.tid || topid;
           }
-          return Drupal.settings.basePath + 'node/add/' + nodetype + '?' + parentfield + '=' + id + '&type=' + nodetype + '&destination=' + settings.currentpath;
+          return Backdrop.settings.basePath + 'node/add/' + nodetype + '?' + parentfield + '=' + id + '&type=' + nodetype + '&destination=' + settings.currentpath;
         },
         show: function (node) {
           return $scope.allowfiles && node.isfolder;
@@ -325,11 +325,11 @@
           var newquery = newurl.split('?');
           if (newquery.length > 1) {
             // now need to remove previous ajax assigned to the old url
-            for (var base in Drupal.ajax) {
-              if ($(this)[0] == Drupal.ajax[base].element) {
-                //Drupal.ajax[base].url = newurl;
-                //Drupal.ajax[base].element_settings.url = newurl;
-                Drupal.ajax[base].options.url = newurl;
+            for (var base in Backdrop.ajax) {
+              if ($(this)[0] == Backdrop.ajax[base].element) {
+                //Backdrop.ajax[base].url = newurl;
+                //Backdrop.ajax[base].element_settings.url = newurl;
+                Backdrop.ajax[base].options.url = newurl;
               }
             }
           }
@@ -339,7 +339,7 @@
           $('.oa-files-wide [treecontrol] li .tree-label').css('padding-right', ($scope.exposedCount * 20 + 60) + 'px');
         }
         // ok, now reattach new ctools ajax to modals
-        Drupal.attachBehaviors($('.oa-files-treeview'));
+        Backdrop.attachBehaviors($('.oa-files-treeview'));
       });
 
       $scope.stopPropagate = function ($event) {
@@ -378,7 +378,7 @@
         if (node != undefined) {
           $scope.selected = node;
           if ($scope.options.isLeaf(node) || linkvocab) {
-            window.location.href = Drupal.settings.basePath + node.url;
+            window.location.href = Backdrop.settings.basePath + node.url;
           }
         }
       };
@@ -447,12 +447,12 @@
             else {
               $url = 'api/oa/files-addmenu';
             }
-            token = Drupal.settings.oa_files.node_token[(parentNode && parentNode.nid ? 'node:' + parentNode.nid : 'undefined')];
+            token = Backdrop.settings.oa_files.node_token[(parentNode && parentNode.nid ? 'node:' + parentNode.nid : 'undefined')];
           }
           else {
             parent = parentNode.tid;
             $url = 'api/oa/files-addterm/' + parent + '/' + settings.vid;
-            token = Drupal.settings.oa_files.vocab_token['vid:' + settings.vid];
+            token = Backdrop.settings.oa_files.vocab_token['vid:' + settings.vid];
           }
           var treeNode = {
             name: folderName,
@@ -464,7 +464,7 @@
           };
           $.post(
             // Callback URL.
-            Drupal.settings.basePath + $url,
+            Backdrop.settings.basePath + $url,
             {
               'node': treeNode,
               'type': nodetype,
@@ -479,11 +479,11 @@
                 if (result.oa_files) {
                   // Merge in settings.
                   for (var type_key in result.oa_files) {
-                    if (Drupal.settings.oa_files[type_key] == undefined) {
-                      Drupal.settings.oa_files[type_key] = {};
+                    if (Backdrop.settings.oa_files[type_key] == undefined) {
+                      Backdrop.settings.oa_files[type_key] = {};
                     }
                     for (var folder_id in result.oa_files[type_key]) {
-                      Drupal.settings.oa_files[type_key][folder_id] = result.oa_files[type_key][folder_id];
+                      Backdrop.settings.oa_files[type_key][folder_id] = result.oa_files[type_key][folder_id];
                     }
                   }
                 }
@@ -625,13 +625,13 @@
       '        <div class = "modal-content" > ' +
       '          <div class = "modal-header" > ' +
       '            <button type="button" class = "close" data-dismiss="modal" aria-hidden="true" ng-click="cancel()" ><i class="icon-remove"></i></button>' +
-      '              <h3 id="modal-dialog-title">' + Drupal.t('New Folder') + '</h3 > ' +
+      '              <h3 id="modal-dialog-title">' + Backdrop.t('New Folder') + '</h3 > ' +
       '          </div>' +
       '          <div class="modal-body">' +
-      '            <p>' + Drupal.t('Enter the name of the new folder:') + '</p>' +
+      '            <p>' + Backdrop.t('Enter the name of the new folder:') + '</p>' +
       '            <input type="text" class="oa-files-foldername" ng-model="foldername" name="foldername"></input >' +
-      '            <input type="submit" class="btn btn-primary" id="submit" ng-click="submit()" value="' + Drupal.t('Create Folder') + '"></input >' +
-      '            <input type="button" class="btn btn-default" id="cancel" ng-click="cancel()" value="' + Drupal.t('Cancel') + '"></input >' +
+      '            <input type="submit" class="btn btn-primary" id="submit" ng-click="submit()" value="' + Backdrop.t('Create Folder') + '"></input >' +
+      '            <input type="button" class="btn btn-default" id="cancel" ng-click="cancel()" value="' + Backdrop.t('Cancel') + '"></input >' +
       '          </div>' +
       '        </div > ' +
       '      </form>' +
@@ -667,13 +667,13 @@
     };
   });
 
-  Drupal.ajax.prototype.commands.oaFilesAdded = function(ajax, response, status) {
+  Backdrop.ajax.prototype.commands.oaFilesAdded = function(ajax, response, status) {
     // called when the ajax for adding file has completed
     // trigger an event to notify anybody who might need the files data
     $(document).trigger('oaFilesAdded', response.files);
   };
 
-  Drupal.behaviors.oaFilesTreeview = {
+  Backdrop.behaviors.oaFilesTreeview = {
     attach: function(context, settings) {
     }
   }

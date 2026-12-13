@@ -132,9 +132,9 @@ function oa_files_treeview_render($subtype, $conf, $args, $context) {
   global $user;
   static $js_instance = 0;
 
-  drupal_add_js('misc/ajax.js', array('group' => JS_LIBRARY, 'weight' => 2));
+  backdrop_add_library('system', 'backdrop.ajax');
 
-  $base = drupal_get_path('module', 'oa_files');
+  $base = backdrop_get_path('module', 'oa_files');
   $space_id = oa_core_get_space_context();
   $current_id = isset($context->data) ? $context->data->nid : $space_id;
 
@@ -157,7 +157,7 @@ function oa_files_treeview_render($subtype, $conf, $args, $context) {
   }
   if ($mode == 0) {
     $parent_field = "menu_parent";
-    $rearrange = url('/group/node/' . $space_id . '/admin/menu');
+    $rearrange = url('group/node/' . $space_id . '/admin/menu');
     $allownew = $allowfiles;
     // use Space Menu for tree
     $plid = og_menu_single_get_active_plid();
@@ -171,7 +171,7 @@ function oa_files_treeview_render($subtype, $conf, $args, $context) {
       $plid = $conf['og_menu_single_parent'];
     }
 
-    drupal_add_js(array('oa_files' => array('node_token' => array('undefined' => drupal_get_token('add-node-undefined')))), 'setting');
+    backdrop_add_js(array('oa_files' => array('node_token' => array('undefined' => backdrop_get_token('add-node-undefined')))), 'setting');
     if ($plid) {
       // determine nid of menu parent
       $top_menu = menu_link_load($plid);
@@ -187,7 +187,7 @@ function oa_files_treeview_render($subtype, $conf, $args, $context) {
       }
       foreach ($files as $file) {
         // keys of arrays need to be strings or else javascript will rekey the numbers
-        drupal_add_js(array('oa_files' => array('node_token' => array('node:' . $file['nid'] => drupal_get_token('add-node-' . $file['nid'])))), 'setting');
+        backdrop_add_js(array('oa_files' => array('node_token' => array('node:' . $file['nid'] => backdrop_get_token('add-node-' . $file['nid'])))), 'setting');
       }
     }
   }
@@ -216,7 +216,7 @@ function oa_files_treeview_render($subtype, $conf, $args, $context) {
     }
     $files = oa_files_prepare_files_from_vocab($terms, $conf, $allownew);
     // don't use numeric tokens for sparse javascript arrays or else they get rekeyed
-    drupal_add_js(array('oa_files' => array('vocab_token' => array('vid:' . $vid => drupal_get_token('add-term-' . $vid)))), 'setting');
+    backdrop_add_js(array('oa_files' => array('vocab_token' => array('vid:' . $vid => backdrop_get_token('add-term-' . $vid)))), 'setting');
   }
 
   $actions = oa_files_actions($conf);
@@ -239,7 +239,7 @@ function oa_files_treeview_render($subtype, $conf, $args, $context) {
   if (!empty($files) || ($allownew && ($actions['addfile']['enabled'] || $actions['adddocument']['enabled']))) {
     oa_files_add_file_links($files, $conf);
 
-    drupal_add_js(array(
+    backdrop_add_js(array(
       'oa_files_instance_' . $js_instance => array(
         'files' => $files,
         'space' => $space,
@@ -265,8 +265,8 @@ function oa_files_treeview_render($subtype, $conf, $args, $context) {
 
     oa_angular_add(array('sanitize', 'cookies', 'ng-modules', 'ng-treecontrol'));
 
-    drupal_add_js($base . '/js/oa_files_treeview.js');
-    drupal_add_css($base . '/css/oa_files_treeview.css');
+    backdrop_add_js($base . '/js/oa_files_treeview.js');
+    backdrop_add_css($base . '/css/oa_files_treeview.css');
 
     $theme = 'oa_files';
     $block = new stdClass();
@@ -305,7 +305,7 @@ function oa_files_summary($node) {
   }
   else {
     $alter = array(
-      'max_length' => variable_get('teaser_length', 300),
+      'max_length' => 300,
       'ellipsis' => TRUE,
       'word_boundary' => TRUE,
       'html' => TRUE,
@@ -322,7 +322,7 @@ function oa_files_summary($node) {
  * @param $parent - nid of parent
  */
 function oa_files_prepare_files_from_menu($tree, &$conf, $parent = 0) {
-  $icon_directory = variable_get('file_icon_directory', drupal_get_path('module', 'file') . '/icons');
+  $icon_directory = backdrop_get_path('module', 'file') . '/icons';
   $node_type = (isset($conf['oa_files_type']) ? $conf['oa_files_type'] : 'oa_wiki_page');
 
   $result = array();
@@ -446,7 +446,7 @@ function oa_files_apply_filters(&$query, &$conf) {
  * @param $conf - configuration options
  */
 function oa_files_add_uncategorized(&$menu_tree, &$conf) {
-  $icon_directory = variable_get('file_icon_directory', drupal_get_path('module', 'file') . '/icons');
+  $icon_directory = backdrop_get_path('module', 'file') . '/icons';
   $sort_field = !empty($conf['oa_files_sort']) ? $conf['oa_files_sort'] : 'title';
   $sort_dir = !empty($conf['oa_files_dir']) ? $conf['oa_files_dir'] : 'ASC';
   $node_type = (isset($conf['oa_files_type']) ? $conf['oa_files_type'] : 'oa_wiki_page');
@@ -564,7 +564,7 @@ function oa_files_prepare_files_from_vocab($terms, &$conf, $allowedit = FALSE) {
       "isfolder" => TRUE,
       "editor" => $allowedit,
       "url" => 'taxonomy/term/' . $tid,
-      "vid" => $term->vid,
+      "vid" => $term->vocabulary,
     );
     $tids[] = $tid;
     $result[$id] = $treenode;
@@ -584,7 +584,7 @@ function oa_files_prepare_files_from_vocab($terms, &$conf, $allowedit = FALSE) {
  * @param $conf - configuration options
  */
 function oa_files_prepare_files_from_terms($tids, &$conf) {
-  $icon_directory = variable_get('file_icon_directory', drupal_get_path('module', 'file') . '/icons');
+  $icon_directory = backdrop_get_path('module', 'file') . '/icons';
   $sort_field = !empty($conf['oa_files_sort']) ? $conf['oa_files_sort'] : 'title';
   $sort_dir = !empty($conf['oa_files_dir']) ? $conf['oa_files_dir'] : 'ASC';
   $node_type = (isset($conf['oa_files_type']) ? $conf['oa_files_type'] : 'oa_wiki_page');

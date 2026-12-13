@@ -1,0 +1,202 @@
+<?php
+
+/**
+ * @file
+ * Backdrop port: D7 oa_files had no tests. This class covers the acceptance
+ * feature files.feature (same setup and expectations as its Behat steps)
+ * plus the parts of oa_files that work without JavaScript.
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+/**
+ * Tests documents with attached files, and the Files section.
+ */
+class oa_filesWeb extends oa_coreBaseWebTest {
+  // scripts/test-site.sh runs a class on the openatrium site only if its own
+  // file sets the profile.
+  protected $profile = 'openatrium';
+
+  protected $space;
+  protected $sharer;
+  protected $outsider;
+  protected $document;
+
+  protected function setUp() {
+    parent::setUp();
+    // files.feature Background.
+    $this->sharer = $this->backdropCreateUser();
+    $this->outsider = $this->backdropCreateUser();
+    $this->space = $this->createOaSpace(array(
+      'title' => 'File Space',
+      'uid' => 1,
+      'group_group' => array(LANGUAGE_NONE => array(array('value' => 1))),
+      'group_access' => array(LANGUAGE_NONE => array(array('value' => 1))),
+    ));
+    og_group('node', $this->space, array('entity' => $this->sharer));
+    $this->document = $this->createNodeInOaSpace($this->space, array(
+      'type' => 'oa_wiki_page',
+      'title' => 'Shared notes',
+      'uid' => $this->sharer->uid,
+      'body' => array(LANGUAGE_NONE => array(array('value' => 'See attachment', 'format' => 'panopoly_wysiwyg_text'))),
+    ));
+    $this->attachFile('oa-test.txt', "Open Atrium acceptance test attachment.\n");
+  }
+
+  /**
+   * Step "the file :filename is attached to :title" (FeatureContext).
+   */
+  protected function attachFile($filename, $contents) {
+    $scheme = config_get('system.core', 'file_private_path') ? 'private' : 'public';
+    $file = file_save_data($contents, "$scheme://$filename", FILE_EXISTS_RENAME);
+    $file->uid = $this->document->uid;
+    file_save($file);
+    $node = node_load($this->document->nid, NULL, TRUE);
+    $node->field_oa_media[LANGUAGE_NONE][] = array('fid' => $file->fid, 'display' => 1);
+    node_save($node);
+    $this->document = $node;
+    return $file;
+  }
+
+  /**
+   * Step "I visit the attachment :filename" (FeatureContext).
+   */
+  protected function visitAttachment($filename) {
+    $uri = db_query("SELECT uri FROM {file_managed} WHERE filename = :f ORDER BY fid DESC", array(':f' => $filename))->fetchField();
+    $this->backdropGet(file_create_url($uri));
+  }
+
+  /**
+   * files.feature: a document page that is just one file opens the file.
+   */
+  public function testSingleFileDocumentOpensFile() {
+    $this->assertEqual(config_get('system.core', 'file_default_scheme'), 'private', 'The profile stores files privately.');
+    $this->backdropLogin($this->sharer);
+    $this->backdropGet('node/' . $this->document->nid);
+    $this->assertResponse(200);
+    $this->assertRaw('Open Atrium acceptance test attachment.');
+
+    // oa_wiki's uri callback points at the file while oa_files is enabled.
+    $uri = entity_uri('node', node_load($this->document->nid, NULL, TRUE));
+    $this->assertTrue(strpos($uri['path'], 'oa-test.txt') !== FALSE, 'The document URI is the file URL.');
+
+    // "Show node instead of file" keeps the page.
+    $node = node_load($this->document->nid, NULL, TRUE);
+    $node->field_oa_wiki_page_no_redirect[LANGUAGE_NONE][0]['value'] = 1;
+    node_save($node);
+    $this->backdropGet('node/' . $this->document->nid);
+    $this->assertResponse(200);
+    $this->assertNoRaw('Open Atrium acceptance test attachment.');
+    $this->assertText('Shared notes');
+  }
+
+  /**
+   * files.feature: a document page lists its attachments.
+   */
+  public function testDocumentListsAttachments() {
+    $this->attachFile('oa-test-2.txt', "Second attachment.\n");
+    $this->backdropLogin($this->sharer);
+    $this->backdropGet('node/' . $this->document->nid);
+    $this->assertResponse(200);
+    $this->assertText('oa-test.txt');
+    $this->assertText('oa-test-2.txt');
+    $this->visitAttachment('oa-test-2.txt');
+    $this->assertResponse(200);
+    $this->assertRaw('Second attachment.');
+  }
+
+  /**
+   * files.feature: a non-member cannot download a private space's file.
+   */
+  public function testNonMemberCannotDownload() {
+    $this->backdropLogin($this->outsider);
+    $this->visitAttachment('oa-test.txt');
+    $this->assertResponse(403);
+    // The member can.
+    $this->backdropLogin($this->sharer);
+    $this->visitAttachment('oa-test.txt');
+    $this->assertResponse(200);
+  }
+
+  /**
+   * The Files Section type, its button and the Files & Folders pane.
+   */
+  public function testFilesSection() {
+    // Install created the section type and the Add File button.
+    $terms = taxonomy_term_load_multiple_by_name('Files Section', 'section_type');
+    $term = reset($terms);
+    $this->assertTrue($term, 'The Files Section type exists.');
+    $types = array();
+    foreach ($term->field_oa_node_types[LANGUAGE_NONE] as $item) {
+      $types[] = $item['value'];
+    }
+    $this->assertEqual($types, array('add_file', 'oa_wiki_page'), 'Files sections offer Add File and documents.');
+    $this->assertEqual($term->field_oa_section_layout[LANGUAGE_NONE][0]['value'], 'node:oa_section:oa_section_files');
+    $this->assertTrue(command_buttons_machine_name_exists('add_file'), 'The Add File command button exists.');
+
+    $section = $this->createNodeInOaSpace($this->space, array(
+      'type' => 'oa_section',
+      'title' => 'Library',
+      'uid' => 1,
+      'field_oa_section' => array(LANGUAGE_NONE => array(array('tid' => $term->tid))),
+    ));
+    $node = node_load($this->document->nid, NULL, TRUE);
+    $node->oa_section_ref[LANGUAGE_NONE][0]['target_id'] = $section->nid;
+    node_save($node);
+
+    $this->backdropLogin($this->sharer);
+    $this->backdropGet('node/' . $section->nid);
+    $this->assertResponse(200);
+    $this->assertRaw('oa-files-treeview', 'The Files section shows the Files & Folders widget.');
+    $this->assertRaw('angular.min.js', 'oa_angular adds AngularJS.');
+    $this->assertRaw('ng-treecontrol.js', 'oa_angular adds the tree control.');
+    $this->assertRaw('oa_files_treeview.js');
+    $settings = $this->backdropGetSettings();
+    $this->assertTrue(isset($settings['oa_files_instance_0']['files'][$this->document->nid]), 'The widget lists the document.');
+    $item = $settings['oa_files_instance_0']['files'][$this->document->nid];
+    $this->assertEqual($item['name'], 'Shared notes');
+    $this->assertEqual($item['filename'], 'oa-test.txt', 'The document shows its file.');
+    $this->assertTrue(strpos($item['downloadurl'], 'file/') !== FALSE && strpos($item['downloadurl'], '/download?token=') !== FALSE, 'The download link carries a token.');
+
+    // The download link works for the member and not for the outsider.
+    $this->backdropGet($item['downloadurl']);
+    $this->assertResponse(200);
+    $this->assertRaw('Open Atrium acceptance test attachment.');
+    $this->backdropLogin($this->outsider);
+    $this->backdropGet('node/' . $section->nid);
+    $this->assertResponse(403);
+  }
+
+  /**
+   * The JSON callback behind "New folder" adds a document in the space.
+   */
+  public function testAddFolder() {
+    $this->backdropLogin($this->sharer);
+    // A space page puts the token in the settings and sets the OG context
+    // (session) the callback reads.
+    $section = $this->createNodeInOaSpace($this->space, array(
+      'type' => 'oa_section',
+      'title' => 'Library',
+      'uid' => 1,
+    ));
+    $this->backdropGet('node/' . $section->nid);
+    $settings = $this->backdropGetSettings();
+    $token = isset($settings['oa_files']['node_token']['undefined']) ? $settings['oa_files']['node_token']['undefined'] : '';
+    $this->assertTrue($token, 'The widget passes the folder token.');
+
+    $post = http_build_query(array('node' => array('name' => 'Folder A'), 'token' => 'wrong'));
+    $this->curlExec(array(CURLOPT_URL => url('api/oa/files-addmenu', array('absolute' => TRUE)), CURLOPT_POST => TRUE, CURLOPT_POSTFIELDS => $post));
+    $this->assertResponse(403, 'A wrong token is refused.');
+
+    $post = http_build_query(array('node' => array('name' => 'Folder A'), 'token' => $token));
+    $out = $this->curlExec(array(CURLOPT_URL => url('api/oa/files-addmenu', array('absolute' => TRUE)), CURLOPT_POST => TRUE, CURLOPT_POSTFIELDS => $post));
+    $this->assertResponse(200);
+    $json = backdrop_json_decode($out);
+    $this->assertTrue(!empty($json['id']), 'The callback returns the new document id.');
+    $folder = node_load($json['id'], NULL, TRUE);
+    $this->assertEqual($folder->title, 'Folder A');
+    $this->assertEqual($folder->type, 'oa_wiki_page');
+    $this->assertEqual($folder->{OA_SPACE_FIELD}[LANGUAGE_NONE][0]['target_id'], $this->space->nid, 'The folder is in the space.');
+  }
+
+}

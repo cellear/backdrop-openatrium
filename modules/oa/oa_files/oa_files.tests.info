@@ -1,0 +1,5 @@
+[oa_filesWeb]
+name = Files
+description = files.feature: single-file documents open the file, attachment lists, private files; the Files section and its treeview.
+group = OA - Files
+file = tests/oa_filesWeb.test

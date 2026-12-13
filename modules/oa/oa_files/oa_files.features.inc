@@ -2,14 +2,19 @@
 /**
  * @file
  * oa_files.features.inc
+ *
+ * Backdrop: Features is gone; these are the plain hooks it generated.
  */
 
 /**
  * Implements hook_default_command_button().
+ *
+ * command_buttons creates the button on module enable
+ * (command_buttons_defaults_rebuild() accepts the D7 entity_import() JSON).
  */
 function oa_files_default_command_button() {
   $items = array();
-  $items['add_file'] = entity_import('command_button', '{
+  $items['add_file'] = '{
     "bundle" : "button",
     "name" : "add_file",
     "title" : "Add File",
@@ -19,7 +24,7 @@ function oa_files_default_command_button() {
       ]
     },
     "field_link_icon" : { "und" : [ { "value" : "icon-upload" } ] }
-  }');
+  }';
   return $items;
 }
 
@@ -28,9 +33,6 @@ function oa_files_default_command_button() {
  */
 function oa_files_ctools_plugin_api($module = NULL, $api = NULL) {
   if ($module == "panelizer" && $api == "panelizer") {
-    return array("version" => "1");
-  }
-  if ($module == "strongarm" && $api == "strongarm") {
     return array("version" => "1");
   }
 }
