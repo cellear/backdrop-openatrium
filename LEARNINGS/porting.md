@@ -217,3 +217,10 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: Running backdrop-panopoly's test-site.sh next to this repo's
   sites: its DB names (backdrop, bdtest) are hard-coded, so a copy with other
   DB names plus SITE_A/SITE_B/PORT_A/PORT_B overrides is needed.
+- 2026-12-13: Backdrop's `cache($bin)` strips a `cache_` prefix and reads the
+  class from setting `cache_class_<bin>`; `new BackdropDatabaseCache($bin)`
+  adds `cache_` itself. D7 code passing `'cache_foo'` to the class constructor
+  hits a nonexistent `cache_cache_foo` table and silently never caches (feeds).
+  Backdrop cache classes have no D7 `clear()`.
+- 2026-12-13: Backdrop's `user_save($account)` takes no `$edit` array; D7
+  `user_save($account, array('status' => 0))` silently does nothing.
