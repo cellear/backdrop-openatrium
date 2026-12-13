@@ -1,0 +1,10 @@
+name = Fasttoggle Comment
+description = Enables fast toggling of binary settings for comments.
+type = module
+backdrop = 1.x
+package = Administration
+configure = admin/config/system/fasttoggle
+dependencies[] = fasttoggle_node
+dependencies[] = comment
+version = 1.x-1.7.0
+project = fasttoggle

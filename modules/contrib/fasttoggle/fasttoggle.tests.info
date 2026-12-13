@@ -1,0 +1,5 @@
+[FasttoggleTestCase]
+name = Fasttoggle
+description = Settings, node and comment toggles (confirmation form and AJAX), access checks.
+group = Fasttoggle
+file = tests/fasttoggle.test
