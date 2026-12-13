@@ -66,7 +66,13 @@ class OgSubgroupsAccessFromDescendanceTestCase extends BackdropWebTestCase {
   }
 
   function setUp() {
-    parent::setUp('og_subgroups', 'entity_feature', 'og_access');
+    // Drupal 7 enabled Entity API's entity_feature test module for the
+    // "entity_test" entity type; og_subgroups_entity_test (tests/) is the
+    // Backdrop stand-in.
+    parent::setUp('og_subgroups', 'og_subgroups_entity_test', 'og_access');
+    // Drupal 7 ran this under the standard profile, which had an "article"
+    // node type; Backdrop's doesn't (it has "post"), so create it.
+    $this->backdropCreateContentType(array('type' => 'article', 'name' => 'Article'));
     // Add OG group field to the entity_test's "main" bundle.
     og_create_field(OG_GROUP_FIELD, 'entity_test', 'main');
     og_create_field(OG_USER_INHERITANCE_FIELD, 'entity_test', 'main');

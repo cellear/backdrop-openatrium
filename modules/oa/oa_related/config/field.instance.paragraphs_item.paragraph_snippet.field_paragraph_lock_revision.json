@@ -1,0 +1,43 @@
+{
+    "_config_name": "field.instance.paragraphs_item.paragraph_snippet.field_paragraph_lock_revision",
+    "bundle": "paragraph_snippet",
+    "default_value": [
+        {
+            "value": 0
+        }
+    ],
+    "deleted": 0,
+    "description": "If unchecked, it will always show the latest revision of the referenced content.",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "list",
+            "settings": [],
+            "type": "list_default",
+            "weight": 2
+        },
+        "paragraphs_editor_preview": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "paragraphs_item",
+    "field_name": "field_paragraph_lock_revision",
+    "label": "Lock revision",
+    "required": 0,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "options",
+        "settings": {
+            "display_label": 1
+        },
+        "type": "options_onoff",
+        "weight": 4
+    },
+    "default_value_function": null
+}

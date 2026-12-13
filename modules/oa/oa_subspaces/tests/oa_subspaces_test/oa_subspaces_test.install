@@ -1,0 +1,33 @@
+<?php
+/**
+ * @file
+ * Install hooks for oa_subspaces_test.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_subspaces_test_install() {
+  node_type_cache_reset();
+  field_info_cache_clear();
+  entity_property_info_cache_clear();
+  og_invalidate_cache();
+
+  // Drupal 7's oa_discussion app gave members "create" in spaces and groups.
+  // Backdrop's save_draft also needs update access to the new post before it
+  // shows "Publish" (see oa_core_node_access()), so members get OG's default
+  // own-content permissions for the type too, as og_list_permissions() lists
+  // them.
+  $perms = array(
+    'create oa_discussion_post content' => 1,
+    'update own oa_discussion_post content' => 1,
+    'delete own oa_discussion_post content' => 1,
+  );
+  foreach (array('oa_space', 'oa_group') as $bundle) {
+    foreach (og_roles('node', $bundle) as $rid => $name) {
+      if (in_array($name, array(OG_AUTHENTICATED_ROLE, OG_ADMINISTRATOR_ROLE))) {
+        og_role_change_permissions($rid, $perms);
+      }
+    }
+  }
+}

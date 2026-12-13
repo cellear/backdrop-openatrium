@@ -1,0 +1,5 @@
+[oa_cloneWeb]
+name = Subspaces and cloning
+description = Subspaces listed on their parent, subspace form, Space Blueprints that clone a Space, the Clone tab.
+group = OA - Clone
+file = tests/oa_cloneWeb.test

@@ -1,0 +1,39 @@
+<?php
+/**
+ * @file
+ * Tests for oa_markdown (no Drupal 7 tests or acceptance features).
+ */
+
+/**
+ * Tests the Markdown text format.
+ */
+class OaMarkdownTestCase extends BackdropWebTestCase {
+  // scripts/test-site.sh runs a class on the openatrium site only if its own
+  // file sets the profile.
+  protected $profile = 'openatrium';
+
+  /**
+   * The format exists, administrators may use it and it renders Markdown.
+   */
+  public function testMarkdownFormat() {
+    $format = filter_format_load('markdown');
+    $this->assertTrue($format && $format->status, 'The Markdown format is installed.');
+    $this->assertEqual($format->name, 'Markdown');
+    $this->assertTrue(isset($format->filters['filter_markdown']) && $format->filters['filter_markdown']->status, 'The Markdown filter is enabled in the format.');
+
+    $role = user_role_load('administrator');
+    $this->assertTrue(in_array('use text format markdown', $role->permissions), 'Administrators may use the Markdown format.');
+
+    $html = check_markup("# Heading\n\nSome *emphasis* and a [link](http://example.com).", 'markdown');
+    $this->assertTrue(strpos($html, '<h1') !== FALSE && strpos($html, 'Heading</h1>') !== FALSE, 'A Markdown heading becomes <h1>.');
+    $this->assertTrue(strpos($html, '<em>emphasis</em>') !== FALSE, 'Markdown emphasis becomes <em>.');
+    $this->assertTrue(strpos($html, '<a href="http://example.com">link</a>') !== FALSE, 'A Markdown link becomes <a>.');
+
+    // An administrator can pick it on a node form.
+    $admin = $this->backdropCreateUser(array('create panopoly_page content', 'use text format markdown', 'access content'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('node/add/panopoly-page');
+    $this->assertRaw('value="markdown"', 'The Markdown format is offered on the node form.');
+  }
+
+}

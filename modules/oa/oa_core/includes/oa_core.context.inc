@@ -22,6 +22,10 @@ function oa_core_og_context_negotiation_info() {
  */
 function oa_core_context_handler_url() {
   $item = menu_get_item();
+  // No router item on a 404 page.
+  if (empty($item['path'])) {
+    return;
+  }
   if (strpos($item['path'], 'node/add/') === 0 && !empty($item['map'][2])) {
     $node_type = str_replace('-', '_', $item['map'][2]);
   }

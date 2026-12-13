@@ -1,0 +1,40 @@
+{
+    "_config_name": "conditional_field.taxonomy_term.space_type.field_oa_clone_space.settings",
+    "type": "taxonomy_term.space_type.field_oa_clone_space",
+    "label": "Conditionals for Field field_oa_clone_space - Entity taxonomy_term; Bundle space_type",
+    "7d0b9a33-2f3c-4f0e-9b6a-0c1f6f3a9e21": {
+        "dependee": "field_oa_clone_enabled",
+        "options": {
+            "state": "visible",
+            "condition": "value",
+            "grouping": "AND",
+            "effect": "show",
+            "effect_options": [],
+            "element_view": {
+                "1": 1,
+                "2": 2
+            },
+            "element_view_per_role": 0,
+            "element_view_roles": [],
+            "element_edit": {
+                "1": 1
+            },
+            "element_edit_per_role": 0,
+            "element_edit_roles": [],
+            "selector": "",
+            "values_set": 1,
+            "value": [
+                {
+                    "value": 1
+                }
+            ],
+            "values": [],
+            "value_form": [
+                {
+                    "value": 1
+                }
+            ]
+        },
+        "id": "7d0b9a33-2f3c-4f0e-9b6a-0c1f6f3a9e21"
+    }
+}

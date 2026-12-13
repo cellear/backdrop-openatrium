@@ -192,6 +192,8 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: The vendored paragraphs module queries the DB in
   `hook_requirements('install')`, which fatals during profile install; it is
   not in the openatrium profile until oa_related (P3) deals with it.
+  (Fixed in P3 task 13: the check now skips the `install` phase; see
+  modules/contrib/paragraphs/PORTING.md.)
 - 2026-12-13: scripts/test-site.sh routes a class to site A only if the
   class's own file contains `profile = 'openatrium'`; a shared base class
   isn't enough.
@@ -341,6 +343,35 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13 (oa_toolbar): CTools role access rules in D7 exports use
   numeric rids (2 = authenticated); Backdrop's ported role plugin compares
   role machine names, so change them to `authenticated`.
+- 2026-12-13 (oa_archive): a saved flag config wins over
+  `hook_flag_default_flags_alter()`, so a module that changes another
+  module's default flag (D7 Features Override) must also rewrite
+  `flag.flag.<name>` in its hook_install(). Same for config views: D7
+  `hook_views_default_views_alter()` becomes a config rewrite.
+- 2026-12-13 (oa_archive): `batch_set()` from a flag hook only runs when the
+  flag came from a form (the confirm link type). Flagging from code or a
+  toggle link leaves the batch unprocessed (D7 too); do the work directly
+  there.
+- 2026-12-13 (oa_related): Backdrop paragraphs render with their own
+  `paragraphs_item` theme hook, not Entity API's `entity`: D7
+  `hook_preprocess_entity()` for paragraphs becomes
+  `hook_preprocess_paragraphs_item()`, and templates print
+  `implode(' ', $classes_array)` and `backdrop_attributes($attributes)`.
+- 2026-12-13 (oa_related): Features Template (field instances per content
+  type) ports as a sync function that creates/deletes instances from the
+  same template, run on install, `hook_modules_enabled()`,
+  `hook_node_type_insert()` and the settings submit.
+- 2026-12-13 (oa_related): `backdropPostAJAX()` with an array trigger finds
+  the button by its HTML `value`; pass the button name alone when a theme
+  changed the value (oa_related shows icons). Wrap it in
+  `libxml_use_internal_errors(TRUE)` when the response has HTML5 tags
+  (paragraphs' `<details>`, `<svg>`), or DOMDocument warnings count as test
+  exceptions.
+- 2026-12-13: `menu_get_item()` returns FALSE on 404 pages; OG context
+  providers that read `$item['path']` (oa_core's URL provider,
+  og_session_context) warned there. Guard with `empty($item['path'])`.
+- 2026-12-13: `oa_core_get_groups_by_parent(..., $subspaces = TRUE)`
+  includes the parent nid itself in its result (D7 too).
 - 2026-12-13 (oa_comment): Backdrop's `comment_form()` always takes a Comment
   entity argument; D7 code that passes NULL and sets `$form_state['comment']`
   (CTools modal reply callbacks) must build one with
@@ -418,6 +449,13 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   Backdrop cache classes have no D7 `clear()`.
 - 2026-12-13: Backdrop's `user_save($account)` takes no `$edit` array; D7
   `user_save($account, array('status' => 0))` silently does nothing.
+- 2026-12-13 (oa_related): `og_get_group_audience_fields()` caches per
+  bundle in a static that nothing resets when an audience field is added.
+  A hook that asks OG about a new node type during `node_type_save()`
+  (before og_group_ref is attached) leaves "no audience fields" cached;
+  Entity Plus then builds property info without
+  `og_group_ref__og_membership` and saving such nodes throws "Unknown data
+  property". Reset that static after the check.
 - 2026-12-13 (oa_discussion): CTools' comment form / comment wrapper panes
   passed a stdClass comment; Backdrop's comment form needs a `Comment`
   entity (fixed in backdrop-panopoly PR 71). Panelizer pages with "New
@@ -484,3 +522,22 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   the section type only through the section form's JS, so tests that create
   sections by API must set `$node->panelizer['page_manager']` themselves (as
   the Behat FeatureContext does).
+- 2026-12-13 (oa_subspaces): og_subgroups caches parents/children per group
+  (static + cache table) and cleared them on membership changes only for the
+  configured `og_subgroups_default_fields_<type>` fields; with none
+  configured, lookups follow every audience field but caches went stale. Now
+  cleared for any group-in-group membership.
+- 2026-12-13 (og_subgroups test): Drupal 7 SimpleTest's default profile was
+  `standard` (with an `article` type); Backdrop's is `testing`, and its
+  standard profile has `post`, not `article`. D7 tests that use article need
+  `backdropCreateContentType(array('type' => 'article'))`. D7 Entity API's
+  `entity_feature` test entity (`entity_test`, keys pid/name, bundle main) is
+  stood in by `og_subgroups/tests/og_subgroups_entity_test`.
+- 2026-12-13 (oa_clone): `backdropCreateNode()` creates nodes with comments
+  open whatever the type says; on Panels node pages ctools'
+  node_comment_wrapper then builds the comment form with a stdClass comment
+  and Backdrop's comment_form() warns. Pass `'comment' => COMMENT_NODE_HIDDEN`
+  for space/section nodes in tests.
+- 2026-12-13 (oa_clone): OA activity messages are created in a shutdown
+  function; tests (and Behat steps that create content in code) must call
+  `oa_messages_shutdown_send_messages()` before checking the river.

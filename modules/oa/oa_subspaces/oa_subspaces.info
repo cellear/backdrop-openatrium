@@ -1,0 +1,20 @@
+name = Open Atrium Subspaces
+description = Provides ability to add subspaces to spaces and inherit membership.
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.37.0-dev
+stylesheets[screen][] = oa-subspaces.css
+
+; Drupal 7 dependencies mapped to Backdrop: features and strongarm are
+; replaced by config/ and hook_install(); list and options are core;
+; field_group is part of the profile.
+dependencies[] = ctools
+dependencies[] = entityreference
+dependencies[] = field_group
+dependencies[] = list
+dependencies[] = oa_core
+dependencies[] = og
+dependencies[] = og_subgroups
+dependencies[] = og_ui
+dependencies[] = options

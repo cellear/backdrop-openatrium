@@ -1,0 +1,150 @@
+<?php
+/**
+ * @file
+ * Tests for oa_favorites (no Drupal 7 tests or acceptance features).
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+/**
+ * Tests favorite spaces.
+ */
+class OaFavoritesTestCase extends oa_coreBaseWebTest {
+  // scripts/test-site.sh runs a class on the openatrium site only if its own
+  // file sets the profile.
+  protected $profile = 'openatrium';
+
+  protected $member;
+  protected $spaceA;
+  protected $spaceB;
+  protected $privateSpace;
+
+  protected function setUp() {
+    parent::setUp();
+    $this->member = $this->backdropCreateUser(array('access content', 'flag favorite_space', 'unflag favorite_space'));
+    $this->spaceA = $this->createOaSpace(array('title' => 'Alpha space', 'uid' => 1));
+    $this->spaceB = $this->createOaSpace(array('title' => 'Beta space', 'uid' => 1));
+    $this->privateSpace = $this->createOaSpace(array(
+      'title' => 'Hidden space',
+      'uid' => 1,
+      'group_access' => array(LANGUAGE_NONE => array(array('value' => 1))),
+    ));
+    og_group('node', $this->spaceA, array('entity' => $this->member));
+    og_group('node', $this->spaceB, array('entity' => $this->member));
+    node_access_rebuild();
+  }
+
+  /**
+   * Flags as the given account, as the flag link would.
+   */
+  protected function flagAs($action, $nid, $account, $flag_name = 'favorite_space') {
+    $flag = flag_get_flag($flag_name);
+    return $flag->flag($action, $nid, $account, TRUE);
+  }
+
+  /**
+   * The default flag is installed as Drupal 7 exported it.
+   */
+  public function testFlagDefinition() {
+    $flag = flag_get_flag('favorite_space');
+    $this->assertTrue($flag, 'The favorite_space flag exists.');
+    $this->assertEqual($flag->title, 'Favorite Space');
+    $this->assertEqual(array_values(array_filter($flag->types)), array('oa_space'), 'The flag applies to spaces only.');
+    $this->assertFalse($flag->global, 'The flag is per user.');
+    $this->assertEqual($flag->flag_short, 'Mark as Favorite');
+    $this->assertEqual($flag->unflag_short, 'Remove as Favorite');
+    $this->assertTrue($flag->applies_to_entity_id($this->spaceA->nid), 'The flag applies to a space.');
+  }
+
+  /**
+   * oa_favorites_get_spaces() and oa_favorites_is_favorite_space().
+   */
+  public function testFavoriteSpacesList() {
+    $this->assertFalse(oa_favorites_is_favorite_space($this->member->uid, $this->spaceA->nid), 'No favorite before flagging.');
+    $this->flagAs('flag', $this->spaceA->nid, $this->member);
+    $this->assertTrue(oa_favorites_is_favorite_space($this->member->uid, $this->spaceA->nid), 'Flagged space is a favorite.');
+    $this->assertFalse(oa_favorites_is_favorite_space($this->member->uid, $this->spaceB->nid), 'Unflagged space is not a favorite.');
+
+    // A flagging of another flag isn't a favorite (Drupal 7 matched any flag).
+    $this->flagAs('flag', $this->spaceB->nid, user_load(1), 'trash');
+    $trash = db_query("SELECT COUNT(*) FROM {flagging} WHERE flag_name = 'trash' AND entity_id = :nid", array(':nid' => $this->spaceB->nid))->fetchField();
+    $this->assertEqual($trash, 1, 'Space B is flagged with another flag.');
+    $this->assertFalse(oa_favorites_is_favorite_space(1, $this->spaceB->nid), 'Another flag does not count as a favorite.');
+    $this->flagAs('unflag', $this->spaceB->nid, user_load(1), 'trash');
+
+    $items = oa_favorites_get_spaces($this->member);
+    $this->assertEqual($items['ids'], array($this->spaceA->nid), 'The list holds the favorited space.');
+    $this->assertEqual($items['titles'], array('Alpha space'));
+    $this->assertTrue(strpos($items['links'][0], 'href="' . url('node/' . $this->spaceA->nid) . '"') !== FALSE, 'The list links to the space.');
+
+    // The current space link is marked active.
+    $items = oa_favorites_get_spaces($this->member, $this->spaceA->nid);
+    $this->assertTrue(strpos($items['links'][0], 'active') !== FALSE, 'The current space is marked active.');
+
+    // Favorites are per user.
+    $other = $this->backdropCreateUser(array('access content'));
+    $items = oa_favorites_get_spaces($other);
+    $this->assertEqual($items['ids'], array(), 'Another user has no favorites.');
+
+    // Unflagging removes it.
+    $this->flagAs('unflag', $this->spaceA->nid, $this->member);
+    $items = oa_favorites_get_spaces($this->member);
+    $this->assertEqual($items['ids'], array(), 'Unfavorited space leaves the list.');
+  }
+
+  /**
+   * The list hides spaces the user can't see (node_access).
+   */
+  public function testFavoritesRespectAccess() {
+    // Favorite the private space while a member, then leave it.
+    og_group('node', $this->privateSpace, array('entity' => $this->member));
+    node_access_rebuild();
+    $this->flagAs('flag', $this->privateSpace->nid, $this->member);
+    $this->flagAs('flag', $this->spaceA->nid, $this->member);
+
+    $original_user = $GLOBALS['user'];
+    $GLOBALS['user'] = $this->member;
+    backdrop_static_reset('node_access');
+    $items = oa_favorites_get_spaces($this->member);
+    $this->assertEqual(count($items['ids']), 2, 'A member sees both favorites.');
+
+    og_ungroup('node', $this->privateSpace->nid, 'user', $this->member->uid);
+    backdrop_static_reset();
+    $items = oa_favorites_get_spaces($this->member);
+    $this->assertEqual($items['ids'], array($this->spaceA->nid), 'A private space the user left is hidden.');
+    $GLOBALS['user'] = $original_user;
+  }
+
+  /**
+   * The toolbar pane and the flag link markup.
+   */
+  public function testFavoritesPane() {
+    $this->flagAs('flag', $this->spaceA->nid, $this->member);
+    ctools_include('content');
+
+    $original_user = $GLOBALS['user'];
+    $GLOBALS['user'] = $this->member;
+    $block = ctools_content_render('oa_favorites_favorites_button', 'oa_favorites_favorites_button', array());
+    $GLOBALS['user'] = $original_user;
+    $this->assertTrue(!empty($block->content), 'The pane renders for a user with favorites.');
+    $this->assertTrue(strpos($block->content, 'Favorite Spaces') !== FALSE, 'The pane lists "Favorite Spaces".');
+    $this->assertTrue(strpos($block->content, 'Alpha space') !== FALSE, 'The pane lists the favorite space.');
+    $this->assertTrue(strpos($block->content, 'icon-star') !== FALSE, 'The pane shows the star button.');
+    $this->assertTrue(strpos($block->content, 'btn-inverse') !== FALSE, 'Without the modern toolbar style the button is inverse.');
+
+    // Anonymous users get nothing.
+    $GLOBALS['user'] = backdrop_anonymous_user();
+    $block = ctools_content_render('oa_favorites_favorites_button', 'oa_favorites_favorites_button', array());
+    $GLOBALS['user'] = $original_user;
+    $this->assertTrue(empty($block->content), 'The pane is empty for anonymous users.');
+
+    // The flag link gets the star icons (oa_favorites_preprocess_flag()).
+    $GLOBALS['user'] = $this->member;
+    $link = flag_create_link('favorite_space', $this->spaceB->nid);
+    $this->assertTrue(strpos($link, 'icon-star-empty') !== FALSE && strpos($link, 'Mark as Favorite') !== FALSE, 'An unflagged link shows the empty star.');
+    $link = flag_create_link('favorite_space', $this->spaceA->nid);
+    $this->assertTrue(strpos($link, '<i class="icon-star"></i>') !== FALSE && strpos($link, 'Remove as Favorite') !== FALSE, 'A flagged link shows the full star.');
+    $GLOBALS['user'] = $original_user;
+  }
+
+}

@@ -1,0 +1,74 @@
+<?php
+/**
+ * @file
+ * Stand-in for Drupal 7 Entity API's entity_feature test module.
+ *
+ * Drupal 7 og_subgroups' tests use the "entity_test" entity type from
+ * entity_feature (Entity API's tests): entity key pid, bundle key name,
+ * bundle "main". Backdrop's Entity Plus ships no such module, so this one
+ * provides the same entity type, saved through Entity Plus's controller so
+ * that entity_create() and entity_metadata_wrapper()->save() work as in D7.
+ */
+
+/**
+ * Implements hook_entity_info().
+ */
+function og_subgroups_entity_test_entity_info() {
+  return array(
+    'entity_test' => array(
+      'label' => t('Test entity'),
+      'entity class' => 'OgSubgroupsTestEntity',
+      'controller class' => 'EntityPlusController',
+      'base table' => 'og_subgroups_entity_test',
+      'fieldable' => TRUE,
+      'entity keys' => array(
+        'id' => 'pid',
+        'bundle' => 'name',
+      ),
+      'bundle keys' => array(
+        'bundle' => 'name',
+      ),
+      'bundles' => array(
+        'main' => array('label' => t('Main test type')),
+        'test' => array('label' => t('Test type')),
+      ),
+      'view modes' => array(),
+      'module' => 'og_subgroups_entity_test',
+    ),
+  );
+}
+
+/**
+ * Implements hook_entity_property_info().
+ */
+function og_subgroups_entity_test_entity_property_info() {
+  $info['entity_test']['properties'] = array(
+    'pid' => array(
+      'label' => t('ID'),
+      'type' => 'integer',
+      'schema field' => 'pid',
+    ),
+    'name' => array(
+      'label' => t('Type'),
+      'type' => 'token',
+      'schema field' => 'name',
+      'required' => TRUE,
+    ),
+    'uid' => array(
+      'label' => t('Owner'),
+      'type' => 'user',
+      'schema field' => 'uid',
+      'setter callback' => 'entity_plus_property_verbatim_set',
+    ),
+  );
+  return $info;
+}
+
+/**
+ * Implements hook_autoload_info().
+ */
+function og_subgroups_entity_test_autoload_info() {
+  return array(
+    'OgSubgroupsTestEntity' => 'og_subgroups_entity_test.entity.inc',
+  );
+}
