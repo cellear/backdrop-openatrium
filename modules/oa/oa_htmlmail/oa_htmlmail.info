@@ -1,0 +1,11 @@
+name = Open Atrium HTML Email
+description = Provides HTML Email for messages
+package = Open Atrium
+backdrop = 1.x
+type = module
+version = 1.x-2.1.0-dev
+
+; mailsystem: hook_install() sets the default mail system to HTMLMailSystem.
+dependencies[] = htmlmail
+dependencies[] = mailsystem
+dependencies[] = oa_messages
