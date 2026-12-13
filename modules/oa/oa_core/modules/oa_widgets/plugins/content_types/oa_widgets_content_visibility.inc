@@ -30,7 +30,7 @@ function oa_widgets_content_visibility_render($subtype, $conf, $args, $context =
 
   if (empty($conf['mode'])) {
     // Visibility block
-    if (!variable_get('oa_show_visibility_panel', TRUE)) {
+    if (!oa_widgets_setting('oa_show_visibility_panel')) {
       return;
     }
 
@@ -43,7 +43,7 @@ function oa_widgets_content_visibility_render($subtype, $conf, $args, $context =
   }
   else {
     // Visibility button
-    if (!variable_get('oa_show_visibility_toolbar', TRUE)) {
+    if (!oa_widgets_setting('oa_show_visibility_toolbar')) {
       return;
     }
 
@@ -71,7 +71,7 @@ function oa_widgets_content_visibility_edit_form($form, &$form_state) {
       'btn' => 'Button',
     ),
     '#title' => 'Mode',
-    '#default_value' => $conf['mode'],
+    '#default_value' => isset($conf['mode']) ? $conf['mode'] : '',
   );
 
   return $form;

@@ -8,7 +8,13 @@
  * Implements hook_preprocess_PANE().
  */
 function template_preprocess_pane_oa_tabs(&$vars) {
-  $tabs = menu_local_tabs();
+  // Backdrop port: menu_local_tabs() returns rendered HTML in Backdrop; build
+  // the D7 render array.
+  $tabs = array(
+    '#theme' => 'menu_local_tasks',
+    '#primary' => menu_primary_local_tasks(),
+    '#secondary' => menu_secondary_local_tasks(),
+  );
   if (!empty($vars['hide_primary'])) {
     unset($tabs['#primary']);
   }
@@ -43,26 +49,39 @@ function template_preprocess_pane_oa_action_links(&$variables) {
  * Implements hook_preprocess_PANE().
  */
 function template_preprocess_pane_oa_help(&$vars) {
-  $vars['help'] = menu_get_active_help();
+  // Backdrop port: Backdrop has no menu_get_active_help(); hook_help() text
+  // is shown by Layout's help block, so it is left empty here (as in the
+  // Panels Everywhere port's pane_messages).
+  $vars['help'] = '';
 }
 
 /**
  * Implements hook_preprocess_PANE().
  */
-function template_process_pane_oa_title(&$vars) {
+function template_preprocess_pane_oa_title(&$vars) {
   $vars['title'] = theme('head_title');
 }
 
 /**
- * Implements hook_process_PANE().
+ * Implements hook_preprocess_PANE (D7: process)().
  */
-function template_process_pane_oa_breadcrumb(&$vars) {
-  $vars['breadcrumb'] = theme('breadcrumb', array('breadcrumb' => drupal_get_breadcrumb()));
+function template_preprocess_pane_oa_breadcrumb(&$vars) {
+  $vars['breadcrumb'] = theme('breadcrumb', array('breadcrumb' => backdrop_get_breadcrumb()));
 }
 
 /**
- * Implements hook_process_PANE().
+ * Implements hook_preprocess_PANE (D7: process)().
  */
-function template_process_pane_oa_messages(&$vars) {
+function template_preprocess_pane_oa_messages(&$vars) {
   $vars['messages'] = theme('status_messages');
+}
+
+/**
+ * Implements hook_preprocess_PANE().
+ *
+ * Backdrop port: the site header pane (see
+ * oa_site_layout_default_page_manager_handlers_alter()).
+ */
+function template_preprocess_pane_oa_site_header(&$vars) {
+  $vars['header'] = system_header_block(array());
 }

@@ -1,0 +1,36 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.command_buttons.field_use_dropdowns",
+    "bundle": "command_buttons",
+    "default_value": [
+        {
+            "value": 0
+        }
+    ],
+    "description": "If checked, buttons will be rendered as a dropdown menu.",
+    "display": {
+        "default": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 5
+        }
+    },
+    "entity_type": "fieldable_panels_pane",
+    "field_name": "field_use_dropdowns",
+    "label": "Use Dropdowns",
+    "required": 0,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "options",
+        "settings": {
+            "display_label": 1
+        },
+        "type": "options_onoff",
+        "weight": 6
+    },
+    "deleted": 0,
+    "default_value_function": null
+}

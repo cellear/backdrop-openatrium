@@ -7,6 +7,17 @@
 include_once 'oa_layouts.features.inc';
 
 /**
+ * Implements hook_config_info().
+ */
+function oa_layouts_config_info() {
+  $prefixes['oa_layouts.settings'] = array(
+    'label' => t('Open Atrium layout settings'),
+    'group' => t('Open Atrium'),
+  );
+  return $prefixes;
+}
+
+/**
  * Implements hook_ctools_plugin_directory().
  */
 function oa_layouts_ctools_plugin_directory($module, $plugin) {
@@ -16,39 +27,63 @@ function oa_layouts_ctools_plugin_directory($module, $plugin) {
 }
 
 /**
- * Implements hook_strongarm_alter().
+ * Implements hook_og_variables_info().
+ *
+ * Backdrop port of D7 hook_variable_info() (oa_layouts.variable.inc, in
+ * legacy/): the site-wide values are in oa_layouts.settings.
  */
-function oa_layouts_strongarm_alter(&$data) {
-  if (isset($data['variable_realm_list_og'])) {
-    // The assigned to settings.
-    if (!in_array('oa_layouts_minipanel_header', $data['variable_realm_list_og']->value)) {
-      $data['variable_realm_list_og']->value[] = 'oa_layouts_minipanel_header';
-    }
-    if (!in_array('oa_layouts_minipanel_footer', $data['variable_realm_list_og']->value)) {
-      $data['variable_realm_list_og']->value[] = 'oa_layouts_minipanel_footer';
-    }
-    if (!in_array('oa_layouts_layout_name', $data['variable_realm_list_og']->value)) {
-      $data['variable_realm_list_og']->value[] = 'oa_layouts_layout_name';
-    }
-  }
-}
-
-function oa_layouts_form_variable_realm_edit_variables_form_alter(&$form, $form_state) {
-  if (module_exists('panels_everywhere')) {
-    $form['variables']['oa_layouts']['#access'] = FALSE;
-  }
-  else {
-    $form['variables']['oa_site_layout']['#access'] = FALSE;
-  }
+function oa_layouts_og_variables_info() {
+  $variable = array();
+  $variable['oa_layouts_minipanel_header'] = array(
+    'type' => 'string',
+    'title' => t('Minipanel for Header'),
+    'default' => 'oa_toolbar_panel',
+    'description' => t("The machine name used for the page header mini panel."),
+    'config' => 'oa_layouts.settings',
+    'key' => 'minipanel_header',
+    'group' => 'oa_layouts',
+  );
+  $variable['oa_layouts_minipanel_footer'] = array(
+    'type' => 'string',
+    'title' => t('Minipanel for Footer'),
+    'default' => 'oa_footer_panel',
+    'description' => t("The machine name used for the page footer mini panel."),
+    'config' => 'oa_layouts.settings',
+    'key' => 'minipanel_footer',
+    'group' => 'oa_layouts',
+  );
+  $variable['oa_layouts_layout_name'] = array(
+    'type' => 'string',
+    'title' => t('Site layout name'),
+    'default' => '',
+    'description' => t("The human name for the site layout variant to be used in this space.
+      NOTE: This will override site layout selection rules."),
+    'config' => 'oa_layouts.settings',
+    'key' => 'layout_name',
+    'group' => 'oa_site_layout',
+  );
+  return $variable;
 }
 
 /**
- * Callback for settings form #after_build
- * Ensure variable.form.inc is loaded when submitting config form
+ * Implements hook_form_FORM_ID_alter() for og_variables_group_form.
+ *
+ * Backdrop port of D7's variable_realm_edit_variables_form alter: with Panels
+ * Everywhere the site layout choice applies, otherwise the header/footer mini
+ * panels do.
  */
-function oa_layouts_oa_settings_form_process($element, &$form_state) {
-  form_load_include($form_state, 'form.inc', 'variable');
-  return $element;
+function oa_layouts_form_og_variables_group_form_alter(&$form, &$form_state) {
+  if (module_exists('panels_everywhere')) {
+    $hide = array('oa_layouts_minipanel_header', 'oa_layouts_minipanel_footer');
+  }
+  else {
+    $hide = array('oa_layouts_layout_name');
+  }
+  foreach ($hide as $name) {
+    if (isset($form['variables'][$name])) {
+      $form['variables'][$name]['#access'] = FALSE;
+    }
+  }
 }
 
 /**
@@ -71,36 +106,40 @@ function oa_layouts_oa_core_add_panes() {
   );
 
   // Add Topics and Replies widgets to default user dashboard.
-  $info['user:user:default']['f34b9365-3769-4c85-9788-bbfa336fdcad'] = array(
-    'panel' => 'contentheader',
-    'type' => 'views_panes',
-    'subtype' => 'oa_comment_topics-comment_user_topics',
-    'configuration' => array(
-      'view_settings' => 'fields',
-      'header_type' => 'none',
-      'view_mode' => 'teaser',
-    ),
-    'style' => array(
-      'settings' => NULL,
-      'style' => 'oa_styles_oa_pane',
-    ),
-    'position' => 1.2,
-  );
-  $info['user:user:default']['c068286a-0523-45cb-9190-9cc350ad6845'] = array(
-    'panel' => 'contentheader',
-    'type' => 'views_panes',
-    'subtype' => 'oa_comment_topics-comment_user_topics_replied',
-    'configuration' => array(
-      'view_settings' => 'fields',
-      'header_type' => 'none',
-      'view_mode' => 'teaser',
-    ),
-    'style' => array(
-      'settings' => NULL,
-      'style' => 'oa_styles_oa_pane',
-    ),
-    'position' => 1.3,
-  );
+  // Backdrop port: only when oa_comment (P3 app), which provides the view,
+  // is enabled; D7 always shipped it.
+  if (module_exists('oa_comment')) {
+    $info['user:user:default']['f34b9365-3769-4c85-9788-bbfa336fdcad'] = array(
+      'panel' => 'contentheader',
+      'type' => 'views_panes',
+      'subtype' => 'oa_comment_topics-comment_user_topics',
+      'configuration' => array(
+        'view_settings' => 'fields',
+        'header_type' => 'none',
+        'view_mode' => 'teaser',
+      ),
+      'style' => array(
+        'settings' => NULL,
+        'style' => 'oa_styles_oa_pane',
+      ),
+      'position' => 1.2,
+    );
+    $info['user:user:default']['c068286a-0523-45cb-9190-9cc350ad6845'] = array(
+      'panel' => 'contentheader',
+      'type' => 'views_panes',
+      'subtype' => 'oa_comment_topics-comment_user_topics_replied',
+      'configuration' => array(
+        'view_settings' => 'fields',
+        'header_type' => 'none',
+        'view_mode' => 'teaser',
+      ),
+      'style' => array(
+        'settings' => NULL,
+        'style' => 'oa_styles_oa_pane',
+      ),
+      'position' => 1.3,
+    );
+  }
 
   return $info;
 }

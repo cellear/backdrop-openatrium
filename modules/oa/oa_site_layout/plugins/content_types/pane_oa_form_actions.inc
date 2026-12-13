@@ -75,8 +75,8 @@ function oa_site_layout_pane_oa_form_actions_content_type_render($subtype, $conf
   $options = array(
     'action_buttons' => implode(',', $button_ids),
   );
-  drupal_add_js(drupal_get_path('module', 'oa_site_layout') . '/oa_site_layout.js');
-  drupal_add_js(array('oa_site_layout' => $options), 'setting');
+  backdrop_add_js(backdrop_get_path('module', 'oa_site_layout') . '/oa_site_layout.js');
+  backdrop_add_js(array('oa_site_layout' => $options), 'setting');
 
   return $block;
 }

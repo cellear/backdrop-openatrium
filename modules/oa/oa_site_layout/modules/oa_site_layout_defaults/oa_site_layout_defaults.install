@@ -1,0 +1,27 @@
+<?php
+/**
+ * @file
+ * Install hooks for Open Atrium Site Layout Defaults.
+ */
+
+/**
+ * Implements hook_install().
+ *
+ * Backdrop port: D7 shipped these as strongarm variables
+ * (panels_everywhere_site_template_*) and a defaultconfig variable
+ * (oa_show_visibility_panel); see legacy/.
+ */
+function oa_site_layout_defaults_install() {
+  config('panels_everywhere.settings')
+    ->set('site_template_enabled', TRUE)
+    ->set('site_template_enabled_admin', FALSE)
+    ->set('site_template_per_theme', FALSE)
+    ->save();
+  config_set('oa_core.settings', 'oa_show_visibility_panel', FALSE);
+  // The site template variants are CTools defaults: make Page Manager and
+  // the Panels Everywhere route handler see them.
+  if (function_exists('ctools_export_load_object_reset')) {
+    ctools_export_load_object_reset('page_manager_handlers');
+  }
+  menu_rebuild();
+}

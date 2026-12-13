@@ -2,14 +2,89 @@
 /**
  * @file
  *
- * Contains the controller class for the OA Button entity.
+ * Contains the entity and controller classes for the command button entity.
+ *
+ * Backdrop port: D7 used Entity API's EntityAPIControllerExportable and the
+ * generic Entity class. On Backdrop the entity is a CommandButton object
+ * (core EntityInterface) and the controller extends core's
+ * EntityDatabaseStorageController, which already invokes the field and entity
+ * hooks on save/delete. Defaults from hook_default_command_button() are
+ * created by command_buttons_defaults_rebuild().
  */
+
+/**
+ * The command button entity.
+ */
+class CommandButton extends Entity {
+
+  public $bid;
+  public $bundle = 'button';
+  public $name = '';
+  public $module = 'command_buttons';
+  public $title = '';
+  public $created = 0;
+  public $changed = 0;
+  public $language = LANGUAGE_NONE;
+  public $status = 1;
+
+  /**
+   * Implements EntityInterface::id().
+   */
+  public function id() {
+    return isset($this->bid) ? $this->bid : NULL;
+  }
+
+  /**
+   * Implements EntityInterface::entityType().
+   */
+  public function entityType() {
+    return 'command_button';
+  }
+
+  /**
+   * Implements EntityInterface::bundle().
+   */
+  public function bundle() {
+    return $this->bundle;
+  }
+
+  /**
+   * Implements EntityInterface::label().
+   */
+  public function label() {
+    return $this->title;
+  }
+
+  /**
+   * Implements EntityInterface::uri().
+   */
+  public function uri() {
+    return array(
+      'path' => 'admin/structure/command-buttons/view/' . $this->bid,
+      'options' => array(),
+    );
+  }
+
+  /**
+   * Implements EntityInterface::access().
+   */
+  public function access($op, $account = NULL) {
+    return command_buttons_access($op, $this, $account);
+  }
+
+  /**
+   * Implements EntityInterface::createAccess().
+   */
+  public static function createAccess($bundle = NULL, $account = NULL) {
+    return command_buttons_access('create', $bundle, $account);
+  }
+
+}
 
 /**
  * Entity controller class.
  */
-class ButtonController extends EntityAPIControllerExportable {
-  public $entity;
+class ButtonController extends EntityDatabaseStorageController {
 
   public function access($op, $entity = NULL, $account = NULL) {
     if ($op !== 'create' && !$entity) {
@@ -17,183 +92,64 @@ class ButtonController extends EntityAPIControllerExportable {
     }
 
     // The administer permission is a blanket override.
-    if (user_access('administer command buttons')) {
+    if (user_access('administer command buttons', $account)) {
       return TRUE;
     }
 
     switch ($op) {
       case 'create':
-        return user_access('create button ' . $entity);
+        $bundle = is_object($entity) ? $entity->bundle : $entity;
+        return user_access('create button ' . $bundle, $account);
 
       case 'view':
         return TRUE;
 
       case 'update':
-        ctools_include('context');
-        return user_access('edit button ' . $entity->bundle);
+        return user_access('edit button ' . $entity->bundle, $account);
 
       case 'delete':
-        ctools_include('context');
-        return user_access('delete button ' . $entity->bundle);
+        return user_access('delete button ' . $entity->bundle, $account);
 
     }
 
     return FALSE;
   }
 
-  public function save($entity, DatabaseTransaction $transaction = NULL) {
-    $entity = (object) $entity;
-
-    // Determine if we will be inserting a new entity.
-    $entity->is_new = !(isset($entity->bid) && is_numeric($entity->bid));
-
-    $transaction = db_transaction();
-
+  /**
+   * Overrides EntityDatabaseStorageController::preSave().
+   */
+  protected function preSave(EntityInterface $entity) {
     // Set the timestamp fields.
     if (empty($entity->created)) {
       $entity->created = REQUEST_TIME;
     }
-
     $entity->changed = REQUEST_TIME;
+    if (empty($entity->language)) {
+      $entity->language = LANGUAGE_NONE;
+    }
+  }
 
-    field_attach_presave('command_button', $entity);
-    module_invoke_all('entity_presave', $entity, 'command_button');
-
+  /**
+   * Overrides EntityDatabaseStorageController::save().
+   *
+   * D7 returned the saved entity (callers such as command_buttons_save() and
+   * oa_buttons rely on it), or FALSE on failure.
+   */
+  public function save(EntityInterface $entity) {
     try {
-      if (!$entity->is_new) {
-        drupal_write_record('command_buttons', $entity, 'bid');
-        field_attach_update('command_button', $entity);
-        module_invoke_all('entity_update', $entity, 'command_button');
-      }
-      else {
-        drupal_write_record('command_buttons', $entity);
-        field_attach_insert('command_button', $entity);
-        module_invoke_all('entity_insert', $entity, 'command_button');
-      }
-
+      parent::save($entity);
       return $entity;
     }
     catch (Exception $e) {
-      $transaction->rollback();
       watchdog_exception('command_button', $e);
     }
-
     return FALSE;
   }
 
-  public function view($entities, $view_mode = 'full', $langcode = NULL, $page = NULL) {
-    if (!isset($langcode)) {
-      $langcode = $GLOBALS['language_content']->language;
-    }
-
-    // Ensure entities is an array.
-    if (!is_array($entities)) {
-      $entities = array($entities);
-    }
-
-    $build = array();
-
-    foreach ($entities as $entity) {
-      // Populate $entity->content with a render() array.
-      $this->buildContent($entity, $view_mode, $langcode);
-      // Allow modules to modify the structured button.
-      $type = 'command_button';
-      drupal_alter(array('command_buttons_view', 'entity_view'), $entity->content, $type);
-      $build[] = $entity->content;
-
-      // We don't need duplicate rendering info in $entity->content.
-      unset($entity->content);
-    }
-
-
-    return $build;
-  }
-
   /**
-   * Builds a structured array representing the button content.
-   *
-   * @param object $entity
-   *   A button entity.
-   * @param string $view_mode
-   *   View mode, e.g. 'full', 'teaser'...
-   * @param string $langcode
-   *   (optional) A language code to use for rendering. Defaults to the global
-   *   content language of the current request.
+   * Overrides EntityDatabaseStorageController::create().
    */
-  public function buildContent($entity, $view_mode = 'full', $langcode = NULL, $content = array()) {
-    if (!isset($langcode)) {
-      $langcode = $GLOBALS['language_content']->language;
-    }
-
-    // Remove previously built content, if exists.
-    $entity->content = array();
-
-    // Allow modules to change the view mode.
-    $context = array(
-      'entity_type' => 'command_button',
-      'entity' => $entity,
-      'langcode' => $langcode,
-    );
-    drupal_alter('entity_view_mode', $view_mode, $context);
-
-    // Build fields content.
-    field_attach_prepare_view('command_button', array($entity->bid => $entity), $view_mode, $langcode);
-    entity_prepare_view('command_button', array($entity->bid => $entity), $langcode);
-    $entity->content += field_attach_view('command_button', $entity, $view_mode, $langcode);
-
-    // Allow modules to make their own additions to the entity.
-    module_invoke_all('command_button_view', $entity, $view_mode, $langcode);
-    module_invoke_all('entity_view', $entity, 'command_button', $view_mode, $langcode);
-
-    // Make sure the current view mode is stored if no module has already
-    // populated the related key.
-    $entity->content += array('#view_mode' => $view_mode);
-  }
-
-  /**
-   * Deletes the entities then rebuilds defaults if needed.
-   *
-   * @param $ids
-   *  Can be an array of numeric BIDS, names, or combo as sutiable for load().
-   */
-  public function delete($ids, DatabaseTransaction $transaction = NULL) {
-    $transaction = db_transaction();
-    if (!empty($ids) && ($entities = command_buttons_load_multiple($ids, array()))) {
-      try {
-        foreach ($entities as $bid => $entity) {
-          // Call the entity-specific callback (if any):
-          module_invoke_all('entity_delete', $entity, 'command_button');
-          field_attach_delete('command_button', $entity);
-        }
-
-        // Delete after calling hooks so that they can query entity tables as needed.
-        db_delete('command_buttons')
-          ->condition('bid', array_keys($entities), 'IN')
-          ->execute();
-        // Clear the page and block and entity_load_multiple caches.
-        entity_get_controller('command_button')->resetCache();
-        foreach ($entities as $id => $entity) {
-          if (entity_has_status($this->entityType, $entity, ENTITY_IN_CODE)) {
-            entity_defaults_rebuild(array($this->entityType));
-            break;
-          }
-        }
-      }
-      catch (Exception $e) {
-        $transaction->rollback();
-        watchdog_exception('command_button', $e);
-        throw $e;
-      }
-    }
-  }
-
   public function create(array $values = array()) {
-    $entity = (object) array(
-      'bundle' => $values['bundle'],
-      'language' => LANGUAGE_NONE,
-      'is_new' => TRUE,
-    );
-
     // Ensure basic fields are defined.
     $values += array(
       'bundle' => 'button',
@@ -201,27 +157,37 @@ class ButtonController extends EntityAPIControllerExportable {
       'name' => '',
       'module' => 'command_buttons',
       'status' => 1,
+      'language' => LANGUAGE_NONE,
     );
-
-    // Apply the given values.
-    foreach ($values as $key => $value) {
-      $entity->$key = $value;
-    }
-
+    $entity = new CommandButton($values);
+    $entity->is_new = TRUE;
     return $entity;
   }
 
   /**
-   * Overridden to remove create/changed.
+   * Overrides EntityDatabaseStorageController::delete().
+   *
+   * Deleting a button that a module provides in code re-creates it, as with
+   * D7 Entity API exportables.
+   */
+  public function delete($ids) {
+    $entities = $ids ? $this->load($ids) : array();
+    parent::delete($ids);
+    foreach ($entities as $entity) {
+      if (isset($entity->module) && $entity->module != 'command_buttons' && module_exists($entity->module)) {
+        command_buttons_defaults_rebuild();
+        break;
+      }
+    }
+  }
+
+  /**
+   * Exports a button as JSON (D7 Entity API format, without timestamps).
    */
   public function export($entity, $prefix = '') {
     $vars = get_object_vars($entity);
-    unset($vars[$this->statusKey], $vars[$this->moduleKey], $vars['is_new']);
-    if ($this->nameKey != $this->idKey) {
-      unset($vars[$this->idKey]);
-    }
-    unset($vars['created']);
-    unset($vars['changed']);
-    return entity_var_json_export($vars, $prefix);
+    unset($vars['status'], $vars['module'], $vars['is_new'], $vars['bid'], $vars['created'], $vars['changed'], $vars['is_active_revision']);
+    return backdrop_json_encode($vars);
   }
+
 }

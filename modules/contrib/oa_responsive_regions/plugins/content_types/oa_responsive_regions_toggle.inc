@@ -26,9 +26,9 @@ $plugin = array(
  */
 function template_preprocess_oa_responsive_regions_toggle(&$vars) {
   $class = ($vars['mobile_only']) ? 'oa-responsive-mobile' : 'oa-responsive-desktop';
-  $vars['classes_array'][] = drupal_html_class($class);
+  $vars['classes'][] = backdrop_html_class($class);
   $class = 'oa-responsive-regions-toggle-' . $vars['position'];
-  $vars['classes_array'][] = drupal_html_class($class);
+  $vars['classes'][] = backdrop_html_class($class);
 }
 
 /**
@@ -39,7 +39,7 @@ function oa_responsive_regions_toggle_render($subtype, $conf, $args, $context = 
 
   if ($user->uid) {
     // Ensure the cookie library is loaded for non-anonymous users
-    drupal_add_library('system', 'jquery.cookie');
+    backdrop_add_library('system', 'jquery.cookie');
   }
 
   $regions = oa_responsive_regions_get_responsive_regions();
@@ -48,7 +48,8 @@ function oa_responsive_regions_toggle_render($subtype, $conf, $args, $context = 
     return FALSE;
   }
 
-  $vars['mobile_only'] = $regions[$position]['settings']['mobile_only'];
+  oa_responsive_regions_add_assets();
+  $vars['mobile_only'] = !empty($regions[$position]['settings']['mobile_only']);
   $vars['position'] = $position;
   $vars['icon'] = isset($conf['icon']) ? check_plain($conf['icon']) : 'icon-chevron-right';
   $vars['icon2'] = isset($conf['icon2']) ? check_plain($conf['icon2']) : 'icon-chevron-left';

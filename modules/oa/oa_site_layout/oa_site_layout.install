@@ -15,13 +15,15 @@ function oa_site_layout_install() {
  * Set default variables for panels everywhere
  */
 function _oa_site_layout_defaults() {
-  variable_set('panels_everywhere_head_title_include_name', FALSE);
-  variable_set('panels_everywhere_head_title_include_slogan', FALSE);
+  config('panels_everywhere.settings')
+    ->set('head_title_include_name', FALSE)
+    ->set('head_title_include_slogan', FALSE)
+    ->save();
 }
 
 /**
- * Remove site name from page titles
+ * Implements hook_update_last_removed().
  */
-function oa_site_layout_update_7201() {
-  _oa_site_layout_defaults();
+function oa_site_layout_update_last_removed() {
+  return 7201;
 }

@@ -1,0 +1,32 @@
+{
+    "_config_name": "field.instance.command_button.button.field_link_icon",
+    "bundle": "button",
+    "default_value": null,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 3
+        }
+    },
+    "entity_type": "command_button",
+    "field_name": "field_link_icon",
+    "label": "Link Icon",
+    "required": 0,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "options",
+        "settings": {
+            "apply_chosen": 0
+        },
+        "type": "options_buttons",
+        "weight": 4
+    },
+    "deleted": 0,
+    "default_value_function": null
+}

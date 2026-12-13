@@ -4,7 +4,21 @@
  * Code for the Open Atrium Command Buttons feature.
  */
 
-include_once 'command_buttons.features.inc';
+/**
+ * Implements hook_autoload_info().
+ */
+function command_buttons_autoload_info() {
+  return array(
+    'CommandButton' => 'includes/ButtonController.class.php',
+    'ButtonController' => 'includes/ButtonController.class.php',
+    'command_buttons_handler_argument_bundle' => 'plugins/views/command_buttons_handler_argument_bundle.inc',
+    'command_buttons_handler_field_bundle' => 'plugins/views/command_buttons_handler_field_bundle.inc',
+    'command_buttons_handler_field_delete_entity' => 'plugins/views/command_buttons_handler_field_delete_entity.inc',
+    'command_buttons_handler_field_edit_entity' => 'plugins/views/command_buttons_handler_field_edit_entity.inc',
+    'command_buttons_handler_field_view_entity' => 'plugins/views/command_buttons_handler_field_view_entity.inc',
+    'command_buttons_handler_filter_bundle' => 'plugins/views/command_buttons_handler_filter_bundle.inc',
+  );
+}
 
 /**
  * Implements hook_menu().
@@ -75,7 +89,7 @@ function command_buttons_menu() {
     'title' => 'Delete',
     'type' => MENU_LOCAL_TASK,
     'context' => MENU_CONTEXT_PAGE | MENU_CONTEXT_INLINE,
-    'page callback' => 'drupal_get_form',
+    'page callback' => 'backdrop_get_form',
     'page arguments' => array('command_buttons_entity_delete_form', 4),
     'access callback' => 'command_buttons_access',
     'access arguments' => array('delete', 4),
@@ -91,7 +105,7 @@ function command_buttons_menu() {
       'type' => MENU_LOCAL_TASK,
       'weight' => 100,
       'file' => 'devel.pages.inc',
-      'file path' => drupal_get_path('module', 'devel'),
+      'file path' => backdrop_get_path('module', 'devel'),
     );
 
     $items['admin/structure/command-buttons/view/%command_buttons/devel/load'] = array(
@@ -107,7 +121,7 @@ function command_buttons_menu() {
       'page arguments' => array('command_buttons', 4),
       'access arguments' => array('access devel information'),
       'file' => 'devel.pages.inc',
-      'file path' => drupal_get_path('module', 'devel'),
+      'file path' => backdrop_get_path('module', 'devel'),
       'type' => MENU_LOCAL_TASK,
       'weight' => 100,
     );
@@ -125,7 +139,7 @@ function command_buttons_entity_info_alter(&$entity_info) {
     'label' => t('Add Command List'),
     'pane category' => t('Custom'),
     'pane top level' => TRUE,
-    'pane icon' => drupal_get_path('module', 'panopoly_widgets') . '/images/icon_link.png',
+    'pane icon' => backdrop_get_path('module', 'panopoly_widgets') . '/images/icon_link.png',
     'admin' => array(
       'path' => 'admin/structure/fieldable-panels-panes/manage/%fieldable_panels_panes_type',
       'bundle argument' => 4,
@@ -139,21 +153,64 @@ function command_buttons_entity_info_alter(&$entity_info) {
  * Implements hook_modules_enabled().
  *
  * It's kind of strange that we initially add node command buttons here,
- * but we needed to wait for features to add the correct fields to our bundle
+ * but we needed to wait for the fields to be added to our bundle
  * and hook_modules_enabled happens late enough that we can safely save our
  * entities.
+ *
+ * Backdrop port: fields come from config/ (D7 reverted the features here if
+ * they were missing). Default buttons of newly enabled modules
+ * (hook_default_command_button()) are created here too.
  */
 function command_buttons_modules_enabled($modules) {
-  // check if fields exists, and if not, create them via features_revert
-  $instance = field_info_instance('command_button', 'field_command_link', 'button');
-  if (empty($instance)) {
-    features_revert(array('command_buttons' => array('field_instance', 'field_base')));
-  }
+  command_buttons_create_all_node_buttons();
+  command_buttons_defaults_rebuild();
+}
 
-  if (in_array('command_buttons', $modules)) {
-    $node_type = entity_get_info('node');
-    foreach ($node_type['bundles'] as $bundle => $definition) {
-      command_buttons_create_node_button($bundle, $definition['label']);
+/**
+ * Creates the node/add buttons of all node types that have none yet.
+ *
+ * Backdrop port: D7 did this only when command_buttons itself was enabled
+ * (and in update 7108), relying on hook_node_type_insert() for later types.
+ * Node types a module installs from config don't always reach that hook, so
+ * this runs whenever modules are enabled (and from hook_install()).
+ */
+function command_buttons_create_all_node_buttons() {
+  foreach (node_type_get_names() as $type => $label) {
+    command_buttons_create_node_button($type, $label);
+  }
+}
+
+/**
+ * Creates the buttons modules provide in code that don't exist yet.
+ *
+ * Stands in for Entity API's exportable defaults: implementations of
+ * hook_default_command_button() return buttons keyed by machine name, as
+ * CommandButton objects, arrays of values, or D7 entity_import() JSON.
+ * Buttons that already exist (by machine name) are left alone.
+ */
+function command_buttons_defaults_rebuild() {
+  foreach (module_implements('default_command_button') as $module) {
+    $items = module_invoke($module, 'default_command_button');
+    if (empty($items) || !is_array($items)) {
+      continue;
+    }
+    foreach ($items as $name => $item) {
+      if (is_string($item)) {
+        $item = backdrop_json_decode($item);
+      }
+      if (is_object($item)) {
+        $item = get_object_vars($item);
+      }
+      if (!is_array($item)) {
+        continue;
+      }
+      $item += array('name' => $name);
+      if (command_buttons_machine_name_exists($item['name'])) {
+        continue;
+      }
+      unset($item['bid'], $item['is_new']);
+      $item['module'] = $module;
+      command_buttons_save(command_buttons_create($item));
     }
   }
 }
@@ -199,7 +256,7 @@ function command_buttons_create_node_button($type, $label) {
 
 
   if (count($new_buttons)) {
-    drupal_alter('command_buttons_node_buttons', $new_buttons);
+    backdrop_alter('command_buttons_node_buttons', $new_buttons);
     // All buttons may have been removed, so check once again.
     if (count($new_buttons)) {
       foreach ($new_buttons as $new_button) {
@@ -213,10 +270,10 @@ function command_buttons_create_node_button($type, $label) {
  * Implements hook_node_type_delete().
  */
 function command_buttons_node_type_delete($info) {
-  if (command_buttons_machine_name_exists($info->name)) {
+  if (command_buttons_machine_name_exists($info->type)) {
     $bid = db_select('command_buttons', 'b')
             ->fields('b', array('bid'))
-            ->condition('name', $info->name)
+            ->condition('name', $info->type)
             ->execute()
             ->fetchField();
 
@@ -239,7 +296,7 @@ function command_buttons_type_load($type) {
 /**
  * Button entity loader.
  *
- * @see entity_load().
+ * @see entity_load_multiple().
  */
 function command_buttons_load($bid) {
   if (!is_numeric($bid)) {
@@ -259,7 +316,7 @@ function command_buttons_load($bid) {
  * @see entity_load_multiple().
  */
 function command_buttons_load_multiple($ids, $conditions = array(), $reset = FALSE) {
-  return entity_load('command_button', $ids, $conditions, $reset);
+  return entity_load_multiple('command_button', $ids, $conditions, $reset);
 }
 
 /**
@@ -273,8 +330,8 @@ function command_buttons_permission() {
     ),
   );
 
-  $entity_info = entity_get_info('command_button');
-  foreach ($entity_info['bundles'] as $bundle => $info) {
+  foreach (command_buttons_get_bundle_labels() as $bundle => $label) {
+    $info = array('label' => $label);
     $perms["create button $bundle"] = array(
       'title' => t('Create new %type', array('%type' => $info['label'])),
       'description' => t('Allows users to create new command buttons of bundle %type.', array('%type' => $info['label'])),
@@ -300,7 +357,7 @@ function command_buttons_entity_info() {
   $return = array(
     'command_button' => array(
       'label' => t('Command Button'),
-      'entity class' => 'Entity',
+      'entity class' => 'CommandButton',
       'controller class' => 'ButtonController',
       'module' => 'command_buttons',
       'base table' => 'command_buttons',
@@ -312,7 +369,6 @@ function command_buttons_entity_info() {
         'bundle' => 'bundle',
         'label' => 'title',
       ),
-      'view callback' => 'entity_metadata_view_single',
       'creation callback' => 'command_buttons_create',
       'access callback' => 'command_buttons_access',
       'save callback' => 'command_buttons_save',
@@ -342,14 +398,9 @@ function command_buttons_entity_info() {
           'custom settings' => FALSE,
         ),
       ),
+      'token type' => 'command_button',
     ),
   );
-
-  // Optional support for the entitycache module.
-  if (module_exists('entitycache')) {
-    $return['command_button']['field cache'] = FALSE;
-    $return['command_button']['entity cache'] = TRUE;
-  }
 
   return $return;
 }
@@ -359,8 +410,7 @@ function command_buttons_entity_info() {
 function command_buttons_field_extra_fields() {
   $extra = array();
 
-  $entity_info = entity_get_info('command_button');
-  foreach ($entity_info['bundles'] as $bundle => $info) {
+  foreach (array_keys(command_buttons_get_bundle_labels()) as $bundle) {
     $extra['command_button'][$bundle] = array(
       'form' => array(
         'title' => array(
@@ -388,7 +438,7 @@ function command_buttons_field_extra_fields() {
 function command_buttons_views_api() {
   return array(
     'api' => 3,
-    'path' => drupal_get_path('module', 'command_buttons') . '/plugins/views',
+    'path' => backdrop_get_path('module', 'command_buttons') . '/plugins/views',
   );
 }
 
@@ -404,15 +454,9 @@ function command_buttons_entities_list_page($type) {
  *
  * @see entity_view()
  */
-function command_buttons_view($entity, $view_mode = 'full', $langcode = LANGUAGE_NONE) {
-  return entity_get_controller('command_button')->view($entity, $view_mode, $langcode);
-}
-
-/**
- * This is just a passthrough for entityname_view().
- */
-function command_button_view($entity, $view_mode = 'full', $langcode) {
-  return command_buttons_view($entity, $view_mode, $langcode);
+function command_buttons_view($entity, $view_mode = 'full', $langcode = NULL) {
+  $build = entity_get_controller('command_button')->view(array($entity->bid => $entity), $view_mode, $langcode);
+  return isset($build['command_button']) ? $build['command_button'] : $build;
 }
 
 /**
@@ -421,6 +465,9 @@ function command_button_view($entity, $view_mode = 'full', $langcode) {
  * @see node_save()
  */
 function command_buttons_save($entity) {
+  if (!$entity instanceof CommandButton) {
+    $entity = command_buttons_create((array) $entity);
+  }
   return entity_get_controller('command_button')->save($entity);
 }
 
@@ -447,7 +494,7 @@ function command_buttons_delete_multiple($bids) {
  * Callback to create a new entity.
  */
 function command_buttons_create($values = array()) {
-  return entity_get_controller('command_button')->create($values);
+  return entity_get_controller('command_button')->create((array) $values);
 }
 
 /**
@@ -462,34 +509,29 @@ function command_buttons_access($op, $entity = NULL, $account = NULL) {
  */
 function command_buttons_entities_title($type) {
   $type = str_replace('-', '_', $type);
-  $entity_info = entity_get_info('command_buttons');
-
-  if (isset($entity_info['bundles'][$type])) {
-    return $entity_info['bundles'][$type]['label'];
-  }
+  $labels = command_buttons_get_bundle_labels();
+  return isset($labels[$type]) ? $labels[$type] : '';
 }
 
 /**
  * Get the safe human readable name of an entity bundle.
  */
 function command_buttons_get_bundle_label($bundle) {
-  $entity_info = entity_get_info('command_buttons');
-  if (empty($entity_info['bundles'][$bundle]['label'])) {
-    $output = t('Unknown bundle type');
-  }
-
-  return $entity_info['bundles'][$bundle]['label'];
+  $labels = command_buttons_get_bundle_labels();
+  return isset($labels[$bundle]) ? $labels[$bundle] : t('Unknown bundle type');
 }
 
 /**
  * Get an array of entity bundle names, suitable for an options form.
  */
 function command_buttons_get_bundle_labels() {
+  // Backdrop port: hook_permission() and hook_field_extra_fields() can run
+  // while entity info is being built, so read the bundles from
+  // hook_entity_info() directly instead of entity_get_info().
   $bundles = array();
-  $entity_info = entity_get_info('command_button');
-
-  foreach ($entity_info['bundles'] as $bundle => $info) {
-    $bundles[$bundle] = $info['label'];
+  $info = command_buttons_entity_info();
+  foreach ($info['command_button']['bundles'] as $bundle => $bundle_info) {
+    $bundles[$bundle] = $bundle_info['label'];
   }
 
   asort($bundles);
@@ -545,13 +587,7 @@ function command_buttons_entity_edit_form($form, &$form_state) {
     '#value' => $entity->language,
   );
 
-  $language = NULL;
-  if (function_exists('entity_language')) {
-    // entity_language() was added in Drupal 7.15.
-    $language = entity_language('command_button', $entity);
-  }
-
-  field_attach_form('command_button', $entity, $form, $form_state, $language);
+  field_attach_form('command_button', $entity, $form, $form_state, $entity->language);
 
   if (!empty($form_state['add submit'])) {
     $form['actions'] = array(
@@ -584,7 +620,7 @@ function command_buttons_entity_edit_form_submit($form, &$form_state) {
 
   $form_state['redirect'] = 'admin/structure/command-buttons/view/' . $entity->bid;
   if (!empty($form_state['add submit'])) {
-    drupal_set_message(t('The entity has been saved.'));
+    backdrop_set_message(t('The entity has been saved.'));
   }
 }
 
@@ -605,7 +641,13 @@ function command_buttons_entity_view($entity, $type, $view_mode, $langcode) {
 
     if (count($values)) {
       foreach ($values as $value) {
-        $commands[] = $value['entity'];
+        // Backdrop port: entityreference field items carry only target_id.
+        if (isset($value['entity'])) {
+          $commands[] = $value['entity'];
+        }
+        elseif (!empty($value['target_id']) && ($command = command_buttons_load($value['target_id']))) {
+          $commands[] = $command;
+        }
       }
     }
 
@@ -679,6 +721,7 @@ function command_buttons_render_buttons($commands, $classes, $source = array()) 
             continue;
           }
         }
+        $link += array('attributes' => array());
         $link['attributes']['class'] = !empty($classes['item_class']) ? $classes['item_class'] : array();
         $link['attributes']['class'] += array(' command-' . str_replace('-', '_', $command->name));
 
@@ -694,7 +737,7 @@ function command_buttons_render_buttons($commands, $classes, $source = array()) 
               $options['query'] = array('og_group_ref' => $command_link['id']);
             }
 
-            if (drupal_valid_path($path)) {
+            if (backdrop_valid_path($path)) {
 
               // If we don't have duplicate sections just display the default title.
               if (!$duplicates[$command_link['value']]) {
@@ -718,7 +761,7 @@ function command_buttons_render_buttons($commands, $classes, $source = array()) 
               }
 
               // handle query argument in the command button path
-              $options = array_merge_recursive($options, drupal_parse_url($path));
+              $options = array_merge_recursive($options, backdrop_parse_url($path));
               $path = $options['path'];
               // can't leave 'path' in url $options or the outbound url alter
               // in oa_domains gets messed up
@@ -737,9 +780,9 @@ function command_buttons_render_buttons($commands, $classes, $source = array()) 
     $vars['items'] = $items;
     $vars['icon'] = !empty($classes['icon_class']) ? check_plain($classes['icon_class']) : '';
     $vars['show_caret'] = isset($classes['show_caret']) ? $classes['show_caret'] : TRUE;
-    $vars['use_dropdowns'] = $classes['use_dropdowns'];
+    $vars['use_dropdowns'] = !empty($classes['use_dropdowns']);
     $vars['wrapper_class'] = implode(' ', $classes['wrapper_class']);
-    $vars['label'] = check_plain($classes['dropdown_label']);
+    $vars['label'] = isset($classes['dropdown_label']) ? check_plain($classes['dropdown_label']) : '';
     $vars['btn_title'] = isset($classes['btn_title']) ? check_plain($classes['btn_title']) : '';
     $vars['direction'] = isset($classes['direction']) ? $classes['direction'] : '';
     return theme('command_buttons', $vars);
@@ -754,7 +797,16 @@ function command_buttons_render_buttons($commands, $classes, $source = array()) 
 function command_buttons_theme() {
   return array(
     'command_buttons' => array(
-      'variables' => array('items' => array()),
+      'variables' => array(
+        'items' => array(),
+        'icon' => '',
+        'show_caret' => TRUE,
+        'use_dropdowns' => FALSE,
+        'wrapper_class' => '',
+        'label' => '',
+        'btn_title' => '',
+        'direction' => '',
+      ),
       'template' => 'command-buttons',
     ),
   );
@@ -773,6 +825,7 @@ function command_buttons_get_button_class($entity, $type, $view_mode, $langcode)
     'wrapper_class' => array('oa-buttons'),
   );
 
+  $classes = array();
   $style = field_get_items($type, $entity, 'field_button_style', $langcode);
 
   if (!empty($style[0]['value']) && $style[0]['value'] != 'other') {
@@ -788,7 +841,7 @@ function command_buttons_get_button_class($entity, $type, $view_mode, $langcode)
 
   $size = field_get_items($type, $entity, 'field_button_size', $langcode);
 
-  if (!empty($size[0]['value']) && $style[0]['value'] != 'default') {
+  if (!empty($size[0]['value']) && (empty($style[0]['value']) || $style[0]['value'] != 'default')) {
     $classes[] = $size[0]['value'];
   }
 
@@ -814,7 +867,6 @@ function command_buttons_get_button_class($entity, $type, $view_mode, $langcode)
  */
 function command_buttons_form_command_buttons_entity_edit_form_alter(&$form, &$form_state, $form_id) {
   if (!empty($form['field_command_link'])) {
-    $entity_info = entity_get_info('command_button');
 
      // Add token module replacements fields.
     $form['tokens'] = array(
@@ -828,13 +880,13 @@ function command_buttons_form_command_buttons_entity_edit_form_alter(&$form, &$f
 
     $form['tokens']['help'] = array(
       '#theme' => 'token_tree',
-      '#token_types' => array($entity_info['token type']),
+      '#token_types' => array('command_button'),
       '#global_types' => TRUE,
       '#click_insert' => TRUE,
     );
 
     if (isset($form['field_link_icon'])) {
-      foreach ($form['field_link_icon'][LANGUAGE_NONE]['#options'] as $key => $option) {
+      foreach ((array) $form['field_link_icon'][LANGUAGE_NONE]['#options'] as $key => $option) {
         if ($key != '_none') {
           $form['field_link_icon'][LANGUAGE_NONE]['#options'][$key] = "<i class='" . $option . "'></i> " . $option;
         }

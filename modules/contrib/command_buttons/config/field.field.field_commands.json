@@ -1,0 +1,33 @@
+{
+    "_config_name": "field.field.field_commands",
+    "cardinality": -1,
+    "field_name": "field_commands",
+    "locked": 0,
+    "module": "entityreference",
+    "settings": {
+        "handler": "base",
+        "handler_settings": {
+            "behaviors": {
+                "views-select-list": {
+                    "status": 0
+                }
+            },
+            "sort": {
+                "type": "none"
+            },
+            "target_bundles": []
+        },
+        "target_type": "command_button"
+    },
+    "translatable": 0,
+    "type": "entityreference",
+    "active": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

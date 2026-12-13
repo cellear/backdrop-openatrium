@@ -26,12 +26,14 @@ function oa_widgets_oa_settings_form(&$form_state) {
   $form['oa_show_visibility_panel'] = array(
     '#type' => 'checkbox',
     '#title' => 'Show visibility panel widget',
-    '#default_value' => variable_get('oa_show_visibility_panel', TRUE),
+    '#default_value' => oa_widgets_setting('oa_show_visibility_panel'),
+    '#config' => 'oa_core.settings',
   );
   $form['oa_show_visibility_toolbar'] = array(
     '#type' => 'checkbox',
     '#title' => 'Show visibility in toolbar',
-    '#default_value' => variable_get('oa_show_visibility_toolbar', TRUE),
+    '#default_value' => oa_widgets_setting('oa_show_visibility_toolbar'),
+    '#config' => 'oa_core.settings',
   );
 
   $forms[] = array(
@@ -41,3 +43,14 @@ function oa_widgets_oa_settings_form(&$form_state) {
   return $forms;
 }
 
+
+/**
+ * Returns an oa_widgets setting from oa_core.settings (default TRUE).
+ *
+ * Backdrop port: D7 kept these in variables oa_show_visibility_panel and
+ * oa_show_visibility_toolbar.
+ */
+function oa_widgets_setting($name) {
+  $value = config_get('oa_core.settings', $name);
+  return isset($value) ? (bool) $value : TRUE;
+}

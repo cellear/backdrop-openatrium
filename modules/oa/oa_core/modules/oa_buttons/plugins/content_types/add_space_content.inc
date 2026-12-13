@@ -36,7 +36,7 @@ function oa_buttons_add_space_content_render($subtype, $conf, $args, $context) {
     $btn_title = isset($conf['btn_title']) ? $conf['btn_title'] : t('Create Content');
     $buttons = oa_buttons_get_command_buttons($node);
     if (count($buttons)) {
-      drupal_alter('oa_space_buttons', $buttons);
+      backdrop_alter('oa_space_buttons', $buttons);
       $command_buttons = array();
       $node_types = array_flip(node_type_get_names());
       // Iterate over each of the buttons.

@@ -31,6 +31,8 @@ function theme_oa_responsive_regions_render_region($variables) {
   $panes = $variables['panes'];
   $settings = $variables['settings'];
 
+  oa_responsive_regions_add_assets();
+  $settings += array('position' => '', 'css_classes' => '', 'mobile_only' => FALSE, 'expand_always' => FALSE, 'fixed' => FALSE);
   $output = theme('oa_responsive_region', array('panes' => $panes, 'settings' => $settings));
   if (!empty($settings['fixed']) && $settings['expand_always']) {
     // When using a fixed top toolbar, duplicate the toolbar with a hidden version to handle the body offset
@@ -49,22 +51,22 @@ function template_preprocess_oa_responsive_region(&$vars) {
   $settings = $vars['settings'];
   if (!empty($settings['hidden'])) {
     // remove oa-responsive-region class from hidden div
-    unset($vars['classes_array'][0]);
-    $vars['classes_array'][] = drupal_html_class('oa-hidden');
+    $vars['classes'] = array_diff($vars['classes'], array('oa-responsive-region'));
+    $vars['classes'][] = backdrop_html_class('oa-hidden');
   }
   else {
     $class = !empty($settings['mobile_only']) ? 'oa-responsive-mobile' : 'oa-responsive-desktop';
-    $vars['classes_array'][] = drupal_html_class($class);
+    $vars['classes'][] = backdrop_html_class($class);
     $class = in_array($settings['position'], array('center', 'fluid')) ? 'oa-responsive-primary' : 'oa-responsive-region-' . $vars['settings']['position'];
-    $vars['classes_array'][] = drupal_html_class($class);
+    $vars['classes'][] = backdrop_html_class($class);
     if ($settings['position'] == 'fluid') {
-      $vars['classes_array'][] = drupal_html_class('oa-responsive-fluid');
+      $vars['classes'][] = backdrop_html_class('oa-responsive-fluid');
     }
     if (!empty($settings['fixed'])) {
-      $vars['classes_array'][] = drupal_html_class('oa-responsive-fixed');
+      $vars['classes'][] = backdrop_html_class('oa-responsive-fixed');
     }
     if (!empty($settings['expand_always'])) {
-      $vars['classes_array'][] = drupal_html_class('oa-responsive-expand');
+      $vars['classes'][] = backdrop_html_class('oa-responsive-expand');
     }
   }
 }

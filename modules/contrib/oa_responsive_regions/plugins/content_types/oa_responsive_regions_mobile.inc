@@ -33,6 +33,7 @@ function oa_responsive_regions_mobile_render($subtype, $conf, $args, $context = 
 
   $block = new stdClass();
   $block->title = '';
+  oa_responsive_regions_add_assets();
   $block->content = theme('oa_responsive_regions_mobile', $vars);
 
   return $block;

@@ -12,27 +12,43 @@ function oa_widgets_theme() {
   return array(
     'oa_widgets_content_visibility' => array(
       'template'  => 'oa-widgets-content-visibility',
-      'arguments' => array(
+      'variables' => array(
         'public' => NULL,
+        'published' => TRUE,
+        'archived' => FALSE,
+        'title' => '',
+        'accessors' => array(),
+        'space_public_in_private' => FALSE,
+        'oa_toolbar_btn_class' => '',
+        'direction' => '',
         'links'  => array(),
       ),
-      'path' => drupal_get_path('module', 'oa_widgets') . '/templates',
+      'path' => backdrop_get_path('module', 'oa_widgets') . '/templates',
     ),
     'oa_widgets_user_profile' => array(
       'template'  => 'oa-widgets-user-profile',
-      'arguments' => array(
-        'public' => NULL,
+      'variables' => array(
+        'picture' => '',
+        'realname' => '',
+        'name' => '',
         'links'  => array(),
       ),
-      'path' => drupal_get_path('module', 'oa_widgets') . '/templates',
+      'path' => backdrop_get_path('module', 'oa_widgets') . '/templates',
     ),
     'oa_widgets_visibility_toolbar' => array(
       'template'  => 'oa-widgets-visibility-toolbar',
-      'arguments' => array(
+      'variables' => array(
         'public' => NULL,
+        'published' => TRUE,
+        'archived' => FALSE,
+        'title' => '',
+        'accessors' => array(),
+        'space_public_in_private' => FALSE,
+        'oa_toolbar_btn_class' => '',
+        'direction' => '',
         'links'  => array(),
       ),
-      'path' => drupal_get_path('module', 'oa_widgets') . '/templates',
+      'path' => backdrop_get_path('module', 'oa_widgets') . '/templates',
     ),
   );
 }

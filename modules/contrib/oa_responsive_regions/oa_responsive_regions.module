@@ -14,15 +14,16 @@ function oa_responsive_regions_ctools_plugin_directory($owner, $plugin_type) {
 }
 
 /**
- * Implements hook_page_build().
+ * Adds the module's CSS and JS.
+ *
+ * Backdrop port: D7 added them from hook_page_build() (no Backdrop
+ * equivalent) when the current page had responsive regions. They are now
+ * added when a responsive region or toggle is rendered.
  */
-function oa_responsive_regions_page_build(&$page) {
-  if ($responsive_regions = oa_responsive_regions_get_responsive_regions()) {
-    // Add module js if we have responsive regions on current page.
-    $path = drupal_get_path('module', 'oa_responsive_regions');
-    drupal_add_css($path . '/css/oa_responsive_regions.css');
-    drupal_add_js($path . '/js/oa_responsive_regions.js');
-  }
+function oa_responsive_regions_add_assets() {
+  $path = backdrop_get_path('module', 'oa_responsive_regions');
+  backdrop_add_css($path . '/css/oa_responsive_regions.css');
+  backdrop_add_js($path . '/js/oa_responsive_regions.js');
 }
 
 function oa_responsive_regions_get_responsive_regions() {
@@ -30,11 +31,11 @@ function oa_responsive_regions_get_responsive_regions() {
   if (module_exists('page_manager') && $page = page_manager_get_current_page()) {
     $responsive_regions = _oa_responsive_regions_get_page_responsive_regions($page);
   }
-  if (module_exists('panels_everywhere') && $page = _oa_responsive_regions_panels_everywhere_page()) {
+  if (module_exists('panels_everywhere') && module_exists('page_manager') && $page = _oa_responsive_regions_panels_everywhere_page()) {
     $responsive_regions += _oa_responsive_regions_get_page_responsive_regions($page);
   }
   // Allow other modules to alter responsive regions.
-  drupal_alter('oa_responsive_regions', $responsive_regions);
+  backdrop_alter('oa_responsive_regions', $responsive_regions);
 
   return $responsive_regions;
 }
@@ -43,14 +44,15 @@ function oa_responsive_regions_get_responsive_regions() {
  * Implements hook_theme().
  */
 function oa_responsive_regions_theme() {
-  $path = drupal_get_path('module', 'oa_responsive_regions') . '/templates';
+  $path = backdrop_get_path('module', 'oa_responsive_regions') . '/templates';
   return array(
     'oa_responsive_regions_toggle' => array(
-      'variables' => array('position' => '', 'icon' => ''),
+      'variables' => array('position' => '', 'icon' => '', 'icon2' => '', 'btn_class' => '', 'mobile_only' => FALSE),
       'path' => $path,
       'template' => 'oa-responsive-regions-toggle',
     ),
     'oa_responsive_regions_mobile' => array(
+      'variables' => array('menuid' => '', 'breakpoints' => 'sm', 'icon' => 'fa fa-bars', 'btn_class' => ''),
       'path' => $path,
       'template' => 'oa-responsive-regions-mobile',
     ),
@@ -72,7 +74,7 @@ function _oa_responsive_regions_get_positions() {
   );
 
   // Allow other modules to alter the positions
-  drupal_alter('oa_responsive_regions_positions', $positions);
+  backdrop_alter('oa_responsive_regions_positions', $positions);
 
   return $positions;
 }
@@ -86,13 +88,16 @@ function _oa_responsive_regions_get_page_responsive_regions($page) {
   $handler = $page['handler'];
 
   // Get the display.
+  $display = NULL;
   if (isset($handler->conf['display'])) {
     $display = $handler->conf['display'];
   }
-  else {
+  elseif (isset($handler->conf['context'])) {
     // This is panelizer.
     $context = $handler->conf['context'];
-    $display = $page['contexts'][$context]->data->panelizer['page_manager']->display;
+    if (isset($page['contexts'][$context]->data->panelizer['page_manager']->display)) {
+      $display = $page['contexts'][$context]->data->panelizer['page_manager']->display;
+    }
   }
 
   // Check if we have responsive regions.
@@ -100,7 +105,8 @@ function _oa_responsive_regions_get_page_responsive_regions($page) {
     foreach (array_keys($display->panels) as $region) {
       if (!empty($display->panel_settings[$region]['style']) && $display->panel_settings[$region]['style'] == 'oa_responsive_region') {
         // Let's add some info about the responsive region.
-        $settings = $display->panel_settings['style_settings'][$region];
+        $settings = isset($display->panel_settings['style_settings'][$region]) ? $display->panel_settings['style_settings'][$region] : array();
+        $settings += array('position' => '', 'mobile_only' => FALSE, 'expand_always' => FALSE);
         $regions[$settings['position']] = array(
           'region' => $region,
           'settings' => $settings,
@@ -115,9 +121,19 @@ function _oa_responsive_regions_get_page_responsive_regions($page) {
 /**
  * Helper function to check for using panels everywhere
  *
- * Taken from theme_panels_everywhere_page() and panels_everywhere_page_build()
+ * Backdrop port: uses panels_everywhere_select_handler() (the Backdrop Panels
+ * Everywhere port's variant selection) instead of a copy of D7's
+ * panels_everywhere_page_build(), and returns FALSE when no site template
+ * applies (D7 dereferenced an empty handler).
  */
 function _oa_responsive_regions_panels_everywhere_page() {
+  if (!function_exists('panels_everywhere_should_override') || !panels_everywhere_should_override()) {
+    return FALSE;
+  }
+  $handler = panels_everywhere_select_handler();
+  if (!$handler) {
+    return FALSE;
+  }
   $task = page_manager_get_task('site_template');
 
   // Panels everywhere arguments come from
@@ -135,28 +151,12 @@ function _oa_responsive_regions_panels_everywhere_page() {
   ctools_include('context-task-handler');
   $contexts = ctools_context_handler_get_task_contexts($task, '', $args);
 
-  // Test to see if something has specified that we use a specific template on
-  // this page.
-  if ($handler_name = panels_everywhere_get_site_template()) {
-    $handler = page_manager_load_task_handler($task, '', $handler_name);
-  }
-  // If not, ask.
-  if (empty($handler)) {
-    $handlers = page_manager_load_sorted_handlers($task, '', TRUE);
-    if ($handlers) {
-      $handler_name = ctools_context_handler_get_render_handler($task, '', $handlers, $contexts, $args);
-      if ($handler_name) {
-        $handler = $handlers[$handler_name];
-      }
-    }
-  }
-
   // Ensure display is loaded
-  if (empty($handler->conf['display'])) {
+  if (empty($handler->conf['display']) && !empty($handler->conf['did'])) {
     $handler->conf['display'] = panels_load_display($handler->conf['did']);
   }
 
-  $result = array(
+  return array(
     'name' => 'site_template',
     'task' => $task,
     'subtask' => '',
@@ -164,5 +164,4 @@ function _oa_responsive_regions_panels_everywhere_page() {
     'arguments' => $args,
     'handler' => $handler,
   );
-  return $result;
 }

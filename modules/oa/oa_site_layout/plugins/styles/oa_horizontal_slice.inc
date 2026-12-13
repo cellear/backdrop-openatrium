@@ -14,7 +14,7 @@ $plugin = array(
   'hook theme' => array(
     'oa_horizontal_slice' => array(
       'variables' => array('content' => NULL, 'settings' => NULL),
-      'path' => drupal_get_path('module', 'oa_site_layout') . '/plugins/styles',
+      'path' => backdrop_get_path('module', 'oa_site_layout') . '/plugins/styles',
       'template' => 'oa-horizontal-slice',
     ),
   ),
@@ -40,7 +40,7 @@ function _oa_horizontal_slice_configure(&$vars, $hidden = FALSE) {
  * @return string
  */
 function _oa_horizontal_slice_render($content, $vars) {
-  drupal_add_css(drupal_get_path('module', 'oa_site_layout') . '/oa_site_layout.css');
+  backdrop_add_css(backdrop_get_path('module', 'oa_site_layout') . '/oa_site_layout.css');
 
   _oa_horizontal_slice_configure($vars);
   $output = theme('oa_horizontal_slice', array('content' => $content, 'settings' => $vars['settings']));

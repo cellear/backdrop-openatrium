@@ -173,7 +173,7 @@
         return width;
       }
       $('.oa-responsive-regions-toggle', context).each(function () {
-        $(this).bind('click', function() {
+        $(this).on('click', function() {
           var position = $(this).data().position;
           Drupal.ResponsivePanelsRegions.toggleRegion(position);
         });

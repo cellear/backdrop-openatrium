@@ -1,0 +1,38 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.command_buttons.field_css_class",
+    "bundle": "command_buttons",
+    "default_value": null,
+    "description": "CSS Class to apply to command links",
+    "display": {
+        "default": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 1
+        }
+    },
+    "entity_type": "fieldable_panels_pane",
+    "field_name": "field_css_class",
+    "label": "CSS Class",
+    "required": 0,
+    "settings": {
+        "linkit": {
+            "enable": 0,
+            "insert_plugin": ""
+        },
+        "text_processing": 0,
+        "user_register_form": false,
+        "allowed_formats": []
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "size": 60
+        },
+        "type": "text_textfield",
+        "weight": 3
+    },
+    "deleted": 0,
+    "default_value_function": null
+}

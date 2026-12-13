@@ -1,0 +1,112 @@
+{
+    "_config_name": "views.view.command_buttons_entities",
+    "name": "command_buttons_entities",
+    "description": "",
+    "module": "command_buttons",
+    "storage": 4,
+    "tag": "OA",
+    "disabled": false,
+    "base_table": "command_buttons",
+    "human_name": "Open Atrium Command Buttons",
+    "core": 0,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "title": "Command Buttons",
+                "use_more_always": false,
+                "access": {
+                    "type": "none"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "full"
+                },
+                "style_plugin": "table",
+                "style_options": {
+                    "columns": {
+                        "title": "title",
+                        "view_entity": "view_entity",
+                        "edit_entity": "edit_entity",
+                        "delete_entity": "delete_entity"
+                    },
+                    "default": "-1",
+                    "info": {
+                        "title": {
+                            "sortable": 0,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": "",
+                            "empty_column": 0
+                        },
+                        "view_entity": {
+                            "align": "",
+                            "separator": "",
+                            "empty_column": 0
+                        },
+                        "edit_entity": {
+                            "align": "",
+                            "separator": "",
+                            "empty_column": 0
+                        },
+                        "delete_entity": {
+                            "align": "",
+                            "separator": "",
+                            "empty_column": 0
+                        }
+                    }
+                },
+                "fields": {
+                    "title": {
+                        "id": "title",
+                        "table": "command_buttons",
+                        "field": "title"
+                    },
+                    "view_entity": {
+                        "id": "view_entity",
+                        "table": "command_buttons",
+                        "field": "view_entity",
+                        "label": "View"
+                    },
+                    "edit_entity": {
+                        "id": "edit_entity",
+                        "table": "command_buttons",
+                        "field": "edit_entity",
+                        "label": "Edit"
+                    },
+                    "delete_entity": {
+                        "id": "delete_entity",
+                        "table": "command_buttons",
+                        "field": "delete_entity",
+                        "label": "Delete"
+                    }
+                },
+                "arguments": {
+                    "bundle": {
+                        "id": "bundle",
+                        "table": "command_buttons",
+                        "field": "bundle",
+                        "default_argument_type": "fixed",
+                        "summary": {
+                            "number_of_records": "0",
+                            "format": "default_summary"
+                        },
+                        "summary_options": {
+                            "items_per_page": "25"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

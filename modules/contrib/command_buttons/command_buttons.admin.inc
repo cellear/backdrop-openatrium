@@ -68,7 +68,7 @@ function command_buttons_entities_add_page($type) {
 
   // Default these to reusable.
   $form_state['entity']->reusable = TRUE;
-  return drupal_build_form('command_buttons_entity_edit_form', $form_state);
+  return backdrop_build_form('command_buttons_entity_edit_form', $form_state);
 }
 
 /**
@@ -80,7 +80,7 @@ function command_buttons_entity_edit_page($entity) {
     'add submit' => TRUE,
   );
 
-  return drupal_build_form('command_buttons_entity_edit_form', $form_state);
+  return backdrop_build_form('command_buttons_entity_edit_form', $form_state);
 }
 
 /**
@@ -105,7 +105,7 @@ function command_buttons_entity_delete_form_submit($form, &$form_state) {
     $entity = $form_state['entity'];
     command_buttons_delete($entity->bid);
     watchdog('command_buttons', '@type: deleted %title.', array('@type' => $entity->bundle, '%title' => $entity->title));
-    drupal_set_message(t('@type %title has been deleted.', array('@type' => command_buttons_entities_title($entity->bundle), '%title' => $entity->title)));
+    backdrop_set_message(t('@type %title has been deleted.', array('@type' => command_buttons_entities_title($entity->bundle), '%title' => $entity->title)));
   }
 
   $form_state['redirect'] = 'admin/structure/command-buttons';

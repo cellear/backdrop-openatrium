@@ -27,7 +27,7 @@ $plugin = array(
  */
 function oa_widgets_add_content_render($subtype, $conf, $args, $context = NULL) {
 
-  $nodes = $conf['oa_widgets_types'];
+  $nodes = !empty($conf['oa_widgets_types']) ? array_filter($conf['oa_widgets_types']) : array();
 
   $class = !empty($conf['button_class']) ? $conf['button_class'] : '';
   if (strpos($class, 'btn') !== FALSE) {
@@ -43,7 +43,7 @@ function oa_widgets_add_content_render($subtype, $conf, $args, $context = NULL) 
       $links[] = '<li>' .
         l($prefix . $node->name, 'node/add/' . str_replace('_', '-', $node_type) ,
           array('attributes' => array(
-            'class' => $class)))
+            'class' => array_filter(explode(' ', $class)))))
         . '</li>';
     }
   }

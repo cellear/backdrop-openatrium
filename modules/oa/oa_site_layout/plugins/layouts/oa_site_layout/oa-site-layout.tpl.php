@@ -10,7 +10,7 @@
  */
 ?>
 
-<div class="panel-display oa-site-layout-default clearfix <?php if (!empty($classes)) { print $classes; } ?><?php if (!empty($class)) { print $class; } ?>" <?php if (!empty($css_id)) { print "id=\"$css_id\""; } ?>>
+<div class="panel-display oa-site-layout-default clearfix <?php if (!empty($classes)) { print is_array($classes) ? implode(' ', $classes) : $classes; } ?><?php if (!empty($class)) { print $class; } ?>" <?php if (!empty($css_id)) { print "id=\"$css_id\""; } ?>>
 
   <div class="container-fluid oa-flex-column">
     <div class="row">

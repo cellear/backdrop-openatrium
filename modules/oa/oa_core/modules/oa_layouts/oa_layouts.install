@@ -8,39 +8,38 @@
  * Implements hook_install().
  */
 function oa_layouts_install() {
+  // D7 features exported the Footer menu (menu_custom).
+  if (!menu_load('menu-footer')) {
+    menu_save(array(
+      'menu_name' => 'menu-footer',
+      'title' => 'Footer',
+      'description' => '',
+    ));
+  }
   oa_layouts_add_variables();
-}
-
-function oa_layouts_add_variables() {
-  $variables = variable_get('variable_realm_list_og', array());
-  if (!in_array('oa_layouts_minipanel_header', $variables)) {
-    $variables[] = 'oa_layouts_minipanel_header';
-  }
-  if (!in_array('oa_layouts_minipanel_footer', $variables)) {
-    $variables[] = 'oa_layouts_minipanel_footer';
-  }
-  variable_set('variable_realm_list_og', $variables);
-}
-
-function oa_layouts_add_variables_site() {
-  $variables = variable_get('variable_realm_list_og', array());
-  if (!in_array('oa_layouts_layout_name', $variables)) {
-    $variables[] = 'oa_layouts_layout_name';
-  }
-  variable_set('variable_realm_list_og', $variables);
-}
-
-/**
- * Add OG variables for page layout mini panels.
- */
-function oa_layouts_update_7201() {
-  oa_layouts_add_variables();
-}
-
-/**
- * Add OG variables for site page layout.
- */
-function oa_layouts_update_7202() {
   oa_layouts_add_variables_site();
 }
 
+/**
+ * Lets groups override the page header and footer mini panels.
+ *
+ * Backdrop port: D7 added the names to variable_realm_list_og (also from
+ * hook_strongarm_alter()); og_variables keeps that list in config.
+ */
+function oa_layouts_add_variables() {
+  og_variables_allow(array('oa_layouts_minipanel_header', 'oa_layouts_minipanel_footer'));
+}
+
+/**
+ * Lets groups choose the site layout.
+ */
+function oa_layouts_add_variables_site() {
+  og_variables_allow(array('oa_layouts_layout_name'));
+}
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function oa_layouts_update_last_removed() {
+  return 7202;
+}

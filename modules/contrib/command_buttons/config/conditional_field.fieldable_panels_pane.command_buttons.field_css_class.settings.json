@@ -1,0 +1,36 @@
+{
+    "_config_name": "conditional_field.fieldable_panels_pane.command_buttons.field_css_class.settings",
+    "type": "fieldable_panels_pane.command_buttons.field_css_class",
+    "label": "Conditionals for Field field_css_class - Entity fieldable_panels_pane; Bundle command_buttons",
+    "c6eee9ed-9375-4621-9304-4d53c46dc1a2": {
+        "dependee": "field_button_style",
+        "options": {
+            "state": "visible",
+            "condition": "value",
+            "grouping": "AND",
+            "effect": "show",
+            "effect_options": [],
+            "element_view": {
+                "1": 1,
+                "2": 2
+            },
+            "element_view_per_role": 0,
+            "element_view_roles": [],
+            "element_edit": {
+                "1": 1
+            },
+            "element_edit_per_role": 0,
+            "element_edit_roles": [],
+            "selector": "",
+            "values_set": 1,
+            "value_form": "other",
+            "value": [
+                {
+                    "value": "other"
+                }
+            ],
+            "values": []
+        },
+        "id": "c6eee9ed-9375-4621-9304-4d53c46dc1a2"
+    }
+}

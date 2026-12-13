@@ -21,7 +21,7 @@ function oa_widgets_powered_by_render($subtype, $conf, $args, $context = NULL) {
   $block = new stdClass();
   $block->title = '';
   $block->content = l(t('Powered by'), 'http://openatrium.com',
-    array('attributes' => array('class' => 'oa_powered_link')));
+    array('attributes' => array('class' => array('oa_powered_link'))));
   return $block;
 }
 

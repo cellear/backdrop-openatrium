@@ -1,0 +1,55 @@
+{
+    "_config_name": "field.instance.command_button.node_add.field_command_link",
+    "bundle": "node_add",
+    "default_value": null,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "link",
+            "settings": [],
+            "type": "link_default",
+            "weight": 0
+        }
+    },
+    "entity_type": "command_button",
+    "field_name": "field_command_link",
+    "label": "Command Link",
+    "required": 0,
+    "settings": {
+        "absolute_url": 1,
+        "attributes": {
+            "class": "btn btn-primary",
+            "configurable_title": 0,
+            "rel": "",
+            "target": "default",
+            "title": ""
+        },
+        "display": {
+            "url_cutoff": 80
+        },
+        "enable_tokens": 1,
+        "linkit": {
+            "enable": 0,
+            "insert_plugin": ""
+        },
+        "rel_remove": "default",
+        "title": "optional",
+        "title_maxlength": 128,
+        "title_value": "",
+        "url": 0,
+        "user_register_form": false,
+        "validate_url": 1,
+        "type": "both",
+        "title_label_use_field_label": false
+    },
+    "widget": {
+        "active": 0,
+        "module": "link",
+        "settings": [],
+        "type": "link_field",
+        "weight": -3
+    },
+    "deleted": 0,
+    "default_value_function": null
+}
