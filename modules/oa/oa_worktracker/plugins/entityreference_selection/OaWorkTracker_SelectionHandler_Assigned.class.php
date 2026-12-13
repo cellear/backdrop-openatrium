@@ -10,13 +10,13 @@
  * It show the appropriate list of users based on the Work Tracker settings
  * for assigned users for the current Space.
  */
-class OaWorkTracker_SelectionHandler_Assigned implements EntityReference_SelectionHandler {
+class OaWorkTracker_SelectionHandler_Assigned implements EntityReferenceSelectionHandlerInterface {
   /**
    * Implements EntityReferenceHandler::getInstance().
    */
   public static function getInstance($field, $instance = NULL, $entity_type = NULL, $entity = NULL) {
     if ($field['settings']['target_type'] !== 'user') {
-      return EntityReference_SelectionHandler_Broken::getInstance($field, $instance);
+      return EntityReferenceSelectionHandlerBroken::getInstance($field, $instance);
     }
 
     return new OaWorkTracker_SelectionHandler_Assigned();
@@ -40,7 +40,7 @@ class OaWorkTracker_SelectionHandler_Assigned implements EntityReference_Selecti
     $gid = oa_core_get_space_context();
     $space = node_load($gid);
 
-    $type = variable_get_value('oa_worktracker_assigned_to_users');
+    $type = oa_worktracker_variable_get('oa_worktracker_assigned_to_users');
     if ($type === OA_WORKTRACKER_ASSIGN_TO_INHERITED_USERS && !module_exists('oa_subspaces')) {
       $type = OA_WORKTRACKER_ASSIGN_TO_ONLY_LOCAL_USERS;
     }
@@ -57,20 +57,16 @@ class OaWorkTracker_SelectionHandler_Assigned implements EntityReference_Selecti
         break;
 
       case OA_WORKTRACKER_ASSIGN_TO_ONLY_LOCAL_USERS:
-        $query = new EntityFieldQuery();
-        $query
-          ->entityCondition('entity_type', 'og_membership')
-          ->propertyCondition('group_type', 'node', '=')
-          ->propertyCondition('gid', $gid, '=')
-          ->propertyCondition('entity_type', 'user', '=')
-          ->propertyCondition('state', OG_STATE_ACTIVE, '=');
-        $result = $query->execute();
-        if (!empty($result['og_membership'])) {
-          $og_memberships = og_membership_load_multiple(array_keys($result['og_membership']));
-          foreach ($og_memberships as $og_membership) {
-            $uids[] = $og_membership->etid;
-          }
-        }
+        // Backdrop: query {og_membership} directly (Drupal 7 used an
+        // EntityFieldQuery on og_membership entities).
+        $uids = db_select('og_membership', 'ogm')
+          ->fields('ogm', array('etid'))
+          ->condition('group_type', 'node')
+          ->condition('gid', $gid)
+          ->condition('entity_type', 'user')
+          ->condition('state', OG_STATE_ACTIVE)
+          ->execute()
+          ->fetchCol();
         break;
 
       case OA_WORKTRACKER_ASSIGN_TO_ANY_USERS:
@@ -82,7 +78,7 @@ class OaWorkTracker_SelectionHandler_Assigned implements EntityReference_Selecti
     }
 
     $options = array('user' => array());
-    if (!empty($uids)) {
+    if (!empty($uids) && $space) {
       // Get the user label and make sure that the user can access the space.
       $users = user_load_multiple($uids);
       foreach ($users as $uid => $account) {

@@ -1,0 +1,30 @@
+{
+    "_config_name": "oa_worktracker.settings",
+    "assigned_to_users": "inherited",
+    "assigned_to_multiple": 1,
+    "allowed_values_priority": {
+        "options": {
+            "2": "Low",
+            "5": "Normal",
+            "8": "High"
+        },
+        "default_value": 5
+    },
+    "allowed_values_task_status": {
+        "options": {
+            "open": "Open",
+            "duplicate": "Duplicate",
+            "deferred": "Deferred",
+            "closed": "Closed"
+        },
+        "default_value": "open"
+    },
+    "allowed_values_task_type": {
+        "options": {
+            "task": "Task",
+            "problem": "Problem",
+            "feature": "Feature Request"
+        },
+        "default_value": "task"
+    }
+}

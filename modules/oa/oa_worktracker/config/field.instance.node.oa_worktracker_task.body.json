@@ -1,0 +1,52 @@
+{
+    "_config_name": "field.instance.node.oa_worktracker_task.body",
+    "bundle": "oa_worktracker_task",
+    "default_value": null,
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 1
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "hidden",
+            "module": "text",
+            "settings": {
+                "trim_length": 600
+            },
+            "type": "text_summary_or_trimmed",
+            "weight": 1
+        }
+    },
+    "entity_type": "node",
+    "field_name": "body",
+    "label": "Description",
+    "required": 1,
+    "settings": {
+        "display_summary": 0,
+        "text_processing": 1,
+        "user_register_form": false,
+        "allowed_formats": []
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "rows": 20,
+            "summary_rows": 5
+        },
+        "type": "text_textarea_with_summary",
+        "weight": 3
+    },
+    "default_value_function": null
+}

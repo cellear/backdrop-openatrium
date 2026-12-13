@@ -5,7 +5,7 @@
  * Code for the Open Atrium Work Tracker feature.
  */
 
-include_once 'oa_worktracker.features.inc';
+module_load_include('inc', 'oa_worktracker', 'oa_worktracker.message_types');
 
 /**
  * Denotes that we want to be able to assign to inherited users.
@@ -35,25 +35,221 @@ function oa_worktracker_permission() {
 }
 
 /**
- * Implements ctools_plugin_directory().
+ * Implements hook_menu().
+ *
+ * Drupal 7 got admin/openatrium/worktracker from the Variable module's group
+ * settings form (variable group 'oa_worktracker').
  */
-function oa_worktracker_ctools_plugin_directory($owner, $plugin_type) {
-  if ($owner == 'entityreference') {
-    return 'plugins/entityreference_' . $plugin_type;
+function oa_worktracker_menu() {
+  $items['admin/openatrium/worktracker'] = array(
+    'title' => 'Work Tracker settings',
+    'description' => 'Settings for Open Atrium Work Tracker',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('oa_worktracker_settings_form'),
+    'access arguments' => array('administer oa_worktracker'),
+    'file' => 'oa_worktracker.admin.inc',
+  );
+  return $items;
+}
+
+/**
+ * Implements hook_config_info().
+ */
+function oa_worktracker_config_info() {
+  $prefixes['oa_worktracker.settings'] = array(
+    'label' => t('Open Atrium Work Tracker settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Implements hook_ctools_plugin_api().
+ */
+function oa_worktracker_ctools_plugin_api($module = NULL, $api = NULL) {
+  if ($module == "page_manager" && $api == "pages_default") {
+    return array("version" => "1");
+  }
+  if ($module == "panelizer" && $api == "panelizer") {
+    return array("version" => "1");
   }
 }
 
 /**
- * Implements hook_modules_enabled().
+ * Implements hook_ctools_plugin_directory().
  */
-function oa_worktracker_modules_enabled($modules) {
-  if (in_array('oa_worktracker', $modules)) {
-    // For some reason these don't revert the first time through
-    // @see https://drupal.org/node/2098475
-    // @todo This doesn't actually revert the 'og_features_permission' stuff!
-    _node_types_build();
-    drupal_static_reset();
-    features_revert(array('oa_worktracker' => array('message_type', 'field_base', 'variable', 'og_features_permission', 'user_permission')));
+function oa_worktracker_ctools_plugin_directory($owner, $plugin_type) {
+  // The "Rendered entity" pane came from Drupal 7's Entity API.
+  if ($owner == 'ctools' && $plugin_type == 'content_types') {
+    return 'plugins/content_types';
+  }
+}
+
+/**
+ * Implements hook_views_api().
+ */
+function oa_worktracker_views_api($module = NULL, $api = NULL) {
+  return array("api" => "3.0");
+}
+
+/**
+ * Implements hook_autoload_info().
+ */
+function oa_worktracker_autoload_info() {
+  return array(
+    'OaWorkTracker_SelectionHandler_Assigned' => 'plugins/entityreference_selection/OaWorkTracker_SelectionHandler_Assigned.class.php',
+  );
+}
+
+/**
+ * Implements hook_entityreference_selection_plugins().
+ *
+ * Drupal 7 Entity Reference found this as a CTools plugin in
+ * plugins/entityreference_selection/oa_worktracker_assigned.inc.
+ */
+function oa_worktracker_entityreference_selection_plugins() {
+  return array(
+    'oa_worktracker_assigned' => array(
+      'title' => t('Use Work Tracker settings for assigned users'),
+      'class' => 'OaWorkTracker_SelectionHandler_Assigned',
+      'weight' => 100,
+    ),
+  );
+}
+
+/**
+ * Names of the Work Tracker settings that spaces may override.
+ */
+function oa_worktracker_og_variable_names() {
+  return array(
+    'oa_worktracker_assigned_to_users',
+    'oa_worktracker_assigned_to_multiple',
+    'oa_worktracker_allowed_values_priority',
+    'oa_worktracker_allowed_values_task_status',
+    'oa_worktracker_allowed_values_task_type',
+  );
+}
+
+/**
+ * Implements hook_og_variables_info().
+ *
+ * Backdrop port of hook_variable_info() (legacy/oa_worktracker.variable.inc):
+ * the site-wide values are in oa_worktracker.settings.
+ */
+function oa_worktracker_og_variables_info() {
+  $description = t('The possible values this field can contain.');
+  $variable = array();
+  $variable['oa_worktracker_assigned_to_users'] = array(
+    'type' => 'select',
+    'title' => t('Assign to users'),
+    'options' => array(
+      OA_WORKTRACKER_ASSIGN_TO_INHERITED_USERS => t('Members of the current space including inherited users.'),
+      OA_WORKTRACKER_ASSIGN_TO_ONLY_LOCAL_USERS => t('Only members of the current space (excluding inherited users).'),
+      OA_WORKTRACKER_ASSIGN_TO_ANY_USERS => t('Any user who can access the current space.'),
+    ),
+    'default' => OA_WORKTRACKER_ASSIGN_TO_INHERITED_USERS,
+    'element' => array('#type' => 'radios'),
+    'description' => t("Choose which users you'd like to be able to assign Tasks to."),
+    'config' => 'oa_worktracker.settings',
+    'key' => 'assigned_to_users',
+    'group' => 'oa_worktracker',
+  );
+  $variable['oa_worktracker_assigned_to_multiple'] = array(
+    'type' => 'select',
+    'title' => t('Copy for multiple'),
+    'options' => array(
+      0 => t('Disabled'),
+      1 => t('Enabled'),
+    ),
+    'default' => 1,
+    'description' => t("Allow users to select 'Copy for multiple' as the assigned user when creating new Tasks."),
+    'config' => 'oa_worktracker.settings',
+    'key' => 'assigned_to_multiple',
+    'group' => 'oa_worktracker',
+  );
+  $defaults = array(
+    'priority' => array(
+      'title' => t('Priority values'),
+      'numeric' => TRUE,
+      'options' => array(2 => 'Low', 5 => 'Normal', 8 => 'High'),
+      'default_value' => 5,
+    ),
+    'task_status' => array(
+      'title' => t('Status values'),
+      'options' => array(
+        'open' => 'Open',
+        'duplicate' => 'Duplicate',
+        'deferred' => 'Deferred',
+        'closed' => 'Closed',
+      ),
+      'default_value' => 'open',
+    ),
+    'task_type' => array(
+      'title' => t('Type values'),
+      'options' => array(
+        'task' => 'Task',
+        'problem' => 'Problem',
+        'feature' => 'Feature Request',
+      ),
+      'default_value' => 'task',
+    ),
+  );
+  foreach ($defaults as $name => $info) {
+    $variable['oa_worktracker_allowed_values_' . $name] = array(
+      'type' => 'oa_worktracker_allowed_values',
+      'title' => $info['title'],
+      'numeric' => !empty($info['numeric']),
+      'default' => array(
+        'options' => $info['options'],
+        'default_value' => $info['default_value'],
+      ),
+      'description' => $description,
+      'config' => 'oa_worktracker.settings',
+      'key' => 'allowed_values_' . $name,
+      'group' => 'oa_worktracker',
+    );
+  }
+  return $variable;
+}
+
+/**
+ * Returns a Work Tracker setting for the current space.
+ *
+ * Drupal 7 called variable_get_value(), which variable_realm resolved in the
+ * OG context. On Backdrop og_variables only applies an OG context it sees in
+ * hook_init(), which node/add pages don't have; Open Atrium's space context
+ * (from the session) does, so look the value up for that space, or for the
+ * space of the Task being edited.
+ *
+ * @param string $name
+ *   The Drupal 7 variable name.
+ * @param object $node
+ *   (optional) The Task.
+ */
+function oa_worktracker_variable_get($name, $node = NULL) {
+  $gid = NULL;
+  if ($node && !empty($node->{OA_SPACE_FIELD}[LANGUAGE_NONE][0]['target_id'])) {
+    $gid = $node->{OA_SPACE_FIELD}[LANGUAGE_NONE][0]['target_id'];
+  }
+  elseif (function_exists('oa_core_get_space_context')) {
+    $gid = oa_core_get_space_context();
+  }
+  return $gid ? og_variables_get($name, NULL, $gid, 'node') : variable_get_value($name);
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for og_variables_group_form.
+ *
+ * The per-space form (Drupal 7: variable_realm's form with the
+ * 'oa_worktracker_allowed_values' variable type) needs the options element.
+ */
+function oa_worktracker_form_og_variables_group_form_alter(&$form, &$form_state) {
+  module_load_include('inc', 'oa_worktracker', 'oa_worktracker.admin');
+  foreach (element_children($form['variables']) as $name) {
+    $info = og_variables_get_info($name);
+    if (!empty($info['type']) && $info['type'] == 'oa_worktracker_allowed_values') {
+      $form['variables'][$name] = oa_worktracker_form_element_allowed_values($info, $form['variables'][$name]['#default_value'], $form['variables'][$name]['#description']);
+    }
   }
 }
 
@@ -77,7 +273,8 @@ function oa_worktracker_comment_insert($comment) {
     // If we changed the 'Assigned to' field we need to add a notification for
     // that user. It has to be done here, because hook_node_presave() actually
     // comes AFTER hook_comment_insert().
-    $langcode = $comment->language;
+    // Backdrop: entities have langcode; these fields are untranslatable.
+    $langcode = LANGUAGE_NONE;
     $assigned_to = !empty($comment->field_oa_worktracker_assigned_to[$langcode][0]['target_id']) ?
       $comment->field_oa_worktracker_assigned_to[$langcode][0]['target_id'] : NULL;
     if ($assigned_to) {
@@ -148,7 +345,9 @@ function oa_worktracker_module_implements_alter(&$implementations, $hook) {
  * Implements hook_form_FORM_ID_alter().
  */
 function oa_worktracker_form_oa_worktracker_task_node_form_alter(&$form, &$form_state, $form_id) {
-  $langcode = $form['language']['#value'];
+  // Backdrop: the form has 'langcode', not 'language'; the field widgets are
+  // keyed by their own language (LANGUAGE_NONE for these fields).
+  $langcode = _oa_worktracker_form_langcode($form);
 
   // Remove sections that can't take Task nodes.
   if (!empty($form['oa_section_ref'][$langcode]['#options'])) {
@@ -160,7 +359,7 @@ function oa_worktracker_form_oa_worktracker_task_node_form_alter(&$form, &$form_
     foreach (array('priority', 'task_status', 'task_type') as $name) {
       $field_name = 'field_oa_worktracker_' . $name;
       $variable_name = 'oa_worktracker_allowed_values_' . $name;
-      $value = variable_get_value($variable_name);
+      $value = oa_worktracker_variable_get($variable_name);
       $form[$field_name][$langcode]['#default_value'] = $value['default_value'];
     }
 
@@ -169,8 +368,9 @@ function oa_worktracker_form_oa_worktracker_task_node_form_alter(&$form, &$form_
     // for old Tasks, it may make sense to disable or hide comments.
     $form['comment_settings']['#access'] = FALSE;
 
-    // Setup the 'Copy for multiple' functionality.
-    if (variable_get_value('oa_worktracker_assigned_to_multiple')) {
+    // Setup the 'Copy for multiple' functionality (copies are made with
+    // oa_clone).
+    if (oa_worktracker_variable_get('oa_worktracker_assigned_to_multiple') && module_exists('oa_clone') && isset($form['field_oa_worktracker_assigned_to'][LANGUAGE_NONE]['#options'])) {
       // Add the option to the select.
       $assigned_to_default = $form['field_oa_worktracker_assigned_to'][LANGUAGE_NONE]['#options'];
       $assigned_to_none = $assigned_to_default['_none'];
@@ -209,6 +409,18 @@ function oa_worktracker_form_oa_worktracker_task_node_form_alter(&$form, &$form_
 }
 
 /**
+ * Returns the language key of the Task field widgets in a form.
+ */
+function _oa_worktracker_form_langcode($form) {
+  foreach (array('field_oa_worktracker_task_status', 'oa_section_ref', 'field_oa_media') as $field_name) {
+    if (isset($form[$field_name]['#language'])) {
+      return $form[$field_name]['#language'];
+    }
+  }
+  return LANGUAGE_NONE;
+}
+
+/**
  * Form validation handler for field_oa_worktracker_assigned_to element.
  *
  * @see oa_worktracker_form_oa_worktracker_task_node_form_alter()
@@ -238,7 +450,7 @@ function _oa_worktracker_assigned_to_validate(&$element, &$form_state, $form) {
  */
 function oa_worktracker_node_update($node) {
   if ($node->type == 'oa_worktracker_task' && module_exists('oa_notifications')) {
-    $langcode = $node->language;
+    $langcode = LANGUAGE_NONE;
     // Set notifications for the user the Task is assigned to.
     $assigned_to = !empty($node->field_oa_worktracker_assigned_to[$langcode][0]['target_id']) ?
       $node->field_oa_worktracker_assigned_to[$langcode][0]['target_id'] : NULL;
@@ -259,14 +471,14 @@ function oa_worktracker_node_insert($node) {
         oa_notifications_add($node->nid, 'user', $node->uid);
       }
       // Set notifications for the user the Task is assigned to.
-      $langcode = $node->language;
+      $langcode = LANGUAGE_NONE;
       $assigned_to = !empty($node->field_oa_worktracker_assigned_to[$langcode][0]['target_id']) ?
         $node->field_oa_worktracker_assigned_to[$langcode][0]['target_id'] : NULL;
       if ($assigned_to) {
         oa_notifications_add($node->nid, 'user', $assigned_to);
       }
     }
-    if (!empty($node->oa_worktracker_assigned_to_multiple)) {
+    if (!empty($node->oa_worktracker_assigned_to_multiple) && module_exists('oa_clone')) {
       foreach ($node->oa_worktracker_assigned_to_multiple as $uid) {
         $clone = oa_clone_prepare($node, NULL, NULL, TRUE);
         $clone->field_oa_worktracker_assigned_to[LANGUAGE_NONE][0]['target_id'] = $uid;
@@ -274,7 +486,7 @@ function oa_worktracker_node_insert($node) {
         oa_clone_save($clone);
       }
 
-      drupal_set_message(t('Created @count Tasks in total.',
+      backdrop_set_message(t('Created @count Tasks in total.',
         array('@count' => count($node->oa_worktracker_assigned_to_multiple) + 1)));
     }
   }
@@ -288,7 +500,7 @@ function oa_worktracker_form_comment_form_alter(&$form, &$form_state, $form_id) 
     // Adding a custom validate function to the comment form.
     array_unshift($form['#validate'], 'oa_worktracker_form_validate');
 
-    $langcode = $form['language']['#value'];
+    $langcode = _oa_worktracker_form_langcode($form);
 
     // If the form is for an authenticated user (not anonymous) then hide the 
     // superfluous 'Your name' field.
@@ -298,7 +510,9 @@ function oa_worktracker_form_comment_form_alter(&$form, &$form_state, $form_id) 
 
     // Rename the attachment field to 'Task attachments' so that users know they
     // are for the task - not the comment.
-    $form['field_oa_media'][$langcode]['#title'] = t('Task attachments');
+    if (isset($form['field_oa_media'][$langcode])) {
+      $form['field_oa_media'][$langcode]['#title'] = t('Task attachments');
+    }
 
     // Remove sections that can't take Task nodes.
     if (!empty($form['oa_section_ref'][$langcode]['#options'])) {
@@ -364,7 +578,7 @@ function oa_worktracker_form_validate(&$form, &$form_state) {
         $changes = array();
         foreach ($changed_fields as $field_name) {
           $node = $form_state['node'];
-          $langcode = !empty($node->language) ? $node->language : LANGUAGE_NONE;
+          $langcode = LANGUAGE_NONE;
           $value = _oa_worktracker_get_field_value($form, $form_state, $field_name, $langcode);
           $changes[] = $form[$field_name][$langcode]['#title'] . ' &raquo; ' . $value;
         }
@@ -410,7 +624,8 @@ function _oa_worktracker_get_field_value($form, $form_state, $field_name, $langc
  */
 function oa_worktracker_node_view($node, $view_mode, $langcode) {
   if ($node->type == 'oa_worktracker_task' && $view_mode == 'full') {
-    $name = theme('username', array('account' => $node));
+    // Backdrop nodes don't carry the author's name: theme the account.
+    $name = theme('username', array('account' => user_load($node->uid)));
     $date = format_date($node->created);
     $node->content['oa_worktracker_submitted'] = array(
       '#markup' => '<div class="submitted">' . t('Submitted by !username on !datetime', array('!username' => $name, '!datetime' => $date)) . '</div>',
@@ -449,7 +664,7 @@ function oa_worktracker_theme() {
       'template' => 'comment-wrapper--node-oa-worktracker-task',
       'base hook' => 'comment_wrapper',
       'render element' => 'content',
-      'path' => drupal_get_path('module', 'oa_worktracker') . '/templates',
+      'path' => backdrop_get_path('module', 'oa_worktracker') . '/templates',
     ),
   );
 }
@@ -465,32 +680,15 @@ function oa_worktracker_theme_registry_alter(&$registry) {
 }
 
 /**
- * Implements hook_strongarm_alter().
- */
-function oa_worktracker_strongarm_alter(&$data) {
-  if (isset($data['variable_realm_list_og'])) {
-    // The assigned to settings.
-    if (!in_array('oa_worktracker_assigned_to_users', $data['variable_realm_list_og']->value)) {
-      $data['variable_realm_list_og']->value[] = 'oa_worktracker_assigned_to_users';
-    }
-
-    // The select list values.
-    foreach (array('priority', 'task_status', 'task_type') as $name) {
-      $full_name = 'oa_worktracker_allowed_values_' . $name;
-      if (!in_array($full_name, $data['variable_realm_list_og']->value)) {
-        $data['variable_realm_list_og']->value[] = $full_name;
-      }
-    }
-  }
-}
-
-/**
  * Allowed values callback for 'Priority', 'Status' and 'Type'.
  */
 function oa_worktracker_allowed_values_callback($field, $instance, $entity_type, $entity, &$cachable) {
+  // The values depend on the current space (og_variables), so Backdrop's
+  // list_allowed_values() must not cache them per field for the request.
+  $cachable = FALSE;
   if (strpos($field['field_name'], 'field_oa_worktracker_') === 0) {
     $field_name = substr($field['field_name'], 21); 
-    $allowed_values = variable_get_value("oa_worktracker_allowed_values_{$field_name}");
+    $allowed_values = oa_worktracker_variable_get("oa_worktracker_allowed_values_{$field_name}", $entity_type == 'node' ? $entity : NULL);
     return $allowed_values['options'];
   }
   return array('_none' => t('- None -'));
@@ -624,13 +822,16 @@ function oa_worktracker_theme_comment_alter_diff(&$variables) {
   }
 
   if (!empty($rows)) {
-    drupal_add_css(drupal_get_path('module', 'comment_alter') . '/comment_alter.css');
-    return theme('table', array(
+    backdrop_add_css(backdrop_get_path('module', 'comment_alter') . '/comment_alter.css');
+    // Drupal 7 passed these '#' keys to theme('table'), which ignores them;
+    // render them as comment_alter's own theme function does.
+    $build = array(
       '#theme' => 'table__comment_alter__diff',
       '#rows' => $rows,
       '#attributes' => array('class' => array('comment-alter-diff')),
       '#sticky' => FALSE,
-    ));
+    );
+    return backdrop_render($build);
   }
 }
 
@@ -639,15 +840,6 @@ function oa_worktracker_theme_comment_alter_diff(&$variables) {
  */
 function oa_worktracker_oa_related_allowed_default() {
   return array('oa_worktracker_task');
-}
-
-/**
- * Callback for settings form #after_build
- * Ensure variable.form.inc is loaded when submitting config form
- */
-function oa_worktracker_oa_settings_form_process($element, &$form_state) {
-  form_load_include($form_state, 'form.inc', 'variable');
-  return $element;
 }
 
 /**

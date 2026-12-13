@@ -18,133 +18,86 @@ function oa_worktracker_install_section_type() {
     'icon' => 'icon-check',
   );
   oa_core_create_term('section_type', 'Tasks Section', $params);
-
 }
 
 /**
  * Implements hook_install().
  */
 function oa_worktracker_install() {
+  // Backdrop: the node type, fields, field groups, view and settings are in
+  // config/. Drupal 7 reverted its Features here.
+  node_type_cache_reset();
+  // Comment creates the comment_body field base the first time a node type
+  // with comments is saved; types installed from config skip that, and the
+  // comment_body instance from config/ is ignored without its field.
+  if (!field_read_field('comment_body', array('include_inactive' => TRUE))) {
+    _comment_body_field_create(node_type_get_type('oa_worktracker_task'));
+  }
+  field_info_cache_clear();
+  // OG adds per-bundle "<field>__og_membership" properties for audience
+  // fields; instances installed from config leave Entity Plus's property info
+  // cache stale (see oa_sections/PORTING.md).
+  entity_property_info_cache_clear();
+
+  // Message type oa_worktracker_task_update (hook_default_message_type()):
+  // create it now, then put back the display settings from config/ that
+  // message_notify overwrites when the bundle is created (as oa_messages).
+  entity_plus_defaults_rebuild(array('message_type'));
+  $file = backdrop_get_path('module', 'oa_worktracker') . '/config/field.bundle.message.oa_worktracker_task_update.json';
+  $data = json_decode(file_get_contents($file), TRUE);
+  unset($data['_config_name'], $data['bundle'], $data['entity_type']);
+  field_bundle_settings('message', 'oa_worktracker_task_update', $data);
+
   oa_worktracker_install_section_type();
-}
 
-/**
- * Add taxonomy term for 'Tasks Section' that is now required by Open Atrium 2.0-beta3.
- */
-function oa_worktracker_update_7001() {
-  $vocabularies = taxonomy_vocabulary_get_names();
-  $term = (object)array(
-    'name' => 'Tasks Section',
-    'vid'  => $vocabularies['section_type']->vid,
-  );
-  $term->field_oa_section_layout[LANGUAGE_NONE][0]['value'] = 'node:oa_section:oa_section_worktracker';
-  $term->field_oa_node_types[LANGUAGE_NONE][1]['value'] = 'oa_worktracker_task';
-  taxonomy_term_save($term);
-}
-
-/**
- * Revert all the components that have changed or failed to rebuild in 1.0-alpha2.
- */
-function oa_worktracker_update_7002() {
-  features_revert(array('oa_worktracker' => array('og_features_permission', 'user_permission', 'page_manager_handlers', 'message_type', 'field_base', 'variable')));
-}
-
-/**
- * Revert all the components that have changed between 1.0-alpha5 and 1.0-alpha6.
- */
-function oa_worktracker_update_7003() {
-  features_revert(array('oa_worktracker' => array('dependencies', 'field_base', 'field_instance', 'user_permission', 'variable', 'views_view')));
-}
-
-/**
- * Copy all the data from 'field_oa_worktracker_comment_ref' to 'field_oa_comment_ref'.
- */
-function oa_worktracker_update_7004() {
-  // Make sure that 'field_oa_comment_ref' exists!
-  features_revert(array('oa_messages' => array('field_base', 'field_instance')));
-  features_revert(array('oa_worktracker' => array('field_instance')));
-  field_cache_clear();
-  $instance = field_info_instance('message', 'field_oa_comment_ref', 'oa_worktracker_task_update');
-  if (empty($instance)) {
-    throw new DrupalUpdateException(t("field_oa_comment_ref doesn't exist or isn't attached to oa_worktracker_task_update"));
-  }
-
-  // Copy the data and revision tables.
-  foreach (array('data', 'revision') as $table_type) {
-    db_query("INSERT INTO {field_{$table_type}_field_oa_comment_ref} (entity_type, bundle, deleted, entity_id, revision_id, language, delta, field_oa_comment_ref_target_id) SELECT entity_type, bundle, deleted, entity_id, revision_id, language, delta, field_oa_worktracker_comment_ref_target_id FROM {field_{$table_type}_field_oa_worktracker_comment_ref}");
-  }
-
-  // Remove 'field_oa_wortracker_comment_ref' field.
-  $old_instance = field_info_instance('message', 'field_oa_worktracker_comment_ref', 'oa_worktracker_task_update');
-  field_delete_instance($old_instance);
-}
-
-/**
- * Revert all the components that have changed between 1.0-beta1 and 1.0-beta2.
- */
-function oa_worktracker_update_7005() {
-  features_revert(array('oa_worktracker' => array('message_type', 'variable', 'panelizer_defaults', 'views_view')));
-}
-
-/**
- * Revert panopoly_users so that the 'Your Tasks' widget appears on the user dashboard.
- */
-function oa_worktracker_update_7201() {
-  features_revert(array('panopoly_users' => array('panelizer_defaults')));
-}
-
-/**
- * Revert 'field_base' so that our custom 'Assigned to' selection plugin gets set.
- */
-function oa_worktracker_update_7202() {
-  features_revert(array('oa_worktracker' => array('field_base')));
-}
-
-/**
- * Add description to the 'Tasks Section' for existing sites.
- */
-function oa_worktracker_update_7203() {
-  $terms = array(
-    array(
-      'name' => 'Tasks Section',
-      'description' => 'Allows users to create <em>Tasks</em>.',
-      'taxonomy' => 'section_type',
+  // Drupal 7 strongarm panelizer_defaults_node_oa_worktracker_task.
+  variable_set('panelizer_defaults_node_oa_worktracker_task', array(
+    'status' => 1,
+    'view modes' => array(
+      'page_manager' => array('status' => 1, 'default' => 1, 'choice' => 0),
+      'default' => array('status' => 0, 'default' => 0, 'choice' => 0),
+      'teaser' => array('status' => 0, 'default' => 0, 'choice' => 0),
+      'featured' => array('status' => 1, 'default' => 1, 'choice' => 0),
     ),
-  );
-  // Code borrowed graciously from oa_buttons_update_7010().
-  foreach ($terms as $term) {
-    // force default terms to be recreated
-    if (!empty($term['description']) && ($current_term = current(taxonomy_get_term_by_name($term['name'], $term['taxonomy'])))) {
-      if (empty($current_term->description)) {
-        $current_term->description = $term['description'];
-        $current_term->format = 'panopoly_wysiwyg_text';
-        taxonomy_term_save($current_term);
-      }
-    }
+  ));
+
+  // Drupal 7 defaultconfig user permissions (legacy/
+  // oa_worktracker.features.defaultconfig.inc).
+  $comment_perms = array('access comments', 'edit own comments', 'post comments', 'skip comment approval');
+  user_role_grant_permissions(BACKDROP_AUTHENTICATED_ROLE, $comment_perms);
+  if ($admin_role = config_get('system.core', 'user_admin_role')) {
+    user_role_grant_permissions($admin_role, $comment_perms);
   }
-}
+  $alter = array('view comment alterations in oa_worktracker_task');
+  user_role_grant_permissions(BACKDROP_ANONYMOUS_ROLE, $alter);
+  user_role_grant_permissions(BACKDROP_AUTHENTICATED_ROLE, $alter);
 
-/**
- * Set defaults for new 'view comment alterations in oa_worktracker_task' permission from comment_alter.
- */
-function oa_worktracker_update_7204() {
-  $roles = array(DRUPAL_ANONYMOUS_RID, DRUPAL_AUTHENTICATED_RID);
-  $perms = array('view comment alterations in oa_worktracker_task');
-  foreach ($roles as $rid) {
-    user_role_grant_permissions($rid, $perms);
+  // Drupal 7's oa_adminrole did this from hook_modules_installed() through
+  // hook_node_info(); the type is config here, so do it explicitly: the site
+  // administrator role gets the node permissions, the OG administrator role
+  // every Task group permission and members the "own" ones.
+  if (module_exists('oa_adminrole')) {
+    oa_adminrole_update_permissions('oa_worktracker_task');
+    oa_adminrole_update_og_permissions('oa_worktracker_task');
   }
+
+  // Spaces may override the Work Tracker settings (Drupal 7:
+  // hook_strongarm_alter() on variable_realm_list_og).
+  og_variables_allow(oa_worktracker_og_variable_names());
 }
 
 /**
- * Update the Task section taxonomy term.
+ * Implements hook_uninstall().
  */
-function oa_worktracker_update_7205() {
-  oa_worktracker_install_section_type();
+function oa_worktracker_uninstall() {
+  variable_del('panelizer_defaults_node_oa_worktracker_task');
 }
 
 /**
- * Disable node preview for Tasks.
+ * Implements hook_update_last_removed().
  */
-function oa_worktracker_update_7206() {
-  variable_set('node_preview_oa_worktracker_task', '0');
+function oa_worktracker_update_last_removed() {
+  // Drupal 7 updates 7001-7206 reverted Features or set variables; a fresh
+  // Backdrop install gets their result from config/ and hook_install().
+  return 7206;
 }

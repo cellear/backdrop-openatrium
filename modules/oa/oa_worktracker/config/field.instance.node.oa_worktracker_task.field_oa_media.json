@@ -1,0 +1,81 @@
+{
+    "_config_name": "field.instance.node.oa_worktracker_task.field_oa_media",
+    "bundle": "oa_worktracker_task",
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "file",
+            "settings": [],
+            "type": "file_default",
+            "weight": 2
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "field_oa_media",
+    "label": "Attachments",
+    "required": 0,
+    "settings": {
+        "description_field": 0,
+        "file_directory": "",
+        "file_extensions": "",
+        "max_filesize": "",
+        "user_register_form": false,
+        "comment_alter": 1
+    },
+    "widget": {
+        "active": 1,
+        "module": "media",
+        "settings": {
+            "allowed_schemes": {
+                "private": "private",
+                "public": "public",
+                "vimeo": "vimeo",
+                "youtube": "youtube"
+            },
+            "allowed_types": {
+                "audio": 0,
+                "document": "document",
+                "image": "image",
+                "video": "video"
+            },
+            "browser_plugins": {
+                "media_default--media_browser_1": "media_default--media_browser_1",
+                "media_default--media_browser_my_files": "media_default--media_browser_my_files",
+                "media_internet": "media_internet",
+                "upload": "upload",
+                "youtube": 0
+            },
+            "manualcrop_crop_info": true,
+            "manualcrop_default_crop_area": true,
+            "manualcrop_enable": false,
+            "manualcrop_inline_crop": false,
+            "manualcrop_instant_crop": false,
+            "manualcrop_instant_preview": true,
+            "manualcrop_keyboard": true,
+            "manualcrop_maximize_default_crop_area": false,
+            "manualcrop_require_cropping": [],
+            "manualcrop_styles_list": [],
+            "manualcrop_styles_mode": "include",
+            "manualcrop_thumblist": false,
+            "progress_indicator": "throbber"
+        },
+        "type": "media_generic",
+        "weight": 5
+    },
+    "default_value": null,
+    "default_value_function": null
+}

@@ -1,0 +1,34 @@
+{
+    "_config_name": "field.instance.comment.comment_node_oa_worktracker_task.comment_body",
+    "bundle": "comment_node_oa_worktracker_task",
+    "default_value": null,
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 1
+        }
+    },
+    "entity_type": "comment",
+    "field_name": "comment_body",
+    "label": "Comment",
+    "required": true,
+    "settings": {
+        "text_processing": 1,
+        "user_register_form": false,
+        "allowed_formats": []
+    },
+    "widget": {
+        "module": "text",
+        "settings": {
+            "rows": 5
+        },
+        "type": "text_textarea",
+        "weight": 1
+    },
+    "default_value_function": null
+}

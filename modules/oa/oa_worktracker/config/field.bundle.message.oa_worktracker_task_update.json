@@ -1,0 +1,169 @@
+{
+    "_config_name": "field.bundle.message.oa_worktracker_task_update",
+    "bundle": "oa_worktracker_task_update",
+    "entity_type": "message",
+    "view_modes": {
+        "message_notify_email_subject": {
+            "custom_settings": true
+        },
+        "message_notify_email_body": {
+            "custom_settings": true
+        },
+        "oa_river_header": {
+            "custom_settings": true
+        },
+        "oa_river_accordian": {
+            "custom_settings": true
+        },
+        "oa_river_body": {
+            "custom_settings": true
+        },
+        "full": {
+            "custom_settings": false
+        },
+        "ical": {
+            "custom_settings": false
+        },
+        "diff_standard": {
+            "custom_settings": false
+        },
+        "token": {
+            "custom_settings": false
+        }
+    },
+    "extra_fields": {
+        "form": [],
+        "display": {
+            "message__message_text__0": {
+                "message_notify_email_subject": {
+                    "weight": "0",
+                    "visible": true
+                },
+                "message_notify_email_body": {
+                    "weight": "2",
+                    "visible": false
+                },
+                "oa_river_header": {
+                    "weight": "1",
+                    "visible": false
+                },
+                "oa_river_accordian": {
+                    "weight": "1",
+                    "visible": false
+                },
+                "oa_river_body": {
+                    "weight": "1",
+                    "visible": false
+                },
+                "default": {
+                    "weight": "1",
+                    "visible": true
+                }
+            },
+            "message__message_text__1": {
+                "message_notify_email_subject": {
+                    "weight": "4",
+                    "visible": false
+                },
+                "message_notify_email_body": {
+                    "weight": "0",
+                    "visible": true
+                },
+                "oa_river_header": {
+                    "weight": "2",
+                    "visible": false
+                },
+                "oa_river_accordian": {
+                    "weight": "2",
+                    "visible": false
+                },
+                "oa_river_body": {
+                    "weight": "2",
+                    "visible": false
+                },
+                "default": {
+                    "weight": "3",
+                    "visible": true
+                }
+            },
+            "message__message_text__2": {
+                "message_notify_email_subject": {
+                    "weight": "1",
+                    "visible": false
+                },
+                "message_notify_email_body": {
+                    "weight": "1",
+                    "visible": false
+                },
+                "oa_river_header": {
+                    "weight": "0",
+                    "visible": true
+                },
+                "oa_river_accordian": {
+                    "weight": "3",
+                    "visible": false
+                },
+                "oa_river_body": {
+                    "weight": "3",
+                    "visible": false
+                },
+                "default": {
+                    "weight": "5",
+                    "visible": true
+                }
+            },
+            "message__message_text__3": {
+                "message_notify_email_subject": {
+                    "weight": "2",
+                    "visible": false
+                },
+                "message_notify_email_body": {
+                    "weight": "3",
+                    "visible": false
+                },
+                "oa_river_header": {
+                    "weight": "3",
+                    "visible": false
+                },
+                "oa_river_accordian": {
+                    "weight": "0",
+                    "visible": true
+                },
+                "oa_river_body": {
+                    "weight": "4",
+                    "visible": false
+                },
+                "default": {
+                    "weight": "8",
+                    "visible": true
+                }
+            },
+            "message__message_text__4": {
+                "message_notify_email_subject": {
+                    "weight": "3",
+                    "visible": false
+                },
+                "message_notify_email_body": {
+                    "weight": "4",
+                    "visible": false
+                },
+                "oa_river_header": {
+                    "weight": "4",
+                    "visible": false
+                },
+                "oa_river_accordian": {
+                    "weight": "4",
+                    "visible": false
+                },
+                "oa_river_body": {
+                    "weight": "0",
+                    "visible": true
+                },
+                "default": {
+                    "weight": "9",
+                    "visible": true
+                }
+            }
+        }
+    }
+}

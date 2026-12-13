@@ -194,3 +194,8 @@ dependencies[] = oa_site_layout_defaults
 dependencies[] = oa_messages
 dependencies[] = oa_river
 dependencies[] = oa_news
+
+; P3 task 8: work tracker. oa_clone (task 9) and oa_media (task 5) go before
+; oa_worktracker once they are on main.
+dependencies[] = comment_alter
+dependencies[] = oa_worktracker

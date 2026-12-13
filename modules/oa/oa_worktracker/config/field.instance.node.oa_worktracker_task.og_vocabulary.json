@@ -1,0 +1,44 @@
+{
+    "_config_name": "field.instance.node.oa_worktracker_task.og_vocabulary",
+    "bundle": "oa_worktracker_task",
+    "default_value": null,
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "og_vocab",
+            "settings": {
+                "concatenate": 1
+            },
+            "type": "og_vocab",
+            "weight": 14
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "og_vocabulary",
+    "label": "OG vocabulary",
+    "required": false,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "module": "og_vocab",
+        "settings": [],
+        "type": "og_vocab_complex",
+        "weight": 21
+    },
+    "default_value_function": null
+}
