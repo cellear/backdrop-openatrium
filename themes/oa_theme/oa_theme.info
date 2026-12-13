@@ -1,0 +1,24 @@
+name = Open Atrium Modern Theme
+description = Open Atrium's default theme, a subtheme of Open Atrium Basetheme. Backdrop port of oa_theme 7.x-2.5.
+type = theme
+backdrop = 1.x
+version = 1.x-2.5.0-dev
+screenshot = screenshot.png
+
+; Base - OA Basetheme
+base theme = oa_basetheme
+
+; Panels
+plugins[panels][layouts] = panels/layouts
+plugins[panels][styles] = panels/styles
+
+; CSS - General
+stylesheets[all][] = assets/css/oa_theme.style.css
+stylesheets[print][] = assets/css/print.css
+
+; Javascript
+scripts[] = js/oa_theme.script.js
+
+; Theme settings: the settings page needs at least one declared setting.
+
+settings[copyright] = ""
