@@ -37,7 +37,7 @@
 
 ## Open
 
-- oa_coreSmoke still waits for oa_sections + oa_buttons (tasks 3, 6).
+- oa_coreSmoke (after merging tasks 3 and 6): river and section checks pass; its 3 "Create ..." button checks need the P3 apps, so it stays unlisted.
 - oa_recent_activity "Subscribed Activity" display needs the
   subscribe_section_content flag (oa_notifications, P3).
 - oa_users_build_user_details() (task 5) used when present for mail

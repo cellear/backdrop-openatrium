@@ -96,4 +96,4 @@ and user activity incl. private-space filtering, OaEmail notifier (To, From,
 subject, title/footer from `hook_mail_alter()`), settings form.
 107 passes, 0 fails.
 
-oa_core's `oa_coreSmoke` still waits for oa_sections and oa_buttons (tasks 3, 6).
+oa_core's `oa_coreSmoke`: its Recent Activity checks pass; the "Create ..." button checks wait for the P3 apps.
