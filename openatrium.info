@@ -203,6 +203,9 @@ dependencies[] = oa_htmlmail
 ; P3 task 5: media.
 dependencies[] = oa_media
 
+; P3 task 1: discussion.
+dependencies[] = oa_discussion
+
 ; P3 task 3: documents (wiki).
 dependencies[] = oa_wiki
 
