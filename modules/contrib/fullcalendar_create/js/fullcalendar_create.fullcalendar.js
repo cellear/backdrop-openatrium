@@ -1,17 +1,17 @@
 (function ($) {
 
-Drupal.fullcalendar.plugins.fullcalendar_create = {
+Backdrop.fullcalendar.plugins.fullcalendar_create = {
   options: function (fullcalendar, settings) {
     if (!settings.fullcalendar_create) {
       return;
     }
     settings = settings.fullcalendar_create;
 
-    Drupal.ajax.prototype.commands.fullcalendar_create_reload = function (ajax, data, status) {
+    Backdrop.ajax.prototype.commands.fullcalendar_create_reload = function (ajax, data, status) {
       location.reload();
     };
 
-    var basepath = Drupal.settings.basePath;
+    var basepath = Backdrop.settings.basePath;
     var options = {};
     if (settings.select) {
       options.selectable = true;
@@ -20,7 +20,7 @@ Drupal.fullcalendar.plugins.fullcalendar_create = {
           return;
         }
 
-        var ajax = new Drupal.ajax('main', fullcalendar.$calendar[0], {
+        var ajax = new Backdrop.ajax('main', fullcalendar.$calendar[0], {
           event: 'fullcalendar_create_add_select',
           url: basepath + 'fullcalendar_create/ajax/add/' + settings.node_type,
           submit: {
@@ -30,7 +30,7 @@ Drupal.fullcalendar.plugins.fullcalendar_create = {
           }
         });
         $(ajax.element)
-          .bind('fullcalendar_create_add_select', Drupal.CTools.Modal.clickAjaxLink)
+          .bind('fullcalendar_create_add_select', Backdrop.CTools.Modal.clickAjaxLink)
           .trigger('fullcalendar_create_add_select');
         this.unselect();
       };
@@ -41,7 +41,7 @@ Drupal.fullcalendar.plugins.fullcalendar_create = {
           return;
         }
 
-        var ajax = new Drupal.ajax('main', fullcalendar.$calendar[0], {
+        var ajax = new Backdrop.ajax('main', fullcalendar.$calendar[0], {
           event: 'fullcalendar_create_add_click',
           url: basepath + 'fullcalendar_create/ajax/add/' + settings.node_type,
           submit: {
@@ -50,7 +50,7 @@ Drupal.fullcalendar.plugins.fullcalendar_create = {
           }
         });
         $(ajax.element)
-          .bind('fullcalendar_create_add_click', Drupal.CTools.Modal.clickAjaxLink)
+          .bind('fullcalendar_create_add_click', Backdrop.CTools.Modal.clickAjaxLink)
           .trigger('fullcalendar_create_add_click');
       };
     }

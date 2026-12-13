@@ -1,0 +1,273 @@
+<?php
+
+/**
+ * @file
+ * Tests for the FullCalendar Create module.
+ *
+ * Backdrop port: fullcalendar_create 7.x-1.0-alpha1 shipped no tests.
+ */
+
+class FullcalendarCreateTestCase extends BackdropWebTestCase {
+
+  protected $profile = 'testing';
+
+  public function setUp() {
+    parent::setUp(array('node', 'field_ui', 'date', 'views', 'fullcalendar', 'ctools', 'fullcalendar_create'));
+    $this->backdropCreateContentType(array('type' => 'event', 'name' => 'Event'));
+    $this->backdropCreateContentType(array('type' => 'page', 'name' => 'Page'));
+    foreach (array('event', 'page') as $bundle) {
+      $field_name = $bundle == 'event' ? 'field_event_date' : 'field_page_date';
+      field_create_field(array(
+        'field_name' => $field_name,
+        'type' => 'datetime',
+        'settings' => array(
+          'granularity' => backdrop_map_assoc(array('year', 'month', 'day', 'hour', 'minute')),
+          'tz_handling' => 'site',
+          'timezone_db' => 'UTC',
+          'todate' => 'optional',
+        ),
+      ));
+      field_create_instance(array(
+        'entity_type' => 'node',
+        'field_name' => $field_name,
+        'bundle' => $bundle,
+        'label' => 'When',
+        'widget' => array(
+          'type' => 'date_text',
+          'settings' => array(
+            'input_format' => 'Y-m-d H:i:s',
+            'input_format_custom' => '',
+            'increment' => 1,
+            'year_range' => '-3:+3',
+            'text_parts' => array(),
+            'label_position' => 'above',
+          ),
+        ),
+        'settings' => array(
+          'default_value' => 'blank',
+          'default_value2' => 'blank',
+        ),
+      ));
+    }
+    config_set('system.date', 'default_timezone', 'America/Chicago');
+    config_set('system.date', 'user_configurable_timezones', 0);
+  }
+
+  /**
+   * POSTs to a path with plain form fields, outside of any form.
+   */
+  protected function rawPost($path, array $fields) {
+    $out = $this->curlExec(array(
+      CURLOPT_URL => url($path, array('absolute' => TRUE)),
+      CURLOPT_POST => TRUE,
+      CURLOPT_POSTFIELDS => http_build_query($fields),
+      CURLOPT_HTTPHEADER => array('X-Requested-With: XMLHttpRequest'),
+    ));
+    $this->refreshVariables();
+    return $out;
+  }
+
+  /**
+   * Returns the modal's form HTML from an AJAX commands response.
+   */
+  protected function modalHtml($json) {
+    $commands = json_decode($json, TRUE);
+    $this->assertTrue(is_array($commands), 'Response is a list of AJAX commands.');
+    foreach ((array) $commands as $command) {
+      if (isset($command['command']) && $command['command'] == 'modal_display') {
+        return $command['output'];
+      }
+    }
+    $this->fail('No modal_display command: ' . check_plain(substr($json, 0, 500)));
+    return '';
+  }
+
+  /**
+   * Tests access to the add callback.
+   */
+  public function testAccess() {
+    $this->backdropGet('fullcalendar_create/nojs/add/event');
+    $this->assertResponse(403, 'Anonymous users cannot create events.');
+
+    $editor = $this->backdropCreateUser(array('access content', 'create event content'));
+    $this->backdropLogin($editor);
+    $this->backdropGet('fullcalendar_create/nojs/add/page');
+    $this->assertResponse(403, 'No access without create permission for the type.');
+    $this->backdropGet('fullcalendar_create/nojs/add/no_such_type');
+    $this->assertResponse(403, 'No access for an unknown type.');
+    $this->backdropGet('fullcalendar_create/nojs/add/event');
+    $this->assertResponse(200, 'Create permission grants access.');
+  }
+
+  /**
+   * Tests creating a node through the non-JS fallback form.
+   */
+  public function testNojsCreate() {
+    $editor = $this->backdropCreateUser(array('access content', 'create event content'));
+    $this->backdropLogin($editor);
+    $this->backdropGet('fullcalendar_create/nojs/add/event');
+    $this->assertFieldByName('title', '', 'Node form is shown.');
+    $this->assertFieldByName('field_event_date[und][0][value][date]', '', 'Date is empty without FullCalendar input.');
+    $edit = array(
+      'title' => 'Planning meeting',
+      'field_event_date[und][0][value][date]' => '2026-12-15 09:30',
+    );
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $node = $this->backdropGetNodeByTitle('Planning meeting');
+    $this->assertTrue($node && $node->type == 'event', 'Event node created.');
+    $this->assertEqual($node->uid, $editor->uid, 'Node author is the current user.');
+    // 09:30 America/Chicago is 15:30 UTC.
+    $this->assertEqual($node->field_event_date[LANGUAGE_NONE][0]['value'], '2026-12-15 15:30:00', 'Date stored in UTC.');
+  }
+
+  /**
+   * Tests the modal form and prepopulation of the chosen date field.
+   */
+  public function testAjaxPrepopulate() {
+    $editor = $this->backdropCreateUser(array('access content', 'create event content', 'create page content'));
+    $this->backdropLogin($editor);
+
+    // Selection of a range: start and end prepopulated, converted from UTC to
+    // the site timezone (America/Chicago, UTC-6 in December).
+    $html = $this->modalHtml($this->rawPost('fullcalendar_create/ajax/add/event', array(
+      'fullcalendar_create_start_date' => '2026-12-15T14:00:00Z',
+      'fullcalendar_create_end_date' => '2026-12-15T16:30:00Z',
+      'fullcalendar_create_date_field' => array('field_event_date'),
+    )));
+    $this->assertTrue(strpos($html, 'name="title"') !== FALSE, 'Modal contains the event node form.');
+    $this->assertTrue(strpos($html, 'value="2026-12-15 08:00"') !== FALSE, 'Start date prepopulated in local time.');
+    $this->assertTrue(strpos($html, 'value="2026-12-15 10:30"') !== FALSE, 'End date prepopulated in local time.');
+
+    // A day click: only a start date, used for the end date too.
+    $html = $this->modalHtml($this->rawPost('fullcalendar_create/ajax/add/event', array(
+      'fullcalendar_create_start_date' => '2026-12-16T06:00:00Z',
+      'fullcalendar_create_date_field' => array('field_event_date'),
+    )));
+    $this->assertEqual(substr_count($html, 'value="2026-12-16 00:00"'), 2, 'Start date also used as end date.');
+
+    // Fields that were not chosen are left alone.
+    $html = $this->modalHtml($this->rawPost('fullcalendar_create/ajax/add/page', array(
+      'fullcalendar_create_start_date' => '2026-12-16T06:00:00Z',
+      'fullcalendar_create_date_field' => array('field_event_date'),
+    )));
+    $this->assertTrue(strpos($html, 'name="field_page_date[und][0][value][date]"') !== FALSE, 'Page form shown.');
+    $this->assertTrue(strpos($html, '2026-12-16 00:00') === FALSE, 'Unselected date field not prepopulated.');
+
+    // An invalid date is ignored.
+    $html = $this->modalHtml($this->rawPost('fullcalendar_create/ajax/add/event', array(
+      'fullcalendar_create_start_date' => 'not a date',
+      'fullcalendar_create_date_field' => array('field_event_date'),
+    )));
+    $this->assertTrue(strpos($html, 'name="title"') !== FALSE, 'Form still shown for an invalid date.');
+  }
+
+  /**
+   * Tests the FullCalendar option hooks.
+   */
+  public function testOptions() {
+    $info = module_invoke_all('fullcalendar_options_info');
+    $this->assertTrue(!empty($info['fullcalendar_create']['js']) && !empty($info['fullcalendar_create']['css']), 'Option plugin declares JS and CSS.');
+    $this->assertTrue(file_exists(backdrop_get_path('module', 'fullcalendar_create') . '/js/fullcalendar_create.fullcalendar.js'), 'Plugin JS exists where FullCalendar looks for it.');
+    $this->assertTrue(file_exists(backdrop_get_path('module', 'fullcalendar_create') . '/css/fullcalendar_create.fullcalendar.css'), 'Plugin CSS exists where FullCalendar looks for it.');
+
+    $definition = module_invoke_all('fullcalendar_options_definition');
+    $contains = $definition['fullcalendar_create']['contains'];
+    $this->assertIdentical($contains['click']['default'], FALSE, 'Click is off by default.');
+    $this->assertEqual(count($contains['days']['default']), 7, 'All days allowed by default.');
+
+    $editor = $this->backdropCreateUser(array('access content', 'create event content'));
+    $variables = array();
+    $base = array(
+      'fullcalendar_create' => array(
+        'click' => FALSE,
+        'select' => TRUE,
+        'node_type' => 'event',
+        'date_field' => array('field_event_date' => 'field_event_date'),
+        'days' => array('Monday' => 'Monday', 'Sunday' => 0),
+      ),
+    );
+
+    global $user;
+    $original_user = $user;
+    backdrop_save_session(FALSE);
+
+    // Anonymous: no create access, settings removed.
+    $user = backdrop_anonymous_user();
+    backdrop_static_reset('node_access');
+    $settings = $base;
+    fullcalendar_create_fullcalendar_options_process($variables, $settings);
+    $this->assertFalse(isset($settings['fullcalendar_create']), 'Settings removed without create access.');
+
+    $user = $editor;
+    backdrop_static_reset('node_access');
+
+    $settings = $base;
+    fullcalendar_create_fullcalendar_options_process($variables, $settings);
+    $this->assertTrue(isset($settings['fullcalendar_create']), 'Settings kept with create access.');
+    $this->assertEqual($settings['fullcalendar_create']['days'], array('Monday' => 'Monday'), 'Unselected days filtered out.');
+
+    $settings = $base;
+    $settings['fullcalendar_create']['select'] = FALSE;
+    fullcalendar_create_fullcalendar_options_process($variables, $settings);
+    $this->assertFalse(isset($settings['fullcalendar_create']), 'Settings removed when neither click nor select is on.');
+
+    $user = $original_user;
+    backdrop_save_session(TRUE);
+  }
+
+  /**
+   * Tests a FullCalendar view with the create options enabled.
+   */
+  public function testCalendarView() {
+    // The date fields were created after Views cached its data.
+    views_invalidate_cache();
+    backdrop_static_reset();
+    $view = views_new_view();
+    $view->name = 'fullcalendar_create_test';
+    $view->base_table = 'node';
+    $handler = $view->new_display('default', 'Master', 'default');
+    $handler->display->display_options['access']['type'] = 'none';
+    $handler->display->display_options['pager']['type'] = 'none';
+    $handler->display->display_options['style_plugin'] = 'fullcalendar';
+    $handler->display->display_options['style_options']['fullcalendar_create']['select'] = TRUE;
+    $handler->display->display_options['style_options']['fullcalendar_create']['node_type'] = 'event';
+    $handler->display->display_options['style_options']['fullcalendar_create']['date_field'] = array('field_event_date' => 'field_event_date');
+    $handler->display->display_options['row_plugin'] = 'fields';
+    $handler->display->display_options['fields']['title']['id'] = 'title';
+    $handler->display->display_options['fields']['title']['table'] = 'node';
+    $handler->display->display_options['fields']['title']['field'] = 'title';
+    $handler->display->display_options['fields']['field_event_date']['id'] = 'field_event_date';
+    $handler->display->display_options['fields']['field_event_date']['table'] = 'field_data_field_event_date';
+    $handler->display->display_options['fields']['field_event_date']['field'] = 'field_event_date';
+    $handler = $view->new_display('page', 'Page', 'page_1');
+    $handler->display->display_options['path'] = 'fullcalendar-create-test';
+    $view->save();
+    menu_rebuild();
+
+    $this->backdropCreateNode(array(
+      'type' => 'event',
+      'title' => 'Existing event',
+      'field_event_date' => array(LANGUAGE_NONE => array(array('value' => date('Y-m-d') . ' 15:00:00', 'value2' => date('Y-m-d') . ' 16:00:00'))),
+    ));
+
+    // Without create access the calendar renders without the plugin settings.
+    $viewer = $this->backdropCreateUser(array('access content'));
+    $this->backdropLogin($viewer);
+    $this->backdropGet('fullcalendar-create-test');
+    $this->assertResponse(200);
+    $this->assertRaw('fullcalendar_create.fullcalendar.js', 'Plugin JS attached.');
+    $this->assertNoRaw('"fullcalendar_create":{', 'No create settings without create access.');
+
+    $editor = $this->backdropCreateUser(array('access content', 'create event content'));
+    $this->backdropLogin($editor);
+    $this->backdropGet('fullcalendar-create-test');
+    $this->assertResponse(200);
+    $this->assertText('Existing event', 'Calendar view lists the event.');
+    $this->assertRaw('fullcalendar_create.fullcalendar.js', 'Plugin JS attached.');
+    $this->assertRaw('fullcalendar_create.fullcalendar.css', 'Plugin CSS attached.');
+    $this->assertRaw('"fullcalendar_create":{', 'Create settings passed to JavaScript.');
+    $this->assertRaw('"node_type":"event"', 'Node type passed to JavaScript.');
+    $this->assertRaw('modal.js', 'CTools modal JS attached.');
+  }
+
+}
