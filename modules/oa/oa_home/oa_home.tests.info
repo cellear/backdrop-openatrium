@@ -1,0 +1,5 @@
+[OaHomeBrandTestCase]
+name = Open Atrium home page and brand
+description = The "home" front page (anonymous login, logged-in welcome), Open Atrium branding on the home and login pages, the "Powered by" footer pane.
+group = OA
+file = tests/oa_home.test

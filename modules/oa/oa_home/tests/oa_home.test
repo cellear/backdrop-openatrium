@@ -1,0 +1,113 @@
+<?php
+/**
+ * @file
+ * Backdrop port: tests for oa_home and oa_brand (Drupal 7 shipped none).
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+/**
+ * The default home page and Open Atrium branding.
+ */
+class OaHomeBrandTestCase extends oa_coreBaseWebTest {
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Open Atrium home page and brand',
+      'description' => 'The "home" front page (anonymous login, logged-in welcome), Open Atrium branding on the home and login pages, the "Powered by" footer pane.',
+      'group' => 'OA',
+    );
+  }
+
+  /**
+   * Install: the front page is oa_home's page, with both variants.
+   */
+  function testInstall() {
+    $this->assertEqual(config_get('system.core', 'site_frontpage'), 'home', 'The front page is "home".');
+    ctools_include('page', 'page_manager', 'plugins/tasks');
+    $page = page_manager_page_load('oa_homepage');
+    $this->assertTrue($page && empty($page->disabled), 'The oa_homepage page exists and is enabled.');
+    $this->assertEqual($page->path, 'home', 'It is at /home.');
+    $handlers = page_manager_load_task_handlers(page_manager_get_task('page'), 'oa_homepage');
+    $this->assertEqual(array_keys($handlers), array('page_oa_homepage_panel_context_2', 'page_oa_homepage_panel_context'), 'Authenticated variant comes before the anonymous one.');
+    $this->assertEqual($handlers['page_oa_homepage_panel_context_2']->conf['access']['plugins'][0]['settings']['rids'], array('authenticated'), 'Authenticated variant checks the authenticated role (by machine name).');
+
+    // oa_brand provides the default banner image: the theme's
+    // assets/images/atrium.png (oa_theme has one), else its own.
+    $path = module_invoke('oa_brand', 'oa_core_banner_default');
+    $this->assertEqual(substr($path, -strlen('images/atrium.png')), 'images/atrium.png', 'oa_brand supplies the default banner image.');
+    $GLOBALS['theme'] = 'stark';
+    $path = module_invoke('oa_brand', 'oa_core_banner_default');
+    $this->assertEqual(substr($path, -strlen('oa_brand/images/atrium.png')), 'oa_brand/images/atrium.png', 'Without one in the theme, oa_brand\'s own image is used.');
+    $this->assertTrue(file_exists(BACKDROP_ROOT . '/' . $path), 'The default banner image exists.');
+  }
+
+  /**
+   * Anonymous users get the welcome page with a login form, and can log in.
+   */
+  function testAnonymousHome() {
+    $account = $this->backdropCreateUser(array('access content'));
+
+    $this->backdropGet('');
+    $this->assertResponse(200);
+    $this->assertRaw('<h1><span>Team.</span> Work.</h1>', 'Hero heading (oa_brand template).');
+    $this->assertPattern('/Welcome\s+to Atrium!/', 'Anonymous welcome text.');
+    $this->assertTrue($this->xpath('//body[contains(@class, "oa-home")]'), 'Body has the oa-home class.');
+    $this->assertRaw('oa_home/oa_home_default.css', 'Home page CSS is added.');
+    $this->assertRaw('oa_brand/oa_brand.css', 'Brand CSS is added through hook_oa_core_brand().');
+    $this->assertTrue($this->xpath('//div[contains(@class, "user-login")]//div[contains(@class, "block")]/h2[text()="User login"]'), 'The login block, with its title, is in the home page modules.');
+    $this->assertTrue($this->xpath('//div[contains(@class, "user-login")]//form[@id="user-login-form"]'), 'The login form is on the home page.');
+    $this->assertText('just getting started?');
+    $this->assertNoText('Tell us your story!', 'The story box is for logged-in users.');
+    $this->assertNoLink('Create Content', 'No Create Content button for anonymous users.');
+
+    // Log in from the front page.
+    $this->backdropPost(NULL, array('name' => $account->name, 'pass' => $account->pass_raw), t('Log in'));
+    $this->assertLink(t('Log out'), 0, 'Logged in from the home page form.');
+  }
+
+  /**
+   * Logged-in users are welcomed by name.
+   */
+  function testAuthenticatedHome() {
+    $account = $this->backdropCreateUser(array('access content'));
+    $this->backdropLogin($account);
+    $this->backdropGet('');
+    $this->assertResponse(200);
+    $this->assertRaw('Welcome <span>' . check_plain(oa_core_realname(user_load($account->uid))) . '</span> to Atrium!', 'Welcome with the user\'s name.');
+    $this->assertFalse($this->xpath('//form[@id="user-login-form"]'), 'No login form.');
+    $this->assertText('Tell us your story!');
+    $create = $this->xpath('//div[contains(@class, "create-btn")]/a[contains(@href, "/sitemap")]');
+    $this->assertTrue($create, 'Create Content goes to the site map.');
+  }
+
+  /**
+   * Login page branding and the "Powered by" footer pane.
+   */
+  function testBrand() {
+    $this->backdropGet('user/login');
+    $this->assertResponse(200);
+    $this->assertRaw('oa_brand/oa_brand_login.css', 'Login page CSS is added on user/* pages.');
+    $this->assertRaw('fonts.googleapis.com/css?family=Source+Sans+Pro', 'Login page loads the brand font.');
+    $this->assertTrue($this->xpath('//body[contains(@class, "oa-login")]'), 'The login page has the oa-login body class.');
+
+    // Not on other pages.
+    $this->backdropGet('');
+    $this->assertNoRaw('oa_brand/oa_brand_login.css', 'No login CSS on the home page.');
+
+    // oa_brand adds its pane to the footer mini panel.
+    ctools_include('export');
+    $mini = panels_mini_load('oa_footer_panel');
+    $found = FALSE;
+    foreach ($mini->display->content as $pane) {
+      if ($pane->type == 'oa_brand_powered_by') {
+        $found = $pane;
+      }
+    }
+    $this->assertTrue($found, 'The Powered by pane is in the footer mini panel.');
+    $this->assertEqual($found->css['css_class'], 'pull-right', 'It floats right.');
+    $this->assertTrue($this->xpath('//footer//a[@class="oa_powered_link" and @href="http://openatrium.com"]'), 'The site footer shows the Powered by link.');
+    $this->assertRaw('oa_brand/oa_brand_logo.css', 'The Powered by logo CSS is added.');
+  }
+}

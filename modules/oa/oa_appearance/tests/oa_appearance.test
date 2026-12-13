@@ -1,0 +1,205 @@
+<?php
+/**
+ * @file
+ * Backdrop port: tests for oa_appearance (Drupal 7 shipped none).
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+/**
+ * Space banners and colors.
+ */
+class OaAppearanceTestCase extends oa_coreBaseWebTest {
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Open Atrium appearance',
+      'description' => 'Banner fields on spaces, site and space banners (oa_space_banner pane), the banner settings, per-space Colorizer colors on group/node/%/admin/appearance.',
+      'group' => 'OA',
+    );
+  }
+
+  /**
+   * Creates a space whose creator is a space administrator, and a member.
+   */
+  protected function createSpaceWithManager() {
+    $info = $this->createOaSpaceAndUsers(array('title' => 'Appearance space'), array('create oa_space content', 'edit own oa_space content', 'access content'));
+    $og_roles = og_roles('node', 'oa_space', 0, FALSE, FALSE);
+    $rid = array_search(OG_ADMINISTRATOR_ROLE, $og_roles);
+    og_group('node', $info['space']->nid, array('entity' => $info['space_admin']));
+    og_role_grant('node', $info['space']->nid, $info['space_admin']->uid, $rid);
+    og_invalidate_cache();
+    return $info;
+  }
+
+  /**
+   * What the module installs.
+   */
+  function testInstall() {
+    foreach (array('field_oa_banner' => 'image', 'field_oa_banner_position' => 'list_integer', 'field_oa_banner_text' => 'text') as $name => $type) {
+      $field = field_info_field($name);
+      $this->assertEqual($field['type'], $type, format_string('Field %name is a %type field.', array('%name' => $name, '%type' => $type)));
+      $this->assertTrue(field_info_instance('node', $name, 'oa_space'), format_string('Spaces have %name.', array('%name' => $name)));
+    }
+    $instance = field_info_instance('node', 'field_oa_banner_position', 'oa_space');
+    $this->assertEqual($instance['default_value'][0]['value'], 2, 'Space banners default to below the toolbar.');
+    $field = field_info_field('field_oa_banner');
+    $this->assertEqual($field['settings']['uri_scheme'], 'private', 'Banner images are private files, as in Drupal 7.');
+    $groups = field_group_info_groups('node', 'oa_space', 'form', TRUE);
+    $this->assertEqual(array_values($groups['group_oa_banner']->children), array('field_oa_banner', 'field_oa_banner_position', 'field_oa_banner_text'), 'The Banner field group holds the banner fields.');
+    $this->assertTrue(image_style_load('oa_banner'), 'The oa_banner image style exists.');
+
+    $this->assertEqual(colorizer_get_setting('incfile'), 'colorizer.inc', 'Colorizer uses the theme\'s colorizer.inc.');
+    $this->assertEqual(colorizer_get_setting('cssfile'), 'assets/css/colorizer.css', 'Colorizer uses oa_theme\'s colorizer.css.');
+
+    $settings = config('oa_appearance.settings');
+    $this->assertIdentical((int) $settings->get('oa_site_banner_position'), 0, 'The site banner is hidden by default.');
+    $this->assertTrue($settings->get('oa_banner_default'), 'The default banner image is used by default.');
+
+    // The OG permission and its default role (oa_permissions export).
+    $perms = og_get_permissions();
+    $this->assertTrue(isset($perms['manage appearance']), 'The "manage appearance" group permission exists.');
+    $og_roles = og_roles('node', 'oa_space', 0, FALSE, FALSE);
+    $rid = array_search(OG_ADMINISTRATOR_ROLE, $og_roles);
+    $role_perms = og_role_permissions(array($rid => OG_ADMINISTRATOR_ROLE));
+    $this->assertTrue(!empty($role_perms[$rid]['manage appearance']), 'Space administrators may manage appearance.');
+  }
+
+  /**
+   * Site banner settings on the Open Atrium settings page.
+   */
+  function testSiteBanner() {
+    $space = $this->createOaSpace(array('title' => 'Banner space'));
+    $site_admin = $this->backdropCreateUser(array('administer site configuration', 'access content', 'access administration pages'));
+    $this->backdropLogin($site_admin);
+
+    // Hidden by default.
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertNoRaw('class=\'oa-banner ', 'No banner by default.');
+
+    $this->backdropGet('admin/openatrium/setting');
+    $this->assertFieldByName('oa_site_banner_position', 0);
+    $this->assertFieldByName('oa_mainmenu', 1);
+    $edit = array(
+      'oa_site_banner_position' => 2,
+      'oa_banner_siteslogan' => TRUE,
+      'oa_breadcrumb_menu' => TRUE,
+    );
+    config_set('system.core', 'site_slogan', 'Slogan here');
+    $this->backdropPost(NULL, $edit, t('Save configuration'));
+    $this->assertText(t('The configuration options have been saved.'));
+    backdrop_static_reset('config');
+    $settings = config('oa_appearance.settings');
+    $this->assertEqual($settings->get('oa_site_banner_position'), 2, 'Banner position saved to oa_appearance.settings.');
+    $this->assertTrue($settings->get('oa_banner_siteslogan'), 'Slogan setting saved.');
+    $this->assertTrue($settings->get('oa_breadcrumb_menu'), 'Menu setting saved.');
+    $this->assertNull(config_get('oa_core.settings', 'oa_site_banner_position'), 'Appearance settings are not saved to oa_core.settings.');
+    $this->assertNull($settings->get('oa_site_banner_file'), 'The upload element itself is not saved.');
+
+    // The default banner (oa_theme's atrium.png), site name and slogan.
+    $this->backdropGet('node/' . $space->nid);
+    $banner = $this->xpath('//div[contains(@class, "pane-oa-space-banner")]//div[contains(@class, "oa-banner-after")]');
+    $this->assertTrue($banner, 'The site banner is shown below the toolbar.');
+    $this->assertTrue($this->xpath('//div[contains(@class, "pane-oa-space-banner")]//img[contains(@src, "images/atrium.png") and contains(@class, "oa-banner-img")]'), 'The default banner image, not stretched.');
+    $this->assertTrue($this->xpath('//div[contains(@class, "pane-oa-space-banner")]//div[@class="oa-banner-text" and contains(., "' . config_get('system.core', 'site_name') . '")]'), 'The site name is shown.');
+    $this->assertTrue($this->xpath('//div[contains(@class, "pane-oa-space-banner")]//div[@class="oa-banner-slogan" and contains(., "Slogan here")]'), 'The slogan is shown.');
+    $this->assertRaw('oa_appearance/oa_appearance.js', 'The banner script is added.');
+
+    // Upload a site banner image and stretch it.
+    $image = current($this->backdropGetTestFiles('image'));
+    $edit = array(
+      'files[oa_site_banner_file]' => backdrop_realpath($image->uri),
+      'oa_banner_stretch' => TRUE,
+    );
+    $this->backdropPost('admin/openatrium/setting', $edit, t('Save configuration'));
+    backdrop_static_reset('config');
+    $fid = config_get('oa_appearance.settings', 'oa_site_banner');
+    $this->assertTrue($fid > 0, 'The site banner file is saved.');
+    $file = file_load($fid);
+    $this->assertEqual($file->status, FILE_STATUS_PERMANENT, 'The banner file is permanent.');
+    $usage = file_usage_list($file);
+    $this->assertEqual($usage['oa_core']['oa_banner'][1], 1, 'Its usage is recorded.');
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertTrue($this->xpath('//div[contains(@class, "pane-oa-space-banner")]//div[contains(@class, "oa-banner-stretch")]//img[contains(@src, "' . basename($file->uri) . '") and contains(@class, "oa-banner-overlay-img")]'), 'The uploaded banner is shown stretched.');
+    $this->assertTrue($this->xpath('//div[contains(@class, "pane-oa-space-banner")]//div[@class="oa-banner-overlay"]'), 'The site name overlays a stretched banner.');
+  }
+
+  /**
+   * A space's own banner.
+   */
+  function testSpaceBanner() {
+    $info = $this->createSpaceWithManager();
+    $space = $info['space'];
+    $this->backdropLogin($info['space_admin']);
+    $this->backdropGet('node/' . $space->nid . '/edit');
+    $this->assertFieldByName('field_oa_banner_position[und]', 2, 'Banner position on the space form.');
+    $this->assertFieldByName('field_oa_banner_text[und][0][value]', '', 'Banner text on the space form.');
+    $this->assertFieldByName('files[field_oa_banner_und_0]', '', 'Banner upload on the space form.');
+    $this->assertTrue($this->xpath('//fieldset[contains(@class, "group-oa-banner")]'), 'The banner fields are in the Banner fieldset.');
+
+    $image = current($this->backdropGetTestFiles('image'));
+    $edit = array(
+      'files[field_oa_banner_und_0]' => backdrop_realpath($image->uri),
+      'field_oa_banner_text[und][0][value]' => 'My space banner',
+    );
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertTrue($this->xpath('//div[contains(@class, "pane-oa-space-banner")]//div[contains(@class, "oa-banner-after") and contains(@class, "oa-banner-stretch")]//img[contains(@src, "/system/files/") and contains(@class, "oa-banner-overlay-img")]'), 'The space banner image is shown, stretched.');
+    $this->assertTrue($this->xpath('//div[contains(@class, "pane-oa-space-banner")]//div[@class="oa-banner-overlay" and contains(., "My space banner")]'), 'The banner text overlays it.');
+
+    // Hidden.
+    $this->backdropPost('node/' . $space->nid . '/edit', array('field_oa_banner_position[und]' => 0), t('Save'));
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertFalse($this->xpath('//div[contains(@class, "pane-oa-space-banner")]//div[contains(@class, "oa-banner")]'), 'A hidden space banner is not shown.');
+  }
+
+  /**
+   * Per-space colors.
+   */
+  function testColors() {
+    $info = $this->createSpaceWithManager();
+    $space = $info['space'];
+    $path = 'group/node/' . $space->nid . '/admin/appearance';
+
+    // Access.
+    $this->backdropGet($path);
+    $this->assertResponse(403, 'Anonymous users can\'t change space colors.');
+    $this->backdropLogin($info['space_member']);
+    $this->backdropGet($path);
+    $this->assertResponse(403, 'Plain members can\'t change space colors.');
+    $this->backdropLogin($info['space_admin']);
+    $this->backdropGet($path);
+    $this->assertResponse(200, 'Space administrators can change space colors.');
+    $this->assertText('Appearance of group Appearance space');
+    $this->assertRaw('/themes/oa_theme/', 'The form is shown in the default theme, not the admin theme.');
+    $this->assertFieldByName('scheme', 'default');
+    $this->assertFieldByName('palette[top]', '#4DAD4A');
+
+    // The group admin page links to it.
+    $links = og_ui_get_group_admin('node', $space->nid);
+    $this->assertTrue(isset($links['manage_appearance']), 'Appearance is on the group admin page.');
+
+    // Save a scheme for this space.
+    $this->backdropPost(NULL, array('scheme' => 'black'), t('Save configuration'));
+    $instance = 'oa_theme_' . $space->nid;
+    $palette = colorizer_load($instance, 'palette');
+    $this->assertEqual($palette['top'], '#222222', 'The space\'s palette is saved under its own instance.');
+    $stylesheet = colorizer_load($instance, 'stylesheet');
+    $this->assertTrue($stylesheet && file_exists($stylesheet), 'Its stylesheet is generated.');
+    $this->assertFalse(colorizer_load('oa_theme', 'palette'), 'The site-wide colors are unchanged.');
+
+    // Space pages use the space's stylesheet, other pages don't.
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertRaw('colorizer/' . $instance . '-', 'Space pages use the space\'s colors.');
+    $other = $this->createOaSpace(array('title' => 'Other space'));
+    $this->backdropGet('node/' . $other->nid);
+    $this->assertNoRaw('colorizer/' . $instance . '-', 'Other spaces don\'t.');
+
+    // Save as the site default.
+    $this->backdropPost($path, array('scheme' => 'black'), t('Save as default'));
+    backdrop_static_reset('colorizer_load');
+    $palette = colorizer_load('oa_theme', 'palette');
+    $this->assertEqual($palette['top'], '#222222', '"Save as default" saves the site-wide colors.');
+  }
+}

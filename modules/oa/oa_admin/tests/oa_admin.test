@@ -1,0 +1,119 @@
+<?php
+/**
+ * @file
+ * Backdrop port: tests for oa_admin (Drupal 7 shipped none).
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+/**
+ * The Open Atrium content admin view.
+ */
+class OaAdminTestCase extends oa_coreBaseWebTest {
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Open Atrium content admin',
+      'description' => 'admin/content lists content with Space and Section filters (oa_admin_views_node replaces core\'s node_admin_content view), archived content is hidden, the space/section content panes.',
+      'group' => 'OA',
+    );
+  }
+
+  /**
+   * The view replaces core's content admin view.
+   */
+  function testInstall() {
+    $view = views_get_view('oa_admin_views_node');
+    $this->assertTrue($view && empty($view->disabled), 'oa_admin_views_node is enabled.');
+    $this->assertEqual(array_keys($view->display), array('default', 'page', 'oa_space_content', 'section_content'), 'It has the page and the two pane displays.');
+    $this->assertTrue(config_get('views.view.node_admin_content', 'disabled'), 'Core\'s content admin view is disabled.');
+    $item = menu_get_item('admin/content/node');
+    $this->assertEqual($item['page_arguments'][0], 'oa_admin_views_node', 'admin/content/node is the Open Atrium view.');
+    $this->assertEqual($item['type'], MENU_DEFAULT_LOCAL_TASK, 'It is the default tab of admin/content.');
+
+    ctools_include('content');
+    $this->assertTrue(ctools_get_content_type('views_panes'), 'Views panes exist.');
+    $subtypes = ctools_content_get_available_types();
+    $this->assertTrue(isset($subtypes['views_panes']['oa_admin_views_node-oa_space_content']), 'The Space Content pane exists (used by oa_core\'s space content page).');
+    $this->assertTrue(isset($subtypes['views_panes']['oa_admin_views_node-section_content']), 'The Section Content pane exists.');
+
+    // Uninstalling gives core's view back.
+    module_disable(array('oa_admin'));
+    backdrop_uninstall_modules(array('oa_admin'));
+    $this->assertFalse(config_get('views.view.node_admin_content', 'disabled'), 'Uninstalling oa_admin re-enables core\'s view.');
+  }
+
+  /**
+   * The admin listing and its filters.
+   */
+  function testContentAdmin() {
+    // Content types in spaces have the group audience field (the content
+    // apps add it to theirs).
+    og_create_field(OG_AUDIENCE_FIELD, 'node', 'panopoly_page');
+    $space1 = $this->createOaSpace(array('title' => 'Space One'));
+    $space2 = $this->createOaSpace(array('title' => 'Space Two'));
+    $section = $this->createNodeInOaSpace($space1, array('type' => 'oa_section', 'title' => 'Section One'));
+    $page1 = $this->createNodeInOaSpace($space1, array('type' => 'panopoly_page', 'title' => 'Page in one'));
+    $page2 = $this->createNodeInOaSpace($space2, array('type' => 'panopoly_page', 'title' => 'Page in two'));
+    $archived = $this->createNodeInOaSpace($space1, array('type' => 'panopoly_page', 'title' => 'Archived page'));
+    flag('flag', 'trash', $archived->nid, user_load(1));
+
+    $admin = $this->backdropCreateUser(array('access content overview', 'access content', 'administer nodes', 'bypass node access', 'access administration pages'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/content');
+    $this->assertResponse(200);
+    $this->assertTrue($this->xpath('//div[contains(@class, "view-oa-admin-views-node")]'), 'admin/content shows the Open Atrium view.');
+    foreach (array('Space One', 'Page in one', 'Page in two', 'Section One') as $title) {
+      $this->assertLink($title);
+    }
+    $this->assertNoLink('Archived page', 'Archived content is hidden by default.');
+    // Space column links to the content's space.
+    $this->assertTrue($this->xpath('//tr[.//a[text()="Page in two"]]//td[contains(@class, "views-field-og-group-ref")]//a[text()="Space Two"]'), 'The Space column shows the content\'s space.');
+    // Exposed filters.
+    foreach (array('title', 'og_group_ref_target_id', 'type', 'author', 'status', 'vid', 'flagged') as $name) {
+      $this->assertFieldByName($name, NULL, format_string('Exposed filter %name.', array('%name' => $name)));
+    }
+    $this->assertTrue($this->xpath('//select[@name="operation"]'), 'Bulk operations are available.');
+
+    // Filter by space.
+    $this->backdropGet('admin/content', array('query' => array('og_group_ref_target_id' => 'Space Two (' . $space2->nid . ')')));
+    $this->assertLink('Page in two');
+    $this->assertNoLink('Page in one', 'Filtering by space hides other spaces\' content.');
+
+    // Filter by title.
+    $this->backdropGet('admin/content', array('query' => array('title' => 'in one')));
+    $this->assertLink('Page in one');
+    $this->assertNoLink('Page in two', 'Filtering by title.');
+
+    // Archived content. (The title filter is remembered, so clear it.)
+    $this->backdropGet('admin/content', array('query' => array('flagged' => 'All', 'title' => '')));
+    $titles = array();
+    foreach ($this->xpath('//td[contains(@class, "views-field-title")]/a') as $a) {
+      $titles[] = (string) $a;
+    }
+    $this->assertTrue(in_array('Archived page', $titles), 'Archived content can be included.');
+
+    // Section filter and column, once content types carry oa_section_ref
+    // (the content apps add it; Backdrop's Views drops the handler while no
+    // node bundle has the field).
+    $instance = array(
+      'field_name' => 'oa_section_ref',
+      'entity_type' => 'node',
+      'bundle' => 'panopoly_page',
+      'label' => 'Section',
+    );
+    field_create_instance($instance);
+    $page1->oa_section_ref[LANGUAGE_NONE][0]['target_id'] = $section->nid;
+    $page1->save();
+    $this->resetAll();
+    $this->backdropGet('admin/content', array('query' => array('title' => '')));
+    $this->assertFieldByName('oa_section_ref_target_id', NULL, 'Section filter.');
+    $this->assertTrue($this->xpath('//tr[.//a[text()="Page in one"]]//td[contains(@class, "views-field-oa-section-ref")]//a[text()="Section One"]'), 'The Section column shows the content\'s section.');
+
+    // Plain users can't see it.
+    $this->backdropLogin($this->backdropCreateUser(array('access content')));
+    $this->backdropGet('admin/content/node');
+    $this->assertResponse(403);
+  }
+}

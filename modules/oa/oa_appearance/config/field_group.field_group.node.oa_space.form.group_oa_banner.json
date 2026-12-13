@@ -1,0 +1,25 @@
+{
+    "_config_name": "field_group.field_group.node.oa_space.form.group_oa_banner",
+    "identifier": "group_oa_banner|node|oa_space|form",
+    "group_name": "group_oa_banner",
+    "entity_type": "node",
+    "bundle": "oa_space",
+    "mode": "form",
+    "parent_name": "",
+    "label": "Banner",
+    "weight": "42",
+    "children": [
+        "field_oa_banner",
+        "field_oa_banner_position",
+        "field_oa_banner_text"
+    ],
+    "format_type": "fieldset",
+    "format_settings": {
+        "formatter": "collapsible",
+        "instance_settings": {
+            "description": "",
+            "classes": " group-oa-banner field-group-fieldset",
+            "required_fields": 1
+        }
+    }
+}

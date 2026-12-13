@@ -1,0 +1,137 @@
+<?php
+/**
+ * @file
+ * Backdrop port: tests for oa_styles (Drupal 7 shipped none).
+ */
+
+/**
+ * The Panels styles and theme helpers oa_styles provides.
+ */
+class OaStylesTestCase extends BackdropWebTestCase {
+
+  static function getInfo() {
+    return array(
+      'name' => 'Open Atrium styles',
+      'description' => 'Panels pane/region styles (Open Atrium Pane, Bootstrap Well, Bootstrap menus) and flag button classes.',
+      'group' => 'OA',
+    );
+  }
+
+  function setUp() {
+    parent::setUp(array('oa_styles', 'flag'));
+    ctools_include('plugins', 'panels');
+  }
+
+  /**
+   * Builds a pane content object as a content type render callback would.
+   */
+  protected function paneContent($content, $title = 'Pane title') {
+    $pane = new stdClass();
+    $pane->pid = 1;
+    $pane->type = 'custom';
+    $pane->subtype = 'custom';
+    $pane->panel = 'middle';
+    $pane->configuration = array();
+    $pane->css = array();
+    $pane->style = array();
+    $display = panels_new_display();
+    $display->css_id = '';
+    $content_obj = new stdClass();
+    $content_obj->title = $title;
+    $content_obj->content = $content;
+    $content_obj->type = 'custom';
+    $content_obj->subtype = 'custom';
+    return array($content_obj, $pane, $display);
+  }
+
+  /**
+   * The style plugins exist and render as in Drupal 7.
+   */
+  function testPaneStyles() {
+    foreach (array('oa_pane' => 'Open Atrium Pane', 'well' => 'Bootstrap Well', 'menus' => 'Bootstrap Menu Styles') as $name => $title) {
+      $id = $name == 'oa_pane' ? 'oa_styles_oa_pane' : ($name == 'well' ? 'oa_styles_well' : 'bootstrap_pane_styles_menus');
+      $style = panels_get_style($id);
+      $this->assertTrue(!empty($style), format_string('Style %id exists.', array('%id' => $id)));
+      $this->assertEqual($style['title'], $title, format_string('Style %id is called %title.', array('%id' => $id, '%title' => $title)));
+    }
+
+    // Open Atrium Pane: region and pane wrappers.
+    $style = panels_get_style('oa_styles_oa_pane');
+    $output = theme($style['render region'], array('panes' => array('<p>one</p>', '<p>two</p>'), 'settings' => array(), 'display' => panels_new_display(), 'owner_id' => 'x', 'region_id' => 'middle'));
+    $this->assertTrue(strpos($output, '<div class="oa-pane ') === 0, 'Region is wrapped in an oa-pane div.');
+    $this->assertEqual(substr_count($output, 'panel-separator'), 2, 'Each pane, the last included, is followed by a separator.');
+    list($content, $pane, $display) = $this->paneContent('<p>Pane body</p>');
+    $output = theme($style['render pane'], array('content' => $content, 'pane' => $pane, 'display' => $display, 'settings' => array()));
+    $this->assertTrue(strpos($output, 'oa-pane inner-pane') !== FALSE, 'A pane gets the inner-pane class.');
+    $this->assertTrue(strpos($output, 'Pane body') !== FALSE && strpos($output, 'Pane title') !== FALSE, 'The pane is rendered with its title.');
+    list($content, $pane, $display) = $this->paneContent('');
+    $output = theme($style['render pane'], array('content' => $content, 'pane' => $pane, 'display' => $display, 'settings' => array()));
+    $this->assertTrue(empty($output), 'An empty pane renders nothing.');
+    $form = oa_styles_oa_pane_style_settings_form(array());
+    $this->assertIdentical($form, array(), 'The Open Atrium Pane style has no settings.');
+
+    // Bootstrap Well with its size modifier.
+    $style = panels_get_style('oa_styles_well');
+    $output = theme($style['render region'], array('panes' => array('<p>one</p>'), 'settings' => array('well_modifier' => 'well-small'), 'display' => panels_new_display(), 'owner_id' => 'x', 'region_id' => 'middle'));
+    $this->assertTrue(strpos($output, 'class="well style-region well-small"') !== FALSE, 'Region is wrapped in a small well.');
+    $form = oa_styles_well_style_settings_form(array());
+    $this->assertEqual(array_keys($form['well_modifier']['#options']), array('well-small', '', 'well-large'), 'Well size options.');
+  }
+
+  /**
+   * The Bootstrap menu style turns menus into tabs, pills or buttons.
+   */
+  function testMenuStyle() {
+    $style = panels_get_style('bootstrap_pane_styles_menus');
+    $links = array(
+      array('link' => array('title' => 'First', 'href' => 'node', 'menu_name' => 'test', 'mlid' => 1, 'plid' => 0, 'has_children' => 0, 'hidden' => 0, 'in_active_trail' => FALSE, 'localized_options' => array(), 'access' => TRUE, 'expanded' => 0, 'depth' => 1, 'weight' => 0, 'description' => ''), 'below' => array()),
+      array('link' => array('title' => 'Second', 'href' => 'user', 'menu_name' => 'test', 'mlid' => 2, 'plid' => 0, 'has_children' => 0, 'hidden' => 0, 'in_active_trail' => FALSE, 'localized_options' => array(), 'access' => TRUE, 'expanded' => 0, 'depth' => 1, 'weight' => 1, 'description' => ''), 'below' => array()),
+    );
+
+    // Pills from a render array (menu_tree_output()).
+    list($content, $pane, $display) = $this->paneContent(menu_tree_output($links));
+    $output = theme($style['render pane'], array('content' => $content, 'pane' => $pane, 'display' => $display, 'settings' => array('nav_style' => 'nav-pills', 'stacked' => 1)));
+    $this->assertTrue(preg_match('/<ul [^>]*class="[^"]*nav nav-pills nav-stacked[^"]*"/', $output), 'Menu renders as stacked pills.');
+    $this->assertTrue(strpos($output, '>First</a>') !== FALSE && strpos($output, '>Second</a>') !== FALSE, 'Menu links are rendered.');
+
+    // Buttons from a render array.
+    list($content, $pane, $display) = $this->paneContent(menu_tree_output($links));
+    $output = theme($style['render pane'], array('content' => $content, 'pane' => $pane, 'display' => $display, 'settings' => array('nav_style' => 'button', 'inverse' => 1)));
+    $this->assertTrue(strpos($output, '<div class="btn-toolbar">') !== FALSE, 'Buttons are in a toolbar.');
+    $this->assertTrue(preg_match('/<div\s+class="[^"]*btn-group[^"]*">/', $output), 'Each button is in a button group.');
+    $this->assertTrue(preg_match('/<a [^>]*class="[^"]*btn btn-inverse[^"]*"[^>]*>First<\/a>/', $output), 'Links are inverse buttons.');
+
+    // Tabs from already rendered HTML (e.g. a view).
+    list($content, $pane, $display) = $this->paneContent('<ul class="menu"><li><a href="/a">A</a></li></ul>');
+    $output = theme($style['render pane'], array('content' => $content, 'pane' => $pane, 'display' => $display, 'settings' => array()));
+    $this->assertTrue(strpos($output, 'class="nav nav-tabs "') !== FALSE, 'Rendered lists default to tabs.');
+
+    // A wrapper style wraps the menu.
+    list($content, $pane, $display) = $this->paneContent(menu_tree_output($links));
+    $output = theme($style['render pane'], array('content' => $content, 'pane' => $pane, 'display' => $display, 'settings' => array('nav_style' => 'nav-tabs', 'wrapper' => 'oa_styles_well')));
+    $this->assertTrue(strpos($output, 'class="well style-region') !== FALSE, 'The menu is wrapped in the chosen wrapper style.');
+
+    $form = bootstrap_pane_styles_menus_style_settings_form(array());
+    $this->assertTrue(isset($form['wrapper']['#options']['oa_styles_well']), 'Other pane styles are offered as wrappers.');
+    $this->assertFalse(isset($form['wrapper']['#options']['bootstrap_pane_styles_menus']), 'The menu style is not its own wrapper.');
+  }
+
+  /**
+   * Flag links get Bootstrap button classes.
+   */
+  function testFlagClasses() {
+    $vars = array('flag_classes' => array('flag', 'flag-action'));
+    oa_styles_preprocess_flag($vars);
+    $this->assertEqual($vars['flag_classes'], array('flag', 'flag-action', 'btn', 'btn-default'), 'Flag links are Bootstrap default buttons.');
+  }
+
+  /**
+   * The modal component.
+   */
+  function testModal() {
+    $output = theme('oa_styles_modal', array('modal_id' => 'oa-test-modal', 'title' => 'Modal title', 'body' => 'Modal body'));
+    $this->assertTrue(strpos($output, 'id="oa-test-modal"') !== FALSE, 'Modal has its id.');
+    $this->assertTrue(strpos($output, '<h3 id="oa-test-modal-header">Modal title</h3>') !== FALSE, 'Modal has its title.');
+    $this->assertTrue(strpos($output, 'Modal body') !== FALSE, 'Modal has its body.');
+  }
+}
