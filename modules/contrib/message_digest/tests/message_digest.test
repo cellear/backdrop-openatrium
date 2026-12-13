@@ -41,6 +41,13 @@ class MessageDigestBaseTestCase extends BackdropWebTestCase {
  */
 class MessageDigestCronTestCase extends BackdropWebTestCase {
 
+  /**
+   * The user receiving the digests.
+   *
+   * @var User
+   */
+  protected $account;
+
   public function setUp() {
     parent::setUp(array('message_digest'));
 
@@ -62,7 +69,10 @@ class MessageDigestCronTestCase extends BackdropWebTestCase {
     // Two messages for the daily digest, one for the weekly digest.
     $mids = array();
     foreach (array('digest_day', 'digest_day', 'digest_week') as $notifier) {
+      // Save first, as message_subscribe does: the digest notifier records
+      // the message ID at delivery time.
       $message = message_create('foo', array('uid' => $account->uid));
+      $message->save();
       $result = message_notify_send_message($message, array(), $notifier);
       $this->assertTrue($result, format_string('Message queued for the @notifier notifier.', array('@notifier' => $notifier)));
       $this->assertTrue(!empty($message->mid), 'Message was saved on delivery.');
@@ -80,6 +90,10 @@ class MessageDigestCronTestCase extends BackdropWebTestCase {
     // Nothing has been mailed yet.
     $this->assertEqual(count($this->backdropGetMails()), 0, 'No email was sent on delivery.');
 
+    // Installing the test site may already have run cron, which records a
+    // last run for each digest interval. Start from "never sent".
+    state_del('message_digest_1 day_last_run');
+    state_del('message_digest_1 week_last_run');
     message_digest_cron();
 
     // One email per digest interval for the user.
@@ -92,6 +106,7 @@ class MessageDigestCronTestCase extends BackdropWebTestCase {
 
     // A new message is not sent again before the interval has passed.
     $message = message_create('foo', array('uid' => $account->uid));
+    $message->save();
     message_notify_send_message($message, array(), 'digest_day');
     message_digest_cron();
     $this->assertEqual(count($this->backdropGetMails(array('key' => 'digest'))), 2, 'No digest is sent before the interval has passed.');

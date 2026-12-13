@@ -5,6 +5,13 @@
  */
 class MessageNotifyNotifierTest extends BackdropWebTestCase {
 
+  /**
+   * The "foo" message type.
+   *
+   * @var MessageType
+   */
+  protected $message_type;
+
   function setUp() {
     parent::setUp('message_notify_test');
 
@@ -66,8 +73,10 @@ class MessageNotifyNotifierTest extends BackdropWebTestCase {
 
     // The test notifier added the output to the message.
     $output = $message->output;
-    $this->assertEqual($output['foo'], $message_type->{MESSAGE_FIELD_MESSAGE_TEXT}[LANGUAGE_NONE][1]['value'], 'Correct values rendered in first view mode.');
-    $this->assertEqual($output['bar'], $message_type->message_text_another[LANGUAGE_NONE][0]['value'], 'Correct values rendered in second view mode.');
+    // Backdrop port: compare the text, as Backdrop's plain_text format wraps
+    // it in a paragraph.
+    $this->assertEqual(trim(strip_tags($output['foo'])), $message_type->{MESSAGE_FIELD_MESSAGE_TEXT}[LANGUAGE_NONE][1]['value'], 'Correct values rendered in first view mode.');
+    $this->assertEqual(trim(strip_tags($output['bar'])), $message_type->message_text_another[LANGUAGE_NONE][0]['value'], 'Correct values rendered in second view mode.');
   }
 
   /**

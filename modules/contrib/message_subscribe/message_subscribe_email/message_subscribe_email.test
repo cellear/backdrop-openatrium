@@ -11,6 +11,11 @@
  */
 
 class MessageSubscribeEmailTestHelper extends BackdropWebTestCase {
+
+  protected $node;
+  protected $user1;
+  protected $user2;
+
   function setUp() {
     parent::setUp('message_subscribe_email', 'message_subscribe', 'flag');
 

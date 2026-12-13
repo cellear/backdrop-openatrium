@@ -10,6 +10,11 @@
  */
 class MessageSubscribeContextTest extends BackdropWebTestCase {
 
+  protected $node;
+  protected $group;
+  protected $comment;
+  protected $tids;
+
   function setUp() {
     parent::setUp('message_subscribe', 'taxonomy', 'comment', 'og');
 
@@ -148,6 +153,10 @@ class MessageSubscribeContextTest extends BackdropWebTestCase {
  * Test getting subscribes from context.
  */
 class MessageSubscribeSubscribersTest extends BackdropWebTestCase {
+
+  protected $node;
+  protected $user1;
+  protected $user2;
 
   function setUp() {
     parent::setUp('message_subscribe', 'flag', 'taxonomy');
@@ -346,6 +355,8 @@ class MessageSubscribeSubscribersTest extends BackdropWebTestCase {
  * Test queue integration.
  */
 class MessageSubscribeQueueTest extends BackdropWebTestCase {
+
+  protected $node;
 
   function setUp() {
     parent::setUp('message_subscribe');
