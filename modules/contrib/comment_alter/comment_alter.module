@@ -49,9 +49,11 @@ function comment_alter_get_alterable_fields($content_type) {
   $comment_alter_fields = &backdrop_static(__FUNCTION__);
   if (!isset($comment_alter_fields[$content_type])) {
     $field_infos = field_info_instances('node', $content_type);
+    // As in D7: a field that is also on the comment can't be altered from it.
+    $comment_fields = field_info_instances('comment', 'comment_node_' . $content_type);
     $comment_alter_fields[$content_type] = array();
     foreach ($field_infos as $field_name => $value) {
-      if (!empty($value['settings']['comment_alter'])) {
+      if (!empty($value['settings']['comment_alter']) && empty($comment_fields[$field_name])) {
         $comment_alter_fields[$content_type][] = $field_name;
       }
     }
@@ -440,6 +442,11 @@ function comment_alter_get_changed_fields($comment, $langcode) {
     module_load_include('inc', 'diff', 'diff.pages');
     $old_node = node_load($comment->nid, $comment->comment_alter['old_vid']);
     $new_node = node_load($comment->nid, $comment->comment_alter['new_vid']);
+    // Backdrop caches loaded comments, so a comment can still carry the
+    // revision IDs of a revision deleted since: nothing left to compare.
+    if (!$old_node || !$new_node) {
+      return $changed_fields;
+    }
     $context = array(
       'entity_type' => 'node',
       'states' => array('raw'),
@@ -739,6 +746,9 @@ function comment_alter_node_revision_delete($node) {
       ->condition('new_vid', $node->vid)
     )
     ->execute();
+  // Comments carry comment_alter data from hook_comment_load(), and Backdrop
+  // caches loaded comments: drop the cached copies.
+  entity_get_controller('comment')->resetCache();
 }
 
 /**
