@@ -1,0 +1,51 @@
+{
+    "_config_name": "field.instance.node.oa_group.group_group",
+    "bundle": "oa_group",
+    "default_value": [
+        {
+            "value": 1
+        }
+    ],
+    "deleted": 0,
+    "description": "Determine if this is an OG group.",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "og_ui",
+            "settings": {
+                "field_name": false
+            },
+            "type": "og_group_subscribe",
+            "weight": 0
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "group_group",
+    "label": "Group",
+    "required": false,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "module": "options",
+        "settings": {
+            "display_label": 0,
+            "og_hide": true
+        },
+        "type": "options_onoff",
+        "weight": 3
+    },
+    "default_value_function": null
+}

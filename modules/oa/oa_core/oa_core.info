@@ -1,0 +1,39 @@
+name = Open Atrium Core
+description = Core required module for Open Atrium.
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.92.0-dev
+stylesheets[all][] = css/oa_core.css
+
+; Drupal 7 dependencies, mapped to Backdrop. entity → entity_plus (Backdrop
+; core has the entity system); features/strongarm/features_template are
+; replaced by config/ and hook_install().
+;
+; Dropped: paragraphs (used only by the oa_related app, P3; its vendored
+; hook_requirements() queries the database during install, see PORTING.md).
+; Also dropped because they depend on oa_core themselves (Drupal 7 allowed the
+; cycle): oa_buttons, oa_sections, oa_teams, oa_section_context, and the
+; oa_subspaces app. The openatrium profile enables them after oa_core.
+dependencies[] = admin_views
+dependencies[] = conditional_styles
+dependencies[] = entity_plus
+dependencies[] = entityreference
+dependencies[] = file_entity
+dependencies[] = image
+dependencies[] = list
+dependencies[] = mimemail
+dependencies[] = number
+dependencies[] = og
+dependencies[] = og_access
+dependencies[] = og_context
+dependencies[] = og_menu_single
+dependencies[] = og_register
+dependencies[] = og_session_context
+dependencies[] = og_ui
+dependencies[] = og_vocab
+dependencies[] = panelizer
+dependencies[] = panopoly_pages
+dependencies[] = select2widget
+dependencies[] = views_content
+dependencies[] = views_load_more

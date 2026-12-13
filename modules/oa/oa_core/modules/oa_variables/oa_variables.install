@@ -1,0 +1,42 @@
+<?php
+
+/**
+ * @file
+ * Install hooks for oa_variables.
+ */
+
+/**
+ * Implements hook_install().
+ *
+ * Drupal 7 exported variable_realm_list_og with strongarm (see legacy/):
+ * the variables spaces may override. The modules that own the oa_* names
+ * declare them with hook_og_variables_info() when they are ported.
+ */
+function oa_variables_install() {
+  og_variables_allow(oa_variables_default_list());
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function oa_variables_uninstall() {
+  og_variables_disallow(oa_variables_default_list());
+}
+
+/**
+ * Returns the Drupal 7 variable_realm_list_og value.
+ */
+function oa_variables_default_list() {
+  return array(
+    'oa_layouts_layout_name',
+    'oa_layouts_minipanel_header',
+    'oa_layouts_minipanel_footer',
+    'oa_wiki_vocab',
+    'oa_worktracker_assigned_to_users',
+    'oa_worktracker_allowed_values_priority',
+    'oa_worktracker_allowed_values_task_status',
+    'oa_worktracker_allowed_values_task_type',
+    'site_name',
+    'site_mail',
+  );
+}

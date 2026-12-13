@@ -1,0 +1,17 @@
+name = Open Atrium Config
+description = System configuration variables
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.92.0-dev
+
+; Drupal 7 dependencies, minus ctools/strongarm (the strongarm export is
+; applied in hook_install()). oa_core and og_session_context provide the
+; group context providers this module turns on.
+dependencies[] = bootstrap_library
+dependencies[] = chosen
+dependencies[] = oa_core
+dependencies[] = og_context
+dependencies[] = og_session_context
+dependencies[] = panopoly_wysiwyg
+dependencies[] = select2

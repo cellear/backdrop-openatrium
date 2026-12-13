@@ -1,0 +1,40 @@
+{
+    "_config_name": "field.field.og_group_ref",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "og_group_ref",
+    "locked": 0,
+    "module": "entityreference",
+    "settings": {
+        "handler": "og_subspaces",
+        "handler_settings": {
+            "behaviors": {
+                "og_behavior": {
+                    "status": true
+                },
+                "views-select-list": {
+                    "status": 1
+                }
+            },
+            "membership_type": "og_membership_type_default",
+            "sort": {
+                "type": "none"
+            },
+            "target_bundles": {
+                "oa_space": "oa_space"
+            }
+        },
+        "handler_submit": "Change handler",
+        "target_type": "node"
+    },
+    "translatable": 0,
+    "type": "entityreference",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

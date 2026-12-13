@@ -1,0 +1,27 @@
+[oa_coreSpacesWeb]
+name = Spaces
+description = Create public and private spaces with the form; the creator becomes the space manager.
+group = OA
+file = tests/oa_coreSpacesWeb.test
+
+[oa_corePermissionWeb]
+name = Test permissioning
+description = Test space permissioning
+group = OA
+file = tests/oa_corePermissionWeb.test
+
+[oa_core_section_accessUnitTest]
+name = oa_core_section_access function Tests
+description = Test the public interface of the oa_core_section_access function
+group = OA
+file = tests/oa_core_section_accessUnit.test
+
+[oa_core_section_is_publicUnitTest]
+name = oa_core_section_is_public function Tests
+description = Test the public interface of the oa_core_section_is_public function
+group = OA
+file = tests/oa_core_section_is_publicUnit.test
+
+; oa_coreSmoke (tests/oa_coreSmoke.test) needs oa_sections, oa_buttons,
+; oa_river and oa_messages (P2 tasks 3, 4 and 6): add it here once they are
+; ported.

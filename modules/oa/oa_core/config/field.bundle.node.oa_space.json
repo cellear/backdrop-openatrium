@@ -1,0 +1,17 @@
+{
+    "_config_name": "field.bundle.node.oa_space",
+    "bundle": "oa_space",
+    "entity_type": "node",
+    "view_modes": [],
+    "extra_fields": {
+        "form": {
+            "title": {
+                "weight": "0"
+            },
+            "path": {
+                "weight": "1"
+            }
+        },
+        "display": []
+    }
+}

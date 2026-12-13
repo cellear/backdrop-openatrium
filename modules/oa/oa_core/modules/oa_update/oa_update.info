@@ -1,0 +1,8 @@
+name = Open Atrium Updater
+description = Hides per-module update links behind a distribution update page.
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.92.0-dev
+dependencies[] = update
+configure = admin/reports/updates
