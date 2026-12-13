@@ -30,7 +30,7 @@ Latest 1.x release tag on 2026-12-13, copied without `.git`. "Used for" is a fir
 | chosen | 1.x-2.1.4 | 7.x-2.0 | select widgets |
 | colorbox | 1.x-2.17.5 | 7.x-2.10 | media popups |
 | plupload | 1.x-1.7.4 | 7.x-1.7 | oa_files uploads |
-| select2 | 1.x-1.0.6 | — | select2widget (needs port) builds on it |
+| select2 | 1.x-1.0.6 | — | select2widget (ported in P1 task 9, `modules/contrib/select2widget`) builds on it |
 | realname | 1.x-1.0.7 | 7.x-1.3 | user display names |
 | markdown | 1.x-1.6.2 | 7.x-1.1 | oa_markdown |
 | mailsystem | 1.x-3.0.8 | 7.x-2.35 | mail routing |
@@ -54,7 +54,7 @@ Not vendored on purpose: devel, coder (dev tools; oa_devel deferred), googleanal
 | message_notify, message_subscribe, message_digest | 3.6k | P1 notifications stack: ported, `modules/contrib/message_notify`, `modules/contrib/message_subscribe` (+ message_subscribe_email), `modules/contrib/message_digest` (see their PORTING.md) |
 | og_menu_single, og_session_context | 0.9k | P1 OG add-ons: ported, `modules/contrib/og_menu_single`, `modules/contrib/og_session_context` (see their PORTING.md) |
 | og_variables | 0.4k | P1: replaced by config + per-space override shim (decision 5) |
-| og_vocab | 2.5k | P1 |
+| og_vocab | 2.5k | P1: ported (modules/contrib/og_vocab, see its PORTING.md) |
 | panels_everywhere, panels_customerror | 1.9k | P1, on backdrop-panopoly's Panels port (decision 3) |
 | htmlmail | 1.1k | P1 (mailhandler, mailcomment deferred with mail-in) |
 | fasttoggle, multiform, reference_option_limit, select2widget, trash_flag, media_colorbox, date_facets, fullcalendar_create, dhtml_menu | 9.2k | P1 small UI ×3 |

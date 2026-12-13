@@ -1,0 +1,11 @@
+[trash_flag_trashytests_simple_test]
+name = Trash Flag Permission Test
+description = Tests that permissions work
+group = Trash test
+file = trash_flag.test
+
+[TrashFlagBinTestCase]
+name = Trash Bin view and grants
+description = Trash Bin listing, trashed node page access and grants after untrashing.
+group = Trash test
+file = trash_flag.test

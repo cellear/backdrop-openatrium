@@ -1,0 +1,202 @@
+<?php
+
+/**
+ * @file
+ * Tests for the DHTML Menu module.
+ *
+ * Backdrop port: dhtml_menu 7.x-1.x shipped no tests.
+ */
+
+class DhtmlMenuTestCase extends BackdropWebTestCase {
+
+  protected $profile = 'testing';
+
+  /**
+   * Menu link IDs keyed by name.
+   */
+  protected $mlids = array();
+
+  public function setUp() {
+    parent::setUp(array('menu', 'dhtml_menu'));
+
+    menu_save(array(
+      'menu_name' => 'dhtml-test',
+      'title' => 'DHTML test menu',
+      'description' => '',
+    ));
+    $links = array(
+      'parent' => array('link_path' => 'user', 'link_title' => 'Parent item'),
+      'child' => array('link_path' => 'filter/tips', 'link_title' => 'Child item', 'parent' => 'parent'),
+      'leaf' => array('link_path' => 'user/login', 'link_title' => 'Leaf item'),
+    );
+    foreach ($links as $key => $link) {
+      $item = array(
+        'link_path' => $link['link_path'],
+        'link_title' => $link['link_title'],
+        'menu_name' => 'dhtml-test',
+        // Non-customized links to paths without a default menu item are
+        // deleted by the next menu_rebuild().
+        'customized' => 1,
+      );
+      if (isset($link['parent'])) {
+        $item['plid'] = $this->mlids[$link['parent']];
+      }
+      $this->mlids[$key] = menu_link_save($item);
+    }
+    menu_cache_clear_all();
+
+    $layout = layout_load('default');
+    $layout->addBlock('menu', 'dhtml-test', 'sidebar');
+    $layout->save();
+    layout_reset_caches();
+  }
+
+  /**
+   * Returns the <li> element of a menu link, or FALSE.
+   */
+  protected function menuItem($mlid) {
+    $items = $this->xpath('//li[contains(concat(" ", normalize-space(@class), " "), " menu-mlid-' . $mlid . ' ")]');
+    return $items ? $items[0] : FALSE;
+  }
+
+  /**
+   * Returns the classes of a menu link's <li> element.
+   */
+  protected function itemClasses($mlid) {
+    $item = $this->menuItem($mlid);
+    return $item ? explode(' ', (string) $item['class']) : array();
+  }
+
+  /**
+   * Tests default settings and the settings form.
+   */
+  public function testSettings() {
+    $settings = dhtml_menu_settings();
+    $this->assertEqual($settings['nav'], 'open', 'Default navigation is "open".');
+    $this->assertEqual($settings['filter']['type'], 'blacklist', 'Default filter is a blacklist.');
+    $this->assertEqual($settings['animation']['speed'], 500, 'Default speed.');
+
+    $this->backdropGet('admin/config/user-interface/dhtml_menu');
+    $this->assertResponse(403, 'Anonymous users cannot configure DHTML Menu.');
+
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access administration pages'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/config/user-interface/dhtml_menu');
+    $this->assertResponse(200);
+    $this->assertFieldChecked('edit-dhtml-menu-settings-nav-open', 'Current navigation setting selected.');
+    $this->assertText('DHTML test menu', 'Menus are listed in the filter.');
+
+    $edit = array(
+      'dhtml_menu_settings[nav]' => 'bullet',
+      'dhtml_menu_settings[animation][speed]' => '100',
+      'dhtml_menu_settings[animation][effects][width]' => TRUE,
+      'dhtml_menu_settings[animation][effects][opacity]' => FALSE,
+      'dhtml_menu_settings[effects][siblings]' => 'none',
+      'dhtml_menu_settings[effects][remember]' => 'remember',
+      'dhtml_menu_settings[filter][type]' => 'whitelist',
+      'dhtml_menu_settings[filter][list][dhtml-test]' => TRUE,
+    );
+    $this->backdropPost(NULL, $edit, t('Save configuration'));
+    $this->assertText('The configuration options have been saved.');
+
+    $config = config('dhtml_menu.settings');
+    $this->assertEqual($config->get('nav'), 'bullet', 'Navigation saved.');
+    $this->assertIdentical($config->get('animation.speed'), 100, 'Speed saved as an integer.');
+    $this->assertEqual($config->get('effects.siblings'), 'none', 'Siblings effect saved.');
+    $this->assertEqual($config->get('effects.remember'), 'remember', 'Remember saved.');
+    $this->assertEqual($config->get('filter.type'), 'whitelist', 'Filter type saved.');
+    $list = $config->get('filter.list');
+    $this->assertEqual($list['dhtml-test'], 'dhtml-test', 'Menu whitelisted.');
+    $effects = $config->get('animation.effects');
+    $this->assertEqual($effects['width'], 'width', 'Width effect on.');
+    $this->assertTrue(empty($effects['opacity']), 'Opacity effect off.');
+
+    // The form shows the saved values again.
+    $this->backdropGet('admin/config/user-interface/dhtml_menu');
+    $this->assertFieldChecked('edit-dhtml-menu-settings-nav-bullet', 'Saved navigation setting selected.');
+    $this->assertFieldChecked('edit-dhtml-menu-settings-filter-list-dhtml-test', 'Saved filter list checked.');
+  }
+
+  /**
+   * Tests the menu markup, JS settings and the subtree loading.
+   */
+  public function testMenuMarkup() {
+    $this->backdropGet('<front>');
+    $this->assertText('Parent item');
+    $this->assertRaw('dhtml_menu.js', 'DHTML Menu JavaScript added.');
+    $this->assertRaw('"dhtmlMenu":{"nav":"open"', 'Settings passed to JavaScript.');
+
+    $parent = $this->menuItem($this->mlids['parent']);
+    $this->assertEqual((string) $parent['id'], 'dhtml_menu-' . $this->mlids['parent'], 'Parent item has the DHTML id.');
+    $classes = $this->itemClasses($this->mlids['parent']);
+    $this->assertTrue(in_array('dhtml-menu', $classes), 'Parent item has the dhtml-menu class.');
+    $this->assertTrue(in_array('collapsed', $classes) && in_array('start-collapsed', $classes), 'Parent item outside the active trail starts collapsed.');
+    // Core leaves collapsed children out; DHTML Menu loads them so that they
+    // can be expanded without a page load.
+    $this->assertText('Child item', 'Collapsed subtree is loaded into the page.');
+    $this->assertTrue((bool) $this->xpath('//li[@id="dhtml_menu-' . $this->mlids['parent'] . '"]//ul//a[text()="Child item"]'), 'Child item is nested under its parent.');
+
+    $leaf = $this->itemClasses($this->mlids['leaf']);
+    $this->assertTrue(in_array('dhtml-menu', $leaf) && in_array('leaf', $leaf), 'Leaf item is marked.');
+    $this->assertFalse(in_array('start-collapsed', $leaf), 'Leaf item is not collapsed.');
+
+    // In the active trail the parent stays expanded.
+    $this->backdropGet('filter/tips');
+    $classes = $this->itemClasses($this->mlids['parent']);
+    $this->assertTrue(in_array('dhtml-menu', $classes), 'Parent item marked in the active trail.');
+    $this->assertFalse(in_array('start-collapsed', $classes), 'Parent item in the active trail is not collapsed.');
+  }
+
+  /**
+   * Tests the blacklist and whitelist filters.
+   */
+  public function testFilter() {
+    $settings = dhtml_menu_settings();
+
+    $settings['filter'] = array('type' => 'blacklist', 'list' => array('dhtml-test' => 'dhtml-test'));
+    dhtml_menu_settings_save($settings);
+    $this->backdropGet('<front>');
+    $this->assertText('Parent item');
+    $this->assertFalse(in_array('dhtml-menu', $this->itemClasses($this->mlids['parent'])), 'Blacklisted menu is left alone.');
+    $this->assertNoText('Child item', 'Blacklisted menu does not load collapsed subtrees.');
+
+    $settings['filter'] = array('type' => 'whitelist', 'list' => array('dhtml-test' => 0, 'main-menu' => 'main-menu'));
+    dhtml_menu_settings_save($settings);
+    $this->backdropGet('<front>');
+    $this->assertFalse(in_array('dhtml-menu', $this->itemClasses($this->mlids['parent'])), 'Menu missing from the whitelist is left alone.');
+
+    $settings['filter'] = array('type' => 'whitelist', 'list' => array('dhtml-test' => 'dhtml-test'));
+    dhtml_menu_settings_save($settings);
+    $this->backdropGet('<front>');
+    $this->assertTrue(in_array('dhtml-menu', $this->itemClasses($this->mlids['parent'])), 'Whitelisted menu is enhanced.');
+  }
+
+  /**
+   * Tests that remembered items (cookie) start expanded.
+   */
+  public function testRememberCookie() {
+    // The settings Open Atrium's oa_wiki ships for its section menus.
+    dhtml_menu_settings_save(array(
+      'nav' => 'bullet',
+      'animation' => array(
+        'effects' => array('height' => 'height', 'opacity' => 'opacity', 'width' => 0),
+        'speed' => '100',
+      ),
+      'effects' => array('siblings' => 'none', 'children' => 'none', 'remember' => 'remember'),
+      'filter' => array('type' => 'whitelist', 'list' => array('dhtml-test' => 'dhtml-test')),
+    ));
+
+    $this->backdropGet('<front>');
+    $this->assertTrue(in_array('start-collapsed', $this->itemClasses($this->mlids['parent'])), 'Without the cookie the parent starts collapsed.');
+    $this->assertRaw('"nav":"bullet"', 'Bullet navigation passed to JavaScript.');
+
+    $this->additionalCurlOptions[CURLOPT_COOKIE] = 'dhtml_menu=dhtml_menu-' . $this->mlids['parent'];
+    $this->backdropGet('<front>');
+    $classes = $this->itemClasses($this->mlids['parent']);
+    $this->assertTrue(in_array('dhtml-menu', $classes), 'Parent item marked.');
+    $this->assertFalse(in_array('start-collapsed', $classes), 'Parent remembered in the cookie starts expanded.');
+    $this->assertTrue(in_array('expanded', $classes) && !in_array('collapsed', $classes), 'Remembered parent is marked expanded, not collapsed.');
+    unset($this->additionalCurlOptions[CURLOPT_COOKIE]);
+  }
+
+}
