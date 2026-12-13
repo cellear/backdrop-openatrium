@@ -1,0 +1,152 @@
+<?php
+/**
+ * @file
+ * Backdrop port: tests for oa_buttons (D7 shipped none).
+ */
+
+require_once __DIR__ . '/../../../tests/oa_coreBase.test';
+
+/**
+ * Command buttons in spaces and sections.
+ */
+class OaButtonsWebTestCase extends oa_coreBaseWebTest {
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Open Atrium buttons',
+      'description' => 'Node Types fields, space/section command buttons and the Add Space Content / Add Section Content panes.',
+      'group' => 'OA',
+    );
+  }
+
+  protected function setUp() {
+    parent::setUp();
+    module_enable(array('oa_layouts_test'));
+    menu_rebuild();
+  }
+
+  /**
+   * Creates a space that allows Content Pages.
+   */
+  protected function createButtonSpace($uid) {
+    return $this->createOaSpace(array(
+      'title' => 'Button space',
+      'uid' => $uid,
+      'group_group' => array(LANGUAGE_NONE => array(array('value' => 1))),
+      'field_oa_section_override' => array(LANGUAGE_NONE => array(array('value' => 1))),
+      'field_oa_node_types' => array(LANGUAGE_NONE => array(array('value' => 'panopoly_page'))),
+    ));
+  }
+
+  /**
+   * Fields, allowed values, space type options, node buttons.
+   */
+  function testFieldsAndButtons() {
+    foreach (array(array('node', 'oa_space'), array('node', 'oa_section'), array('taxonomy_term', 'space_type'), array('taxonomy_term', 'section_type')) as $bundle) {
+      $this->assertTrue((bool) field_info_instance($bundle[0], 'field_oa_node_types', $bundle[1]), "field_oa_node_types is on {$bundle[0]} {$bundle[1]}.");
+    }
+    $this->assertTrue(db_table_exists('cache_oa_section_buttons'), 'The button cache table exists.');
+
+    // Every node type has a node/add command button; they are the options.
+    $options = oa_buttons_get_command_buttons_options();
+    foreach (array('oa_space' => 'Create Space', 'panopoly_page' => 'Create Content Page') as $name => $title) {
+      $this->assertEqual(isset($options[$name]) ? $options[$name] : NULL, $title, "Command button option $name.");
+    }
+    $field = field_info_field('field_oa_node_types');
+    $allowed = list_allowed_values($field);
+    $this->assertTrue(isset($allowed['panopoly_page']), 'Node Types allowed values come from the command buttons.');
+
+    // A space type term's node types become the space form's options.
+    $terms = taxonomy_term_load_multiple_by_name('Default', 'space_type');
+    $term = reset($terms);
+    $term->field_oa_node_types[LANGUAGE_NONE] = array(array('value' => 'panopoly_page'));
+    taxonomy_term_save($term);
+    $options = oa_buttons_oa_core_space_type_options(taxonomy_term_load($term->tid), 'space_type');
+    $this->assertEqual($options['node_options'], array('panopoly_page'), 'Space type options list the term node types.');
+
+    // Space buttons: from the space's own (overridden) node types.
+    $space = $this->createButtonSpace(1);
+    $buttons = oa_buttons_get_command_buttons(node_load($space->nid));
+    $key = 'panopoly_page:' . $space->nid;
+    $this->assertTrue(isset($buttons[$key]) && $buttons[$key]['provider_type'] == 'oa_space' && $buttons[$key]['id'] == $space->nid, 'The space provides a Content Page button.');
+
+    // Without the override, the blueprint (space type) node types apply.
+    $space2 = $this->createOaSpace(array(
+      'title' => 'Blueprint space',
+      'field_oa_space_type' => array(LANGUAGE_NONE => array(array('tid' => $term->tid))),
+    ));
+    $buttons = oa_buttons_get_command_buttons(node_load($space2->nid));
+    $this->assertTrue(isset($buttons['panopoly_page:' . $space2->nid]), 'Without override, the space type node types apply.');
+  }
+
+  /**
+   * The Add Space Content dropdown (D7: in the toolbar) in space context.
+   */
+  function testAddSpaceContent() {
+    $editor = $this->backdropCreateUser(array('access content', 'create panopoly_page content'));
+    $space = $this->createButtonSpace($editor->uid);
+    og_group('node', $space->nid, array('entity' => $editor));
+    $reader = $this->createUserInOaSpace($space);
+
+    // Visit the space for session space context, then render the pane.
+    $this->backdropLogin($editor);
+    $this->backdropGet('node/' . $space->nid);
+    $this->backdropGet('oa-layouts-test/pane/add_space_content', array('query' => array('caption' => 'Create Content', 'btn_class' => 'btn btn-inverse')));
+    $this->assertTrue($this->xpath('//div[@id="oa-layouts-test-pane"]//li[contains(@class, "dropdown")]/a[contains(@class, "dropdown-toggle") and contains(@class, "btn-inverse")]'), 'The Create Content dropdown button is shown.');
+    $links = $this->xpath('//ul[contains(@class, "command-buttons")]//a[contains(@href, "node/add/panopoly-page") and contains(@href, "og_group_ref=' . $space->nid . '")]');
+    $this->assertTrue($links, 'The dropdown has Create Content Page with the space as og_group_ref.');
+    if ($links) {
+      $this->assertEqual(trim((string) $links[0]), 'Create Content Page');
+      $this->assertTrue(strpos((string) $links[0]['class'], 'oa-button') !== FALSE, 'The link is an oa-button.');
+    }
+
+    // A member who can't create Content Pages gets no dropdown.
+    $this->backdropLogin($reader);
+    $this->backdropGet('node/' . $space->nid);
+    $this->backdropGet('oa-layouts-test/pane/add_space_content');
+    $this->assertFalse($this->xpath('//div[@id="oa-layouts-test-pane"]//a[contains(@href, "node/add/panopoly-page")]'), 'No Create Content Page link without create access.');
+
+    // Outside a space: nothing.
+    $this->backdropLogout();
+    $this->backdropLogin($editor);
+    $this->backdropGet('oa-layouts-test/pane/add_space_content');
+    // The session context still points to the space for this user, so use a
+    // fresh user without space context.
+    $other = $this->backdropCreateUser(array('access content', 'create panopoly_page content'));
+    $this->backdropLogin($other);
+    $this->backdropGet('oa-layouts-test/pane/add_space_content');
+    $this->assertFalse($this->xpath('//div[@id="oa-layouts-test-pane"]//a'), 'No buttons without space context.');
+
+    // Changing the space clears the button cache.
+    cache_set('oa_section_buttons:' . $space->nid . ':0:1', 'cached', 'cache_oa_section_buttons');
+    $space = node_load($space->nid);
+    $space->title = 'Button space renamed';
+    node_save($space);
+    $this->assertFalse(cache_get('oa_section_buttons:' . $space->nid . ':0:1', 'cache_oa_section_buttons'), 'Saving the space clears its button cache.');
+  }
+
+  /**
+   * The Add Section Content pane, with a node context.
+   */
+  function testAddSectionContent() {
+    $editor = $this->backdropCreateUser(array('access content', 'create panopoly_page content'));
+    $space = $this->createButtonSpace($editor->uid);
+    $this->backdropLogin($editor);
+    $this->backdropGet('oa-layouts-test/pane/add_section_content', array('query' => array('nid' => $space->nid)));
+    $this->assertTrue($this->xpath('//div[@id="oa-layouts-test-pane"]//ul[contains(@class, "command-buttons")]//a[contains(@class, "btn-primary") and contains(@href, "node/add/panopoly-page")]'), 'Add Section Content lists Create Content Page as a primary button.');
+  }
+
+  /**
+   * The space form has the Node Types field and oa_buttons.js.
+   */
+  function testSpaceForm() {
+    $admin = $this->backdropCreateUser(array('access content', 'create oa_space content', 'edit any oa_space content', 'view the administration theme'));
+    $space = $this->createButtonSpace($admin->uid);
+    $this->backdropLogin($admin);
+    $this->backdropGet('node/' . $space->nid . '/edit');
+    $this->assertFieldChecked('edit-field-oa-node-types-und-panopoly-page', 'The space form shows its node types.');
+    $this->assertRaw('oa_buttons/oa_buttons.js', 'oa_buttons.js is attached to the space form.');
+  }
+
+}

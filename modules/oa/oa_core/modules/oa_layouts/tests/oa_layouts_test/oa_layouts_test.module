@@ -1,0 +1,42 @@
+<?php
+/**
+ * @file
+ * Test helper: renders a CTools content pane on its own page.
+ */
+
+/**
+ * Implements hook_menu().
+ */
+function oa_layouts_test_menu() {
+  $items['oa-layouts-test/pane/%'] = array(
+    'title' => 'Pane test',
+    'page callback' => 'oa_layouts_test_pane_page',
+    'page arguments' => array(2),
+    'access callback' => TRUE,
+    'type' => MENU_CALLBACK,
+  );
+  return $items;
+}
+
+/**
+ * Page callback: renders pane type $type, subtype ?subtype=, with the query
+ * parameters as configuration and ?nid= as the node context.
+ */
+function oa_layouts_test_pane_page($type) {
+  ctools_include('content');
+  ctools_include('context');
+  $conf = $_GET;
+  unset($conf['q'], $conf['subtype'], $conf['nid']);
+  $subtype = isset($_GET['subtype']) ? $_GET['subtype'] : $type;
+  $contexts = array();
+  if (!empty($_GET['nid']) && ($node = node_load($_GET['nid']))) {
+    $contexts['test_node'] = ctools_context_create('entity:node', $node);
+    $conf['context'] = 'test_node';
+  }
+  $pane = ctools_content_render($type, $subtype, $conf, array(), array(), $contexts);
+  $content = '';
+  if ($pane && !empty($pane->content)) {
+    $content = is_array($pane->content) ? backdrop_render($pane->content) : $pane->content;
+  }
+  return '<div id="oa-layouts-test-pane">' . $content . '</div>';
+}

@@ -1,0 +1,243 @@
+<?php
+/**
+ * @file
+ * Backdrop port: tests for command_buttons (D7 shipped none).
+ */
+
+/**
+ * Command button entities.
+ */
+class CommandButtonsWebTestCase extends BackdropWebTestCase {
+
+  static function getInfo() {
+    return array(
+      'name' => 'Command buttons',
+      'description' => 'Button entities: node/add buttons, defaults in code, admin UI, access-aware rendering and the Command List pane.',
+      'group' => 'Command Buttons',
+    );
+  }
+
+  protected function setUp() {
+    parent::setUp(array('command_buttons', 'command_buttons_test'));
+  }
+
+  /**
+   * Loads a button by machine name.
+   */
+  protected function loadByName($name) {
+    $bid = db_query('SELECT bid FROM {command_buttons} WHERE name = :name', array(':name' => $name))->fetchField();
+    entity_get_controller('command_button')->resetCache();
+    return $bid ? command_buttons_load($bid) : FALSE;
+  }
+
+  /**
+   * Schema, fields and the node/add buttons of node types.
+   */
+  function testNodeButtons() {
+    $this->assertTrue(db_table_exists('command_buttons'), 'The command_buttons table exists.');
+    foreach (array('button' => array('field_command_link', 'field_link_icon'), 'node_add' => array('field_command_link')) as $bundle => $fields) {
+      foreach ($fields as $field) {
+        $this->assertTrue((bool) field_info_instance('command_button', $field, $bundle), "$field is on the $bundle buttons.");
+      }
+    }
+    foreach (array('field_commands', 'field_use_dropdowns', 'field_dropdown_label', 'field_css_class') as $field) {
+      $this->assertTrue((bool) field_info_instance('fieldable_panels_pane', $field, 'command_buttons'), "$field is on the Command List pane.");
+    }
+
+    // Existing node types got buttons when the module was enabled.
+    foreach (node_type_get_names() as $type => $label) {
+      $button = $this->loadByName($type);
+      $this->assertTrue($button && $button->bundle == 'node_add', "Node type $type has a node_add button.");
+      if ($button) {
+        $this->assertEqual($button->title, "Create $label", 'The button is titled after the type.');
+        $link = field_get_items('command_button', $button, 'field_command_link');
+        $this->assertEqual($link[0]['url'], 'node/add/' . str_replace('_', '-', $type), 'The button links to node/add.');
+      }
+    }
+
+    // New node types get one; deleting the type deletes it.
+    $type = $this->backdropCreateContentType(array('type' => 'cb_test_type', 'name' => 'CB test'));
+    $button = $this->loadByName('cb_test_type');
+    $this->assertTrue((bool) $button, 'A new node type gets a button.');
+    $this->assertEqual($button->title, 'Create CB test', 'Its title.');
+    node_type_delete('cb_test_type');
+    $this->assertFalse($this->loadByName('cb_test_type'), 'Deleting the node type deletes its button.');
+
+    // Enabling modules again doesn't duplicate buttons.
+    $count = db_query('SELECT COUNT(*) FROM {command_buttons}')->fetchField();
+    command_buttons_modules_enabled(array('command_buttons'));
+    $this->assertEqual(db_query('SELECT COUNT(*) FROM {command_buttons}')->fetchField(), $count, 'No duplicate buttons.');
+  }
+
+  /**
+   * hook_default_command_button(): objects, arrays and JSON.
+   */
+  function testDefaults() {
+    foreach (array('test_object_button' => 'Test object button', 'test_array_button' => 'Test array button', 'test_json_button' => 'Test JSON button') as $name => $title) {
+      $button = $this->loadByName($name);
+      $this->assertTrue((bool) $button, "Default button $name exists.");
+      if ($button) {
+        $this->assertEqual($button->title, $title, 'Its title.');
+        $this->assertEqual($button->module, 'command_buttons_test', 'Its providing module.');
+        $this->assertTrue((bool) field_get_items('command_button', $button, 'field_command_link'), 'Its link field.');
+      }
+    }
+    $count = db_query('SELECT COUNT(*) FROM {command_buttons}')->fetchField();
+    command_buttons_defaults_rebuild();
+    $this->assertEqual(db_query('SELECT COUNT(*) FROM {command_buttons}')->fetchField(), $count, 'Rebuilding defaults creates no duplicates.');
+
+    // Deleting a default button restores it (D7 exportable behavior).
+    $button = $this->loadByName('test_array_button');
+    command_buttons_delete($button->bid);
+    $restored = $this->loadByName('test_array_button');
+    $this->assertTrue($restored && $restored->bid != $button->bid, 'A deleted default button is re-created.');
+
+    // A custom button is really deleted.
+    $custom = command_buttons_save(command_buttons_create(array('name' => 'custom_one', 'title' => 'Custom')));
+    $this->assertTrue($custom && $custom->bid, 'command_buttons_save() returns the saved entity.');
+    $this->assertTrue($custom->created > 0 && $custom->changed > 0, 'Timestamps are set.');
+    command_buttons_delete($custom->bid);
+    $this->assertFalse($this->loadByName('custom_one'), 'A custom button is deleted.');
+
+    // Export round trip.
+    $json = entity_get_controller('command_button')->export($restored);
+    $data = backdrop_json_decode($json);
+    $this->assertEqual($data['name'], 'test_array_button', 'Export holds the machine name.');
+    $this->assertFalse(isset($data['bid']), 'Export leaves out the id.');
+  }
+
+  /**
+   * Entity API surface and access.
+   */
+  function testEntityAndAccess() {
+    $button = $this->loadByName('test_object_button');
+    $this->assertEqual($button->entityType(), 'command_button', 'entityType().');
+    $this->assertEqual($button->bundle(), 'button', 'bundle().');
+    $this->assertEqual($button->label(), 'Test object button', 'label().');
+    $this->assertEqual($button->id(), $button->bid, 'id().');
+    $uri = $button->uri();
+    $this->assertEqual($uri['path'], 'admin/structure/command-buttons/view/' . $button->bid, 'uri().');
+
+    $anon = backdrop_anonymous_user();
+    $editor = $this->backdropCreateUser(array('create button button', 'edit button button'));
+    $admin = $this->backdropCreateUser(array('administer command buttons'));
+    $this->assertTrue(command_buttons_access('view', $button, $anon), 'Anyone may view a button.');
+    $this->assertFalse(command_buttons_access('update', $button, $anon), 'Anonymous may not edit.');
+    $this->assertTrue(command_buttons_access('update', $button, $editor), 'The edit permission allows editing.');
+    $this->assertFalse(command_buttons_access('delete', $button, $editor), 'Editing does not allow deleting.');
+    $this->assertTrue(command_buttons_access('create', 'button', $editor), 'Create permission by bundle.');
+    $this->assertFalse(command_buttons_access('create', 'node_add', $editor), 'Create permission is per bundle.');
+    $this->assertTrue(command_buttons_access('delete', $button, $admin), 'Administer allows everything.');
+    $this->assertFalse(command_buttons_access('view', NULL, $admin), 'No entity, no access (except create).');
+    $perms = module_invoke('command_buttons', 'permission');
+    $this->assertTrue(isset($perms['create button node_add'], $perms['delete button button']), 'Per-bundle permissions.');
+  }
+
+  /**
+   * Rendering skips links the user can't reach.
+   */
+  function testRender() {
+    $buttons = array($this->loadByName('test_object_button'), $this->loadByName('test_array_button'), $this->loadByName('page'));
+    $classes = array('wrapper_class' => array('cb-wrapper'), 'item_class' => array('cb-item'));
+
+    // Anonymous can reach 'user' only.
+    $GLOBALS['user'] = backdrop_anonymous_user();
+    backdrop_static_reset();
+    $output = command_buttons_render_buttons($buttons, $classes);
+    $this->assertTrue(strpos($output, 'Object link') !== FALSE, 'A reachable link renders.');
+    $this->assertFalse(strpos($output, 'Array link'), 'node/add/page is hidden from anonymous.');
+    $this->assertTrue(strpos($output, 'class="command-buttons"') !== FALSE && strpos($output, 'cb-item') !== FALSE, 'List and item classes.');
+    // As in D7, the per-command class is only added when no item class is
+    // given (it is merged with + into a list).
+    $output = command_buttons_render_buttons($buttons, array('wrapper_class' => array('cb-wrapper')));
+    $this->assertTrue(strpos($output, 'command-test_object_button') !== FALSE, 'Command class.');
+
+    $GLOBALS['user'] = $this->backdropCreateUser(array('create page content'));
+    backdrop_static_reset();
+    $output = command_buttons_render_buttons($buttons, $classes);
+    $this->assertTrue(strpos($output, 'Array link') !== FALSE, 'node/add/page renders for a user who may create pages.');
+    $this->assertTrue(strpos($output, 'Create Page') !== FALSE, 'The node type button renders.');
+
+    // Space/section sources add the group/section query.
+    $output = command_buttons_render_buttons(array($buttons[2]), $classes, array(array('value' => 'page', 'provider_type' => 'oa_space', 'id' => 7)));
+    $this->assertTrue(strpos($output, 'og_group_ref=7') !== FALSE, 'Space buttons carry og_group_ref.');
+    $output = command_buttons_render_buttons(array($buttons[2]), $classes, array(array('value' => 'page', 'provider_type' => 'oa_section', 'id' => 8)));
+    $this->assertTrue(strpos($output, 'oa_section_ref=8') !== FALSE, 'Section buttons carry oa_section_ref.');
+    $GLOBALS['user'] = backdrop_anonymous_user();
+    backdrop_static_reset();
+
+    // Nothing reachable, nothing rendered.
+    $this->assertEqual(command_buttons_render_buttons(array($buttons[1]), $classes), '', 'Empty output without reachable links.');
+  }
+
+  /**
+   * The Command List fieldable panels pane.
+   */
+  function testCommandListPane() {
+    $info = entity_get_info('fieldable_panels_pane');
+    $this->assertTrue(isset($info['bundles']['command_buttons']), 'The Command List pane bundle exists.');
+
+    $button = $this->loadByName('test_object_button');
+    $pane = fieldable_panels_panes_create(array(
+      'bundle' => 'command_buttons',
+      'title' => 'Commands',
+      'field_commands' => array(LANGUAGE_NONE => array(array('target_id' => $button->bid))),
+      'field_use_dropdowns' => array(LANGUAGE_NONE => array(array('value' => 1))),
+      'field_dropdown_label' => array(LANGUAGE_NONE => array(array('value' => 'More actions'))),
+    ));
+    fieldable_panels_panes_save($pane);
+    $pane = fieldable_panels_panes_load($pane->fpid);
+    $build = fieldable_panels_panes_view($pane);
+    $output = backdrop_render($build);
+    $this->assertTrue(strpos($output, 'Object link') !== FALSE, 'The pane renders its referenced button.');
+    $this->assertTrue(strpos($output, 'More actions') !== FALSE, 'The dropdown label renders.');
+  }
+
+  /**
+   * Admin pages: list, add, view, edit, delete.
+   */
+  function testAdminUi() {
+    $this->backdropLogin($this->backdropCreateUser(array('administer command buttons', 'access administration pages')));
+    $this->backdropGet('admin/structure/command-buttons');
+    $this->assertResponse(200);
+    $this->assertText('Button');
+    $this->assertText('Node Creation Button');
+    $this->assertLinkByHref('admin/structure/command-buttons/manage/node-add/add');
+
+    $this->backdropGet('admin/structure/command-buttons/manage/node-add');
+    $this->assertResponse(200);
+    $this->assertText('Create Page', 'The node add list shows the node type buttons.');
+
+    $this->backdropGet('admin/structure/command-buttons/manage/button/add');
+    $this->assertResponse(200);
+    $edit = array(
+      'title' => 'UI button',
+      'name' => 'ui_button',
+      'field_command_link[und][0][title]' => 'UI link',
+      'field_command_link[und][0][url]' => 'user',
+    );
+    $this->backdropPost(NULL, $edit, 'Save');
+    $this->assertText('The entity has been saved.');
+    $button = $this->loadByName('ui_button');
+    $this->assertTrue((bool) $button, 'The button was saved.');
+    $this->assertUrl('admin/structure/command-buttons/view/' . $button->bid);
+    $this->assertText('UI button');
+
+    $this->backdropGet('admin/structure/command-buttons/view/' . $button->bid . '/edit');
+    $this->assertResponse(200);
+    $this->backdropPost(NULL, array('title' => 'UI button renamed'), 'Save');
+    $this->assertEqual($this->loadByName('ui_button')->title, 'UI button renamed', 'Edited.');
+
+    $this->backdropGet('admin/structure/command-buttons/view/' . $button->bid . '/delete');
+    $this->assertText('Are you sure you want to delete');
+    $this->backdropPost(NULL, array(), 'Delete');
+    $this->assertText('has been deleted.');
+    $this->assertFalse($this->loadByName('ui_button'), 'Deleted.');
+
+    // Others can't reach the admin pages.
+    $this->backdropLogin($this->backdropCreateUser(array('access content')));
+    $this->backdropGet('admin/structure/command-buttons');
+    $this->assertResponse(403);
+  }
+
+}

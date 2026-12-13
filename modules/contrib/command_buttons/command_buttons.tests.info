@@ -1,0 +1,5 @@
+[CommandButtonsWebTestCase]
+name = Command buttons
+description = Button entities: node/add buttons, defaults in code, admin UI, access-aware rendering and the Command List pane.
+group = Command Buttons
+file = tests/command_buttons.test

@@ -1,0 +1,21 @@
+{
+    "_config_name": "field.field.field_css_class",
+    "cardinality": 1,
+    "field_name": "field_css_class",
+    "locked": 0,
+    "module": "text",
+    "settings": {
+        "max_length": 255
+    },
+    "translatable": 0,
+    "type": "text",
+    "active": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

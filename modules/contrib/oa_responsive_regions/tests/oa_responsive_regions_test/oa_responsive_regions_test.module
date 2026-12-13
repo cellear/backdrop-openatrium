@@ -1,0 +1,102 @@
+<?php
+/**
+ * @file
+ * Site template with a left responsive tray, its toggle and a mobile menu.
+ */
+
+/**
+ * Implements hook_ctools_plugin_api().
+ */
+function oa_responsive_regions_test_ctools_plugin_api($module, $api) {
+  if ($module == 'page_manager' && $api == 'pages_default') {
+    return array('version' => 1);
+  }
+}
+
+/**
+ * Implements hook_default_page_manager_handlers().
+ */
+function oa_responsive_regions_test_default_page_manager_handlers() {
+  $handler = new stdClass();
+  $handler->disabled = FALSE;
+  $handler->api_version = 1;
+  $handler->name = 'site_template__oa_rr_test';
+  $handler->task = 'site_template';
+  $handler->subtask = '';
+  $handler->handler = 'panel_context';
+  $handler->weight = -50;
+  $handler->conf = array(
+    'title' => 'Responsive regions test',
+    'no_blocks' => 0,
+    'pipeline' => 'standard',
+    'body_classes_to_remove' => '',
+    'body_classes_to_add' => '',
+    'css_id' => '',
+    'css' => '',
+    'contexts' => array(),
+    'relationships' => array(),
+    'access' => array(),
+  );
+  $display = new panels_display();
+  $display->layout = 'twocol';
+  $display->layout_settings = array();
+  $display->panel_settings = array(
+    'style_settings' => array(
+      'default' => NULL,
+      'left' => array(
+        'position' => 'left',
+        'fixed' => 0,
+        'mobile_only' => 0,
+        'expand_always' => 0,
+        'css_classes' => 'oa-rr-test-tray',
+      ),
+      'right' => NULL,
+    ),
+    'left' => array('style' => 'oa_responsive_region'),
+  );
+  $display->cache = array();
+  $display->title = '';
+  $display->uuid = 'a0f7d0f2-6c55-4f0e-9a6b-6f3f1c1e0001';
+  $display->content = array();
+  $display->panels = array();
+
+  $panes = array(
+    'left' => array(
+      array('custom', 'custom', array('title' => '', 'body' => 'Tray contents here', 'format' => 'plain_text')),
+    ),
+    'right' => array(
+      array('oa_responsive_regions_toggle', 'oa_responsive_regions_toggle', array('position' => 'left', 'icon' => 'rr-icon-show', 'icon2' => 'rr-icon-hide', 'btn_class' => 'rr-toggle-btn')),
+      array('oa_responsive_regions_toggle', 'oa_responsive_regions_toggle', array('position' => 'right')),
+      array('oa_responsive_regions_mobile', 'oa_responsive_regions_mobile', array('menuid' => 'rrtest', 'breakpoints' => 'xs sm', 'icon' => 'rr-bars', 'btn_class' => 'rr-mobile-btn')),
+      array('page_content', 'page_content', array('context' => 'argument_page_content_1', 'override_title' => 0)),
+    ),
+  );
+  $n = 1;
+  foreach ($panes as $region => $list) {
+    foreach ($list as $position => $item) {
+      $pane = new stdClass();
+      $pane->pid = 'new-a0f7d0f2-6c55-4f0e-9a6b-6f3f1c1e01' . sprintf('%02d', $n);
+      $pane->panel = $region;
+      $pane->type = $item[0];
+      $pane->subtype = $item[1];
+      $pane->shown = TRUE;
+      $pane->access = array();
+      $pane->configuration = $item[2];
+      $pane->cache = array();
+      $pane->style = array('settings' => NULL);
+      $pane->css = array();
+      $pane->extras = array();
+      $pane->position = $position;
+      $pane->locks = array();
+      $pane->uuid = substr($pane->pid, 4);
+      $display->content[$pane->pid] = $pane;
+      $display->panels[$region][$position] = $pane->pid;
+      $n++;
+    }
+  }
+  $display->hide_title = PANELS_TITLE_FIXED;
+  $display->title_pane = '0';
+  $handler->conf['display'] = $display;
+
+  return array($handler->name => $handler);
+}

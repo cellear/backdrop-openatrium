@@ -1,0 +1,42 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.command_buttons.field_commands",
+    "bundle": "command_buttons",
+    "default_value": null,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "entityreference",
+            "settings": {
+                "links": 0,
+                "use_content_language": true,
+                "view_mode": "full",
+                "hide_title": false
+            },
+            "type": "entityreference_entity_view",
+            "weight": 0
+        }
+    },
+    "entity_type": "fieldable_panels_pane",
+    "field_name": "field_commands",
+    "label": "Commands",
+    "required": 0,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "entityreference",
+        "settings": {
+            "apply_chosen": 0,
+            "match_operator": "CONTAINS",
+            "path": "",
+            "size": 60,
+            "hide_ids": false
+        },
+        "type": "entityreference_autocomplete",
+        "weight": 1
+    },
+    "deleted": 0,
+    "default_value_function": null
+}

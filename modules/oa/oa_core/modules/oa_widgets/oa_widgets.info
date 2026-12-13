@@ -1,0 +1,12 @@
+name = Open Atrium Widgets
+description = A collection of widgets for Open Atrium
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.92.0-dev
+stylesheets[all][] = oa_widgets.css
+
+; Drupal 7 also depended on oa_sections (unused here; it depends on oa_core
+; and is enabled by the profile).
+dependencies[] = ctools
+dependencies[] = oa_core

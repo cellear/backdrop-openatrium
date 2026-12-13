@@ -1,0 +1,32 @@
+{
+    "_config_name": "conditional_field.fieldable_panels_pane.command_buttons.field_dropdown_label.settings",
+    "type": "fieldable_panels_pane.command_buttons.field_dropdown_label",
+    "label": "Conditionals for Field field_dropdown_label - Entity fieldable_panels_pane; Bundle command_buttons",
+    "5fe5d51b-45f2-471b-8a00-c601d824c8b9": {
+        "dependee": "field_use_dropdowns",
+        "options": {
+            "state": "visible",
+            "condition": "checked",
+            "grouping": "AND",
+            "effect": "show",
+            "effect_options": [],
+            "element_view": {
+                "1": 1,
+                "2": 2
+            },
+            "element_view_per_role": 0,
+            "element_view_roles": [],
+            "element_edit": {
+                "1": 1
+            },
+            "element_edit_per_role": 0,
+            "element_edit_roles": [],
+            "selector": "",
+            "values_set": 1,
+            "value": [],
+            "values": [],
+            "value_form": []
+        },
+        "id": "5fe5d51b-45f2-471b-8a00-c601d824c8b9"
+    }
+}

@@ -1,0 +1,22 @@
+{
+    "_config_name": "field.field.field_oa_node_types",
+    "cardinality": -1,
+    "field_name": "field_oa_node_types",
+    "locked": 0,
+    "module": "list",
+    "settings": {
+        "allowed_values": [],
+        "allowed_values_function": "oa_buttons_get_command_buttons_options"
+    },
+    "translatable": 0,
+    "type": "list_text",
+    "active": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

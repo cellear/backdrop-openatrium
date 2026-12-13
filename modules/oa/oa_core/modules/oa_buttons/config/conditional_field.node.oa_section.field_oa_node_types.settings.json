@@ -1,0 +1,32 @@
+{
+    "_config_name": "conditional_field.node.oa_section.field_oa_node_types.settings",
+    "type": "node.oa_section.field_oa_node_types",
+    "label": "Conditionals for Field field_oa_node_types - Entity node; Bundle oa_section",
+    "5aa509e7-e401-4f9c-8c00-0c5211a581c5": {
+        "dependee": "field_oa_section_override",
+        "options": {
+            "state": "visible",
+            "condition": "checked",
+            "grouping": "AND",
+            "effect": "show",
+            "effect_options": [],
+            "element_view": {
+                "1": 1,
+                "2": 2
+            },
+            "element_view_per_role": 0,
+            "element_view_roles": [],
+            "element_edit": {
+                "1": 1
+            },
+            "element_edit_per_role": 0,
+            "element_edit_roles": [],
+            "selector": "",
+            "values_set": 1,
+            "value": [],
+            "values": [],
+            "value_form": []
+        },
+        "id": "5aa509e7-e401-4f9c-8c00-0c5211a581c5"
+    }
+}

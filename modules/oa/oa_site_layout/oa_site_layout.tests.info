@@ -1,0 +1,5 @@
+[OaSiteLayoutWebTestCase]
+name = Open Atrium site layout
+description = Front-end pages are wrapped in the Panels Everywhere site template with OA chrome; admin pages are not; per-space layout choice.
+group = OA
+file = tests/oa_site_layout.test

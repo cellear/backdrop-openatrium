@@ -1,0 +1,107 @@
+<?php
+/**
+ * @file
+ * Backdrop port: tests for oa_layouts (D7 shipped none).
+ */
+
+require_once __DIR__ . '/../../../tests/oa_coreBase.test';
+
+/**
+ * Mini panels, footer menu, per-space variables, node edit variants.
+ */
+class OaLayoutsWebTestCase extends oa_coreBaseWebTest {
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Open Atrium layouts',
+      'description' => 'Mini panels, footer menu, per-space layout variables, node edit variants and the IPE pipeline.',
+      'group' => 'OA',
+    );
+  }
+
+  /**
+   * Defaults: mini panels, Footer menu, settings, og_variables, pipeline.
+   */
+  function testDefaults() {
+    foreach (array('default_section_sidebar', 'oa_footer_panel', 'section_sidebar_top') as $name) {
+      $this->assertTrue(is_object(panels_mini_load($name)), "Mini panel $name exists.");
+    }
+    $menu = menu_load('menu-footer');
+    $this->assertEqual($menu['title'], 'Footer', 'The Footer menu exists.');
+
+    $this->assertEqual(config_get('oa_layouts.settings', 'minipanel_header'), 'oa_toolbar_panel');
+    $this->assertEqual(config_get('oa_layouts.settings', 'minipanel_footer'), 'oa_footer_panel');
+
+    $allowed = og_variables_allowed();
+    foreach (array('oa_layouts_minipanel_header', 'oa_layouts_minipanel_footer', 'oa_layouts_layout_name') as $name) {
+      $this->assertTrue(in_array($name, $allowed), "Groups may override $name.");
+    }
+    $info = og_variables_get_info();
+    $this->assertEqual($info['oa_layouts_minipanel_footer']['config'], 'oa_layouts.settings', 'Footer mini panel variable maps to oa_layouts.settings.');
+
+    // Per-space override of the footer mini panel.
+    $space = $this->createOaSpace(array('title' => 'Layout space'));
+    $this->assertEqual(og_variables_get('oa_layouts_minipanel_footer', NULL, $space->nid), 'oa_footer_panel', 'Space inherits the site footer mini panel.');
+    og_variables_set('oa_layouts_minipanel_footer', 'section_sidebar_top', $space->nid);
+    $this->assertEqual(og_variables_get('oa_layouts_minipanel_footer', NULL, $space->nid), 'section_sidebar_top', 'Space overrides the footer mini panel.');
+    $this->assertEqual(variable_realm_get('og', 'node_' . $space->nid, 'oa_layouts_minipanel_footer'), 'section_sidebar_top', 'D7 variable_realm_get() sees the override.');
+
+    ctools_include('plugins', 'panels');
+    $pipelines = panels_get_renderer_pipelines();
+    $this->assertTrue(isset($pipelines['ipe_node_access']), 'The ipe_node_access renderer pipeline exists.');
+  }
+
+  /**
+   * The footer mini panel shows the Footer menu in the site template footer.
+   */
+  function testFooter() {
+    $item = array(
+      'link_path' => 'filter/tips',
+      'link_title' => 'Footer test link',
+      'menu_name' => 'menu-footer',
+      'customized' => 1,
+    );
+    menu_link_save($item);
+    menu_cache_clear_all();
+    cache_clear_all('panels_mini_load:', 'cache_panels', TRUE);
+
+    $this->backdropGet('<front>');
+    $this->assertTrue($this->xpath('//footer[contains(@class, "oa-layout-footer")]//a[text()="Footer test link"]'), 'The Footer menu link is in the site footer.');
+    $this->assertTrue($this->xpath('//footer//div[@id="mini-panel-oa_footer_panel"]'), 'The footer is the oa_footer_panel mini panel.');
+  }
+
+  /**
+   * Space and section edit forms use the oa_layouts node edit variants.
+   */
+  function testNodeEditVariants() {
+    $admin = $this->backdropCreateUser(array(
+      'access content',
+      'create oa_space content',
+      'edit any oa_space content',
+      'create oa_section content',
+      'edit any oa_section content',
+      'view the administration theme',
+    ));
+    $space = $this->createOaSpace(array('title' => 'Edit variant space', 'uid' => $admin->uid));
+    $section = $this->createNodeInOaSpace($space, array('type' => 'oa_section', 'title' => 'Edit variant section', 'uid' => $admin->uid));
+    $this->backdropLogin($admin);
+
+    $handlers = page_manager_load_task_handlers(page_manager_get_task('node_edit'));
+    $this->assertTrue(isset($handlers['node_edit_panel_context_2']), 'Section edit variant exists.');
+    $this->assertTrue(isset($handlers['node_edit_panel_context_4']), 'Space edit variant exists.');
+
+    foreach (array($space, $section) as $node) {
+      $this->backdropGet('node/' . $node->nid . '/edit');
+      $this->assertResponse(200);
+      $this->assertTrue($this->xpath('//div[contains(@class, "radix-burr-flipped")]'), "The {$node->type} edit form uses the Burr Flipped layout.");
+      $this->assertFieldByName('title', $node->title, "The {$node->type} edit form shows the title.");
+      $this->assertTrue($this->xpath('//input[starts-with(@name, "field_oa_node_types")]'), "The {$node->type} edit form has the Node Types field.");
+    }
+
+    // Saving through the variant works.
+    $this->backdropPost('node/' . $space->nid . '/edit', array('title' => 'Edited space title'), t('Save'));
+    $this->assertText('Edited space title');
+  }
+
+}

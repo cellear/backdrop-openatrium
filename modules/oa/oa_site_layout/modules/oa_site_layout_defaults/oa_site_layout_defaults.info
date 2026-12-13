@@ -1,0 +1,13 @@
+name = Open Atrium Site Layout Defaults
+description = Contains the default panels layouts for the OA Site Layout module
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.4.0-dev
+
+; Drupal 7 also depended on defaultconfig and strongarm (their settings are
+; set in hook_install()).
+dependencies[] = ctools
+dependencies[] = oa_responsive_regions
+dependencies[] = oa_site_layout
+dependencies[] = page_manager

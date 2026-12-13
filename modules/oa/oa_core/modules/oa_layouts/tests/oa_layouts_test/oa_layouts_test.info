@@ -1,0 +1,7 @@
+name = Open Atrium layouts test
+description = Renders single CTools panes on a page, for the oa_layouts/oa_widgets/oa_buttons/oa_site_layout tests.
+package = Testing
+backdrop = 1.x
+type = module
+hidden = TRUE
+dependencies[] = ctools

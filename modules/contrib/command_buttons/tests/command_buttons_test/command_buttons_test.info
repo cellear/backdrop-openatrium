@@ -1,0 +1,7 @@
+name = Command buttons test
+description = Provides default command buttons in code for the command_buttons tests.
+backdrop = 1.x
+type = module
+package = Testing
+hidden = TRUE
+dependencies[] = command_buttons

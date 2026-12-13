@@ -1,0 +1,5 @@
+[OaLayoutsWebTestCase]
+name = Open Atrium layouts
+description = Mini panels, footer menu, per-space layout variables, node edit variants and the IPE pipeline.
+group = OA
+file = tests/oa_layouts.test

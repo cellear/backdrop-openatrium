@@ -1,0 +1,101 @@
+<?php
+/**
+ * @file
+ * Backdrop port: tests for oa_responsive_regions (D7 shipped none).
+ */
+
+/**
+ * Responsive trays in a Panels Everywhere site template.
+ */
+class OaResponsiveRegionsWebTestCase extends BackdropWebTestCase {
+
+  static function getInfo() {
+    return array(
+      'name' => 'OA responsive regions',
+      'description' => 'The Responsive Tray region style, tray toggle and mobile menu panes in a Panels Everywhere site template.',
+      'group' => 'OA',
+    );
+  }
+
+  protected function setUp() {
+    parent::setUp(array('oa_responsive_regions', 'panels_everywhere', 'oa_responsive_regions_test'));
+    $config = config('panels_everywhere.settings');
+    $config->set('site_template_enabled', TRUE);
+    $config->set('site_template_per_theme', FALSE);
+    $config->save();
+    backdrop_flush_all_caches();
+  }
+
+  /**
+   * Plugins and theme functions on their own.
+   */
+  function testPluginsAndTheme() {
+    ctools_include('plugins', 'panels');
+    $style = panels_get_style('oa_responsive_region');
+    $this->assertEqual($style['title'], 'Responsive Tray', 'The region style plugin is found.');
+    ctools_include('content');
+    foreach (array('oa_responsive_regions_toggle', 'oa_responsive_regions_mobile') as $type) {
+      $this->assertTrue((bool) ctools_get_content_type($type), "Content type $type is found.");
+    }
+    $positions = _oa_responsive_regions_get_positions();
+    $this->assertEqual(array_keys($positions), array('top', 'bottom', 'left', 'right', 'center', 'fluid'), 'Tray positions.');
+
+    $panes = array('<p>one</p>', '<p>two</p>');
+    $output = theme('oa_responsive_regions_render_region', array('panes' => $panes, 'settings' => array('position' => 'left', 'css_classes' => 'extra-class')));
+    $this->assertTrue(strpos($output, 'oa-responsive-region-left') !== FALSE, 'Left tray class.');
+    $this->assertTrue(strpos($output, 'oa-responsive-desktop') !== FALSE, 'Desktop class without mobile only.');
+    $this->assertTrue(strpos($output, 'extra-class') !== FALSE, 'Extra CSS class.');
+    $this->assertTrue(strpos($output, 'data-position="left"') !== FALSE, 'Data position.');
+    $this->assertTrue(strpos($output, '<p>one</p><div class="panel-separator"></div><p>two</p>') !== FALSE, 'Panes with separators.');
+
+    $output = theme('oa_responsive_regions_render_region', array('panes' => $panes, 'settings' => array('position' => 'fluid', 'mobile_only' => TRUE)));
+    foreach (array('oa-responsive-mobile', 'oa-responsive-primary', 'oa-responsive-fluid') as $class) {
+      $this->assertTrue(strpos($output, $class) !== FALSE, "Fluid mobile tray has $class.");
+    }
+
+    // A fixed, always expanded top tray is duplicated as a hidden spacer.
+    $output = theme('oa_responsive_regions_render_region', array('panes' => $panes, 'settings' => array('position' => 'top', 'fixed' => TRUE, 'expand_always' => TRUE)));
+    $this->assertEqual(substr_count($output, 'data-position="top"'), 2, 'Fixed expanded tray renders twice.');
+    $this->assertTrue(strpos($output, 'oa-hidden') !== FALSE && strpos($output, 'oa-responsive-fixed') !== FALSE && strpos($output, 'oa-responsive-expand') !== FALSE, 'Fixed, expanded and hidden classes.');
+
+    $output = theme('oa_responsive_regions_mobile', array('menuid' => 'main', 'breakpoints' => 'xs', 'icon' => 'fa fa-bars', 'btn_class' => 'btn-x'));
+    $this->assertTrue(strpos($output, "id='oa-mobile-main'") !== FALSE && strpos($output, 'data-target="#oa-navbar-main"') !== FALSE, 'Mobile menu markup.');
+
+    // Settings form.
+    $form = oa_responsive_regions_region_settings_form(array('position' => 'right', 'fixed' => 1));
+    $this->assertEqual($form['position']['#default_value'], 'right', 'Settings form position.');
+    $this->assertEqual($form['fixed']['#default_value'], 1, 'Settings form fixed.');
+  }
+
+  /**
+   * The site template renders the tray, its toggle and assets.
+   */
+  function testSiteTemplate() {
+    $this->backdropLogin($this->backdropCreateUser(array('access content')));
+    $this->backdropGet('user');
+    $this->assertResponse(200);
+    $this->assertRaw('oa-responsive-region-left', 'The left tray renders.');
+    $this->assertRaw('oa-rr-test-tray', 'With its CSS class.');
+    $this->assertText('Tray contents here', 'With its panes.');
+    // The toggle for the left tray renders; the right one has no tray.
+    $this->assertRaw('oa-responsive-regions-toggle-left', 'The left toggle renders.');
+    $this->assertRaw('rr-icon-show', 'Toggle icon.');
+    $this->assertRaw('rr-toggle-btn', 'Toggle button class.');
+    $this->assertNoRaw('oa-responsive-regions-toggle-right', 'No toggle for a missing tray.');
+    $this->assertRaw("id='oa-mobile-rrtest'", 'The mobile menu button renders.');
+    $this->assertRaw('oa_responsive_regions.css', 'CSS is added.');
+    $this->assertRaw('oa_responsive_regions.js', 'JS is added.');
+    $this->assertRaw('jquery.cookie', 'The cookie library is added for logged in users.');
+    $this->assertText('Member for', 'The page content renders in the site template.');
+
+    // An always expanded tray has no toggle.
+    $handler = page_manager_load_task_handler(page_manager_get_task('site_template'), '', 'site_template__oa_rr_test');
+    $handler->conf['display']->panel_settings['style_settings']['left']['expand_always'] = 1;
+    page_manager_save_task_handler($handler);
+    backdrop_flush_all_caches();
+    $this->backdropGet('user');
+    $this->assertRaw('oa-responsive-expand', 'The tray is expanded.');
+    $this->assertNoRaw('oa-responsive-regions-toggle-left', 'No toggle for an always expanded tray.');
+  }
+
+}
