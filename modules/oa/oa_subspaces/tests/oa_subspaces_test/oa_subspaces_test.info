@@ -1,0 +1,8 @@
+name = Open Atrium Subspaces test
+description = Test-only stand-in for the oa_discussion app's Discussion Post type, used by oa_subspacesPermission while oa_discussion isn't ported.
+package = Testing
+backdrop = 1.x
+type = module
+hidden = TRUE
+dependencies[] = oa_core
+dependencies[] = oa_subspaces

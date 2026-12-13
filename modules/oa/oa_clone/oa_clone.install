@@ -1,0 +1,21 @@
+<?php
+/**
+ * @file
+ * Install and uninstall functions for oa_clone.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_clone_install() {
+  // Drupal 7 strongarm (legacy/oa_clone.strongarm.inc).
+  config_set('clone.settings', 'clone_use_node_type_name', 1);
+  field_info_cache_clear();
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function oa_clone_uninstall() {
+  config_set('clone.settings', 'clone_use_node_type_name', 0);
+}

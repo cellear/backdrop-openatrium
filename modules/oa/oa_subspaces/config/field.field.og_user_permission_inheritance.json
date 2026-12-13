@@ -1,0 +1,22 @@
+{
+    "_config_name": "field.field.og_user_permission_inheritance",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "og_user_permission_inheritance",
+    "locked": 0,
+    "module": "list",
+    "settings": {
+        "allowed_values": [],
+        "allowed_values_function": "og_subgroups_og_user_inhertiance_permission_allowed_values"
+    },
+    "translatable": 0,
+    "type": "list_boolean",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

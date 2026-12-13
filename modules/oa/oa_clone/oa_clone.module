@@ -4,8 +4,6 @@
  * Code for the Open Atrium Clone module.
  */
 
-include_once 'oa_clone.features.inc';
-
 /**
  * The path to the clone action.
  */
@@ -36,15 +34,16 @@ function oa_clone_menu() {
  * Access callback: Check if the user can create a Space Blueprint from this node.
  */
 function oa_clone_create_space_type_access_callback($node) {
-  $vid = oa_core_taxonomy_vocabulary('space_type')->vid;
-  return $node->type == 'oa_space' && user_access("edit terms in $vid") && node_access('view', $node);
+  // Backdrop's taxonomy permissions use the vocabulary machine name.
+  $vocabulary = oa_core_taxonomy_vocabulary('space_type');
+  return $vocabulary && $node->type == 'oa_space' && (user_access("edit terms in {$vocabulary->machine_name}") || user_access('administer taxonomy')) && node_access('view', $node);
 }
 
 /**
  * Page callback: Redirect user to create a new Space Blueprint using a node.
  */
 function oa_clone_create_space_type_page_callback($node) {
-  drupal_goto('admin/structure/taxonomy/space_type/add', array(
+  backdrop_goto('admin/structure/taxonomy/space_type/add', array(
     'query' => array(
       'oa_clone_space' => $node->nid,
       'destination' => "node/{$node->nid}",
@@ -65,6 +64,9 @@ function oa_clone_menu_alter(&$items) {
     // We rebuild the node edit form using Panels, but by default the Clone
     // module won't use this. We replace it's page callback to fix that!
     $items[OA_CLONE_ACTION_PATH]['page callback'] = 'oa_clone_node_check';
+    // The page callback lives in this module; clone.pages.inc is loaded where
+    // it is needed.
+    unset($items[OA_CLONE_ACTION_PATH]['file'], $items[OA_CLONE_ACTION_PATH]['file path']);
   }
 
   if (isset($items[OA_CLONE_CREATE_SPACE_PATH])) {
@@ -86,20 +88,21 @@ function oa_clone_menu_alter(&$items) {
  * @see clone_node_check()
  */
 function oa_clone_node_check($node) {
-  $method = variable_get('clone_method', 'prepopulate');
+  module_load_include('inc', 'clone', 'clone.pages');
+  $method = config_get('clone.settings', 'clone_method');
 
   switch ($method) {
     case 'save-edit':
-      if (variable_get('clone_nodes_without_confirm', FALSE)) {
+      if (config_get('clone.settings', 'clone_nodes_without_confirm')) {
         $new_nid = clone_node_save($node->nid);
         $options = array();
         if (!empty($_GET['node-clone-destination'])) {
           $options['query']['destination'] = $_GET['node-clone-destination'];
         }
-        drupal_goto('node/' . $new_nid . '/edit', $options);
+        backdrop_goto('node/' . $new_nid . '/edit', $options);
       }
       else {
-        return drupal_get_form('clone_node_confirm', $node);
+        return backdrop_get_form('clone_node_confirm', $node);
       }
       break;
     case 'prepopulate':
@@ -133,7 +136,7 @@ function oa_clone_node_prepopulate($original_node, $set_title = TRUE) {
 
       $node = _clone_node_prepare($original_node, TRUE);
       if ($set_title) {
-        drupal_set_title($node->title);
+        backdrop_set_title($node->title);
       }
       else {
         $node->title = '';
@@ -141,13 +144,17 @@ function oa_clone_node_prepopulate($original_node, $set_title = TRUE) {
 
       // Let other modules do special fixing up.
       $context = array('method' => 'prepopulate', 'original_node' => $original_node);
-      drupal_alter('clone_node', $node, $context);
-      // Make sure the file defining the node form is loaded.
-      $form_state = array();
-      $form_state['build_info']['args'] = array($node);
+      backdrop_alter('clone_node', $node, $context);
 
-      form_load_include($form_state, 'inc', 'page_manager', 'plugins/tasks/node_edit');
-      return page_manager_node_edit($node);
+      // Page Manager is part of the ctools project here.
+      module_load_include('inc', 'ctools', 'page_manager/plugins/tasks/node_edit');
+      $output = page_manager_node_edit($node);
+      // page_manager_node_edit() titles a new node "Create <type>"; keep the
+      // clone's title (Drupal 7 set it after a title-less page manager call).
+      if ($set_title) {
+        backdrop_set_title($node->title);
+      }
+      return $output;
     }
   }
 }
@@ -170,11 +177,11 @@ function oa_clone_node_prepopulate($original_node, $set_title = TRUE) {
 function oa_clone_create_space_page_callback($type, $space_tid) {
   if ($space_type = taxonomy_term_load($space_tid)) {
     // If this is a clone type, then return oa_clone_node_prepopulate().
-    $wrapper = entity_metadata_wrapper('taxonomy_term', $space_type);
-    if ($wrapper->field_oa_clone_enabled->value() && ($node = $wrapper->field_oa_clone_space->value())) {
-      drupal_set_title(t('Create @name Space', array('@name' => $space_type->name)));
+    if ($node = oa_clone_space_type_clone_node($space_type)) {
       $node->oa_clone_bypass_access_check = TRUE;
-      return oa_clone_node_prepopulate($node, FALSE);
+      $output = oa_clone_node_prepopulate($node, FALSE);
+      backdrop_set_title(t('Create @name Space', array('@name' => $space_type->name)));
+      return $output;
     }
 
     // Otherwise, we fallback on oa_core_create_space_page_callback().
@@ -182,6 +189,28 @@ function oa_clone_create_space_page_callback($type, $space_tid) {
   }
 
   return MENU_NOT_FOUND;
+}
+
+/**
+ * Returns the Space a Space Blueprint clones, if it clones one.
+ *
+ * Replaces Drupal 7's entity_metadata_wrapper() calls on the term.
+ *
+ * @param object $space_type
+ *   A space_type taxonomy term.
+ *
+ * @return object|FALSE
+ *   The Space node to clone, or FALSE.
+ */
+function oa_clone_space_type_clone_node($space_type) {
+  $enabled = field_get_items('taxonomy_term', $space_type, 'field_oa_clone_enabled');
+  $space = field_get_items('taxonomy_term', $space_type, 'field_oa_clone_space');
+  if (!empty($enabled[0]['value']) && !empty($space[0]['target_id'])) {
+    // Load a fresh copy: callers set flags on it.
+    $node = node_load($space[0]['target_id'], NULL, TRUE);
+    return $node ? clone $node : FALSE;
+  }
+  return FALSE;
 }
 
 /**
@@ -261,8 +290,8 @@ function oa_clone_clone_access_alter(&$access, $node) {
  * Implements hook_form_FORM_ID_alter().
  */
 function oa_clone_form_taxonomy_form_term_alter(&$form, &$form_state, $form_id) {
-  $vocabulary = $form['#vocabulary'];
-  if ($vocabulary->machine_name == 'space_type' && !empty($_GET['oa_clone_space']) && ($space = node_load($_GET['oa_clone_space']))) {
+  $vocabulary = isset($form['#vocabulary']) ? $form['#vocabulary'] : taxonomy_vocabulary_load($form['#term']->vocabulary);
+  if ($vocabulary->machine_name == 'space_type' && !empty($_GET['oa_clone_space']) && is_numeric($_GET['oa_clone_space']) && ($space = node_load($_GET['oa_clone_space']))) {
     // Put the Space information in there by default.
     $form['name']['#default_value'] = $space->title . ' ' . t('Space');
     $form['description']['#default_value'] = t('A new Space that is just like @title.', array('@title' => $space->title));
@@ -279,7 +308,9 @@ function oa_clone_form_oa_space_node_form_alter(&$form, &$form_state) {
 
   // For usability, let the user know what affect the 'Space Blueprint' field
   // will and will not have.
-  $form['field_oa_space_type'][LANGUAGE_NONE]['#description'] = t('Changing the <em>Space Blueprint</em> after the Space has already been created, will only affect the default dashboard layout and available types - not content or configuration.');
+  if (isset($form['field_oa_space_type'][LANGUAGE_NONE])) {
+    $form['field_oa_space_type'][LANGUAGE_NONE]['#description'] = t('Changing the <em>Space Blueprint</em> after the Space has already been created, will only affect the default dashboard layout and available types - not content or configuration.');
+  }
 
   // Pass the 'oa_clone_bypass_access_check' on to the node that gets created.
   if (empty($node->nid)) {
@@ -392,7 +423,7 @@ function oa_clone_prepare($original_node, $space_nid = NULL, $section_nid = NULL
     }
 
     $context = array('method' => 'save-edit', 'original_node' => $original_node);
-    drupal_alter('clone_node', $node, $context);
+    backdrop_alter('clone_node', $node, $context);
 
     return $node;
   }
@@ -514,16 +545,15 @@ function oa_clone_node_presave($node) {
     empty($node->nid)
     // And spacetype value is set.
     && ($items = field_get_items('node', $node, 'field_oa_space_type')) && ($space_type = taxonomy_term_load($items[0]['tid']))
-    // And in an active wizard.
-    && !empty($node->oa_wizard_name) && ($steps = oa_wizard_get_steps($node->oa_wizard_name))
-    && ($wrapper = entity_metadata_wrapper('taxonomy_term', $space_type))
+    // And in an active wizard (oa_wizard, P3 task 10).
+    && !empty($node->oa_wizard_name) && function_exists('oa_wizard_get_steps') && ($steps = oa_wizard_get_steps($node->oa_wizard_name))
     // And cloning is enabled for space type.
-    && $wrapper->field_oa_clone_enabled->value() && ($clone_node = $wrapper->field_oa_clone_space->value())
+    && ($clone_node = oa_clone_space_type_clone_node($space_type))
     ) {
     module_load_include('inc', 'clone', 'clone.pages');
     $clone_node_prepared = _clone_node_prepare($clone_node, TRUE);
     $context = array('method' => 'prepopulate', 'original_node' => $clone_node);
-    drupal_alter('clone_node', $clone_node_prepared, $context);
+    backdrop_alter('clone_node', $clone_node_prepared, $context);
     // Find what fields to copy to new node.
     // No additional hooks as people can implement hook_node_presave for
     // additional logic.
@@ -595,7 +625,7 @@ function oa_clone_node_insert($node) {
     // We isntead replace drupal_goto with a function taht remembers where to
     // redirect to for later.
     if (!empty($node->oa_clone_alter_batch)) {
-      $batch = & batch_get();
+      $batch = &batch_get();
       $batch['redirect_callback'] = 'oa_clone_save_batch_info';
       $batch['source_url'] = (!empty($_GET['sitemap']) ? 'sitemap/' : 'node/') . $node->nid;
     }
@@ -608,11 +638,11 @@ function oa_clone_node_insert($node) {
 function oa_clone_save_batch_info($url, $options) {
   if (!empty($options['query']['op']) && $options['query']['op'] == 'finish') {
     // Redirect when finished to source_url.
-    drupal_goto($url);
+    backdrop_goto($url);
   }
   else {
     // Tell oa_wizard where to redirect the page to (for batching).
-    $redirect = &drupal_static('oa_wizard_redirect');
+    $redirect = &backdrop_static('oa_wizard_redirect');
     $redirect = url($url, $options);
   }
 }
@@ -650,6 +680,7 @@ function _oa_clone_batch_space(&$batch, $space, $original_space_nid) {
   }
 
   if (module_exists('og_vocab') && ($vocabs = og_vocab_relation_get_by_group('node', $original_space_nid))) {
+    // Backdrop og_vocab: $vocab->vid is the vocabulary machine name.
     foreach ($vocabs as $vocab) {
       $batch['operations'][] = array('oa_clone_batch_og_vocab', array($space, $vocab->vid, $original_space_nid));
     }
@@ -663,38 +694,50 @@ function _oa_clone_batch_space(&$batch, $space, $original_space_nid) {
 
 /**
  * Clones a vocab and it's terms.
+ *
+ * On Backdrop vocabularies are config: $vocab_vid is the machine name, and
+ * so is every vid og_vocab stores.
  */
 function oa_clone_batch_og_vocab($space, $vocab_vid, $original_space_nid) {
   if (($vocab = taxonomy_vocabulary_load($vocab_vid)) && ($relations = og_vocab_relation_get($vocab_vid))) {
     $first_relation = reset($relations);
-    if (variable_get('og_vocab_allow_shared_vocabularies', FALSE) && !empty($first_relation->settings['shared'])) {
+    if (config_get('og_vocab.settings', 'allow_shared_vocabularies') && !empty($first_relation->settings['shared'])) {
       // Just save relationship to this vocab.
-      og_vocab_relation_save($vocab->vid, 'node', $space->nid, $first_relation->settings);
+      og_vocab_relation_save($vocab->machine_name, 'node', $space->nid, $first_relation->settings);
     }
     else {
       $new_vocab = clone $vocab;
-      unset($new_vocab->vid);
-      $new_vocab->machine_name = $new_vocab->machine_name . '_' . $space->nid;
+      $new_vocab->machine_name = substr($vocab->machine_name . '_' . $space->nid, 0, 128);
+      if (taxonomy_vocabulary_load($new_vocab->machine_name)) {
+        // Already cloned (batch re-run).
+        return;
+      }
       taxonomy_vocabulary_save($new_vocab);
-      if (!empty($new_vocab->vid)) {
+      if (taxonomy_vocabulary_load($new_vocab->machine_name)) {
 
-        og_vocab_relation_save($new_vocab->vid, 'node', $space->nid, $first_relation->settings);
-        db_query('INSERT into {og_vocab} (vid, entity_type, bundle, settings, field_name) SELECT :vid, entity_type, bundle, settings, field_name FROM {og_vocab} WHERE vid = :old_vid', array(':vid' => $new_vocab->vid, ':old_vid' => $vocab_vid));
+        og_vocab_relation_save($new_vocab->machine_name, 'node', $space->nid, $first_relation->settings);
+        db_query('INSERT into {og_vocab} (vid, entity_type, bundle, settings, field_name) SELECT :vid, entity_type, bundle, settings, field_name FROM {og_vocab} WHERE vid = :old_vid', array(':vid' => $new_vocab->machine_name, ':old_vid' => $vocab_vid));
 
         // Copy the terms. Currently not further batched as term save is fast.
+        // taxonomy_get_tree() lists parents before their children.
         if ($tree = taxonomy_get_tree($vocab_vid)) {
           $saved = array();
           foreach ($tree as $term) {
             $loaded_term = taxonomy_term_load($term->tid);
             $new_term = clone $loaded_term;
             unset($new_term->tid);
-            $new_term->vid = $new_vocab->vid;
+            $new_term->is_new = TRUE;
+            $new_term->vocabulary = $new_vocab->machine_name;
+            $new_term->parent = array();
             if (!empty($term->parents)) {
               foreach ($term->parents as $parent_id) {
                 if (!empty($saved[$parent_id])) {
                   $new_term->parent[] = $saved[$parent_id];
                 }
               }
+            }
+            if (empty($new_term->parent)) {
+              $new_term->parent = array(0);
             }
             taxonomy_term_save($new_term);
             if (!empty($new_term->tid)) {
@@ -846,6 +889,9 @@ function _oa_clone_clone_menu_link($old_link, $new_plid, $new_nid = NULL) {
     }
   }
   $new_link['plid'] = $new_plid;
+  // Backdrop deletes non-customized links to paths without their own router
+  // item (node/N) on the next menu rebuild.
+  $new_link['customized'] = 1;
   if (!empty($new_nid)) {
     $new_link['link_path'] = 'node/' . $new_nid;
   }
@@ -990,10 +1036,10 @@ function oa_clone_batch_clone_group_metadata($node, $original_nid, &$context) {
 function oa_clone_batch_finished($success, $results, $operations) {
   if ($success) {
     $total = !empty($results['total']) ? $results['total'] : 0;
-    drupal_set_message(t('Finished cloning @num_ids pieces of content successfully.', array('@num_ids' => $total + 1)));
+    backdrop_set_message(t('Finished cloning @num_ids pieces of content successfully.', array('@num_ids' => $total + 1)));
   }
   else {
-    drupal_set_message(t('Error cloning content.'), 'error');
+    backdrop_set_message(t('Error cloning content.'), 'error');
   }
 }
 

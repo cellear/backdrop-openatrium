@@ -1,0 +1,7 @@
+<?php
+/**
+ * @file
+ * Test-only stand-in for oa_discussion's Discussion Post node type; the
+ * type, its body and its og_group_ref (Space) field come from config/, set up
+ * like oa_section's.
+ */
