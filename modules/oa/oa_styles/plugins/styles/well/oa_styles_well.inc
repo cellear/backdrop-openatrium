@@ -14,7 +14,7 @@ $plugin = array(
   'hook theme' => array(
     'oa_styles_well_box' => array(
       'variables' => array('content' => NULL, 'settings' => NULL),
-      'path' => drupal_get_path('module', 'oa_styles') . '/plugins/styles/well',
+      'path' => backdrop_get_path('module', 'oa_styles') . '/plugins/styles/well',
       'template' => 'oa-styles-well-box',
     ),
   ),

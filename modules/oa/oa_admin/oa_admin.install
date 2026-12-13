@@ -5,16 +5,21 @@
  */
 
 /**
- * Disable default Content view
+ * Implements hook_install().
+ *
+ * Disable default Content view.
+ *
+ * Backdrop port: Drupal 7 disabled admin_views' admin_views_node; on Backdrop
+ * core's node_admin_content view owns admin/content/node (the default tab of
+ * admin/content), so disable that one.
  */
 function oa_admin_install() {
-  // grab list of views that are already disabled
-  $views_status = variable_get('views_defaults', array());
-  $views_status['admin_views_node'] = TRUE;
-  variable_set('views_defaults', $views_status);
+  _oa_admin_set_core_view_status(FALSE);
+}
 
-  // empty cache now
-  if (function_exists('views_invalidate_cache')) {
-    views_invalidate_cache();
-  }
+/**
+ * Implements hook_uninstall().
+ */
+function oa_admin_uninstall() {
+  _oa_admin_set_core_view_status(TRUE);
 }

@@ -1,39 +1,23 @@
 name = Open Atrium Appearance
 description = Change appearances of Spaces
-core = 7.x
 package = Open Atrium
+backdrop = 1.x
+type = module
+version = 1.x-2.7.0-dev
+
+; Backdrop port: the Features exports (fields, field group, image style) are
+; config in config/; the D7 exports are kept in legacy/ for reference.
+; features and media are no longer needed (the banner field uses the core
+; image widget, as oa_core's featured image does). og_ui provides the group
+; admin page and its access callback.
 dependencies[] = colorizer
 dependencies[] = ctools
-dependencies[] = features
 dependencies[] = field_group
 dependencies[] = image
 dependencies[] = list
-dependencies[] = media
 dependencies[] = oa_core
+dependencies[] = og_ui
 dependencies[] = options
 dependencies[] = text
+
 stylesheets[all][] = oa_appearance.css
-apps[screenshots][] = app/screenshot.png
-apps[logo] = app/logo.png
-apps[author] = Phase2 Technology
-apps[author_url] = http://www.phase2technology.com/
-apps[server] = openatrium
-apps[package] = Core addons
-features[ctools][] = field_group:field_group:1
-features[features_api][] = api:2
-features[field_base][] = field_oa_banner
-features[field_base][] = field_oa_banner_position
-features[field_base][] = field_oa_banner_text
-features[field_group][] = group_oa_banner|node|oa_space|form
-features[field_instance][] = node-oa_space-field_oa_banner
-features[field_instance][] = node-oa_space-field_oa_banner_position
-features[field_instance][] = node-oa_space-field_oa_banner_text
-features[image][] = oa_banner
-project path = profiles/openatrium/modules/contrib/oa_core/modules
-
-; Information added by Drupal.org packaging script on 2016-03-17
-version = "7.x-2.7"
-core = "7.x"
-project = "oa_appearance"
-datestamp = "1458238751"
-

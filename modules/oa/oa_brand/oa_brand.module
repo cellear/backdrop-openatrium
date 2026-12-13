@@ -20,10 +20,10 @@ function oa_brand_ctools_plugin_directory($owner, $plugin_type) {
  */
 function oa_brand_theme_registry_alter(&$theme_registry) {
   // Defined path to current module.
-  $module_path = drupal_get_path('module', 'oa_brand');
+  $module_path = backdrop_get_path('module', 'oa_brand');
 
   // Find all .tpl.php files in this module's folder recursively.
-  $template_file_objects = drupal_find_theme_templates($theme_registry, '.tpl.php', $module_path);
+  $template_file_objects = backdrop_find_theme_templates($theme_registry, '.tpl.php', $module_path);
 
   // Itterate through all found template file objects.
   foreach ($template_file_objects as $key => $template_file_object) {
@@ -37,16 +37,19 @@ function oa_brand_theme_registry_alter(&$theme_registry) {
 }
 
 /**
- * Implements hook_preprocess_html().
+ * Implements hook_preprocess_page().
  *
  * Add specific css to certain pages.
+ *
+ * Backdrop port: Drupal 7 used hook_preprocess_html(); Backdrop has no
+ * html.tpl.php, and CSS added in page preprocess still reaches the head.
  */
-function oa_brand_preprocess_html(&$vars) {
+function oa_brand_preprocess_page(&$vars) {
   global $base_url;
   if (arg(0) === 'user') {
     $base = parse_url($base_url);
-    drupal_add_css($base['scheme'] . '://fonts.googleapis.com/css?family=Source+Sans+Pro:400,300,600,700', array('type' => 'external'));
-    drupal_add_css(drupal_get_path('module', 'oa_brand') . '/oa_brand_login.css');
+    backdrop_add_css($base['scheme'] . '://fonts.googleapis.com/css?family=Source+Sans+Pro:400,300,600,700', array('type' => 'external'));
+    backdrop_add_css(backdrop_get_path('module', 'oa_brand') . '/oa_brand_login.css');
   }
 }
 
@@ -56,9 +59,9 @@ function oa_brand_preprocess_html(&$vars) {
 function oa_brand_oa_core_brand() {
   global $base_url;
   $base = parse_url($base_url);
-  drupal_add_css(drupal_get_path('module', 'oa_brand') . '/oa_brand.css');
-  drupal_add_css($base['scheme'] . '://fonts.googleapis.com/css?family=Source+Sans+Pro:400,300,600,700', array('type' => 'external'));
-  drupal_add_css($base['scheme'] . '://fonts.googleapis.com/css?family=Droid+Serif', array('type' => 'external'));
+  backdrop_add_css(backdrop_get_path('module', 'oa_brand') . '/oa_brand.css');
+  backdrop_add_css($base['scheme'] . '://fonts.googleapis.com/css?family=Source+Sans+Pro:400,300,600,700', array('type' => 'external'));
+  backdrop_add_css($base['scheme'] . '://fonts.googleapis.com/css?family=Droid+Serif', array('type' => 'external'));
 }
 
 /**
@@ -66,12 +69,12 @@ function oa_brand_oa_core_brand() {
  */
 function oa_brand_oa_core_banner_default() {
   global $theme;
-  $path = drupal_get_path('theme', $theme);
+  $path = backdrop_get_path('theme', $theme);
   if (file_exists($path . '/assets/images/atrium.png')) {
     $path = $path . '/assets/images/atrium.png';
   }
   else {
-    $path = drupal_get_path('module', 'oa_brand') . '/images/atrium.png';
+    $path = backdrop_get_path('module', 'oa_brand') . '/images/atrium.png';
   }
   return $path;
 }

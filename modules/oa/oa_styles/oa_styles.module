@@ -9,7 +9,11 @@
  * Implements hook_ctools_plugin_directory
  */
 function oa_styles_ctools_plugin_directory($module, $plugin) {
-  return 'plugins/' . $plugin;
+  // Backdrop port: D7 returned a directory for every owner; only Panels
+  // styles live here.
+  if ($module == 'panels' && $plugin == 'styles') {
+    return 'plugins/' . $plugin;
+  }
 }
 
 /**
@@ -24,7 +28,7 @@ function oa_styles_theme() {
         'title' => t('Default Modal Title'),
         'body' => NULL,
       ),
-      'path' => drupal_get_path('module', 'oa_styles') . '/templates',
+      'path' => backdrop_get_path('module', 'oa_styles') . '/templates',
     ),
   );
 }
@@ -33,7 +37,8 @@ function oa_styles_theme() {
  * Implements hook_preprocess_flag().
  */
 function oa_styles_preprocess_flag(&$vars) {
-  $vars['flag_classes_array'][] = 'btn';
-  $vars['flag_classes_array'][] = 'btn-default';
-  $vars['flag_classes'] = implode(' ', $vars['flag_classes_array']);
+  // Backdrop port: Flag's $flag_classes is an array (D7: a string built from
+  // $flag_classes_array).
+  $vars['flag_classes'][] = 'btn';
+  $vars['flag_classes'][] = 'btn-default';
 }

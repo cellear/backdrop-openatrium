@@ -13,45 +13,60 @@ $plugin = array(
   'hook theme' => array(
     'bootstrap_pane_styles_menu_tree' => array(
       'render element' => 'tree',
-      'path' => drupal_get_path('module', 'oa_styles') . '/plugins/styles/menus',
+      'path' => backdrop_get_path('module', 'oa_styles') . '/plugins/styles/menus',
     ),
     'bootstrap_pane_styles_btn_toolbar' => array(
       'render element' => 'tree',
-      'path' => drupal_get_path('module', 'oa_styles') . '/plugins/styles/menus',
+      'path' => backdrop_get_path('module', 'oa_styles') . '/plugins/styles/menus',
     ),
     'bootstrap_pane_styles_btn_group' => array(
       'render element' => 'tree',
-      'path' => drupal_get_path('module', 'oa_styles') . '/plugins/styles/menus',
+      'path' => backdrop_get_path('module', 'oa_styles') . '/plugins/styles/menus',
     ),
     'bootstrap_pane_styles_btn_link' => array(
       'render element' => 'element',
-      'path' => drupal_get_path('module', 'oa_styles') . '/plugins/styles/menus',
+      'path' => backdrop_get_path('module', 'oa_styles') . '/plugins/styles/menus',
     ),
     'bootstrap_pane_styles_btn_link_dropdown' => array(
       'render element' => 'element',
-      'path' => drupal_get_path('module', 'oa_styles') . '/plugins/styles/menus',
+      'path' => backdrop_get_path('module', 'oa_styles') . '/plugins/styles/menus',
     ),
     'bootstrap_pane_styles_menu_dropdown' => array(
       'render element' => 'tree',
-      'path' => drupal_get_path('module', 'oa_styles') . '/plugins/styles/menus',
+      'path' => backdrop_get_path('module', 'oa_styles') . '/plugins/styles/menus',
     ),
   ),
 );
 
 /**
+ * Appends a class to an element's attributes.
+ *
+ * Backdrop port: D7 appended to a class string; on Backdrop the class may be
+ * missing or an array.
+ */
+function _bootstrap_pane_styles_menus_add_class(&$element, $class) {
+  $classes = isset($element['#attributes']['class']) ? $element['#attributes']['class'] : array();
+  if (!is_array($classes)) {
+    $classes = array_filter(explode(' ', $classes));
+  }
+  $classes[] = $class;
+  $element['#attributes']['class'] = $classes;
+}
+
+/**
  * Render callback for menu_tree
  */
 function theme_bootstrap_pane_styles_menu_tree($vars) {
-  $vars['tree']['#attributes']['class'] .= ' nav';
-  return '<ul ' . drupal_attributes($vars['tree']['#attributes']) . '> ' . $vars['tree']['#children'] . '</ul>';
+  _bootstrap_pane_styles_menus_add_class($vars['tree'], 'nav');
+  return '<ul ' . backdrop_attributes($vars['tree']['#attributes']) . '> ' . $vars['tree']['#children'] . '</ul>';
 }
 
 /**
  * Render callback for btn group
  */
 function theme_bootstrap_pane_styles_btn_group($vars) {
-  $vars['tree']['#attributes']['class'] .= ' btn-group';
-  $group = '<div ' . drupal_attributes($vars['tree']['#attributes']) . '>' . $vars['tree']['#children'] . '</div>';
+  _bootstrap_pane_styles_menus_add_class($vars['tree'], 'btn-group');
+  $group = '<div ' . backdrop_attributes($vars['tree']['#attributes']) . '>' . $vars['tree']['#children'] . '</div>';
   if (!empty($vars['tree']['#bootstrap_stacked'])) {
     $group = '<div>' . $group . '</div>';
   }
@@ -74,7 +89,7 @@ function theme_bootstrap_pane_styles_btn_link($variables) {
   $sub_menu = '';
 
   if ($element['#below']) {
-    $sub_menu = drupal_render($element['#below']);
+    $sub_menu = backdrop_render($element['#below']);
   }
   $element['#localized_options']['attributes']['class'][] = 'btn';
   if (!empty($element['#bootstrap_inverse'])) {
@@ -93,7 +108,7 @@ function theme_bootstrap_pane_styles_btn_link_dropdown($variables) {
 
   if ($element['#below']) {
     $sub_menu = '<a class="dropdown-toggle btn ' . (!empty($element['#bootstrap_inverse']) ? 'btn-inverse' : '') . '" data-toggle="dropdown" href="#"><b class="caret"></b></a>';
-    $sub_menu .= drupal_render($element['#below']);
+    $sub_menu .= backdrop_render($element['#below']);
   }
   $element['#localized_options']['attributes']['class'][] = 'btn';
   if (!empty($element['#bootstrap_inverse'])) {
@@ -213,11 +228,11 @@ function theme_bootstrap_pane_styles_menus_style_render_pane($vars) {
   }
   else {
     $content['#theme_wrappers'] = array('bootstrap_pane_styles_menu_tree');
-    $attributes['class'] .= $ul_classes;
+    $attributes['class'] .= ' ' . $ul_classes;
   }
   $content['#attributes'] = $attributes;
   // Render the pane as normal
-  $content = drupal_render($content);
+  $content = backdrop_render($content);
   return $content && $wrapper_theme ? theme($wrapper_theme, $vars) : $content;
 }
 

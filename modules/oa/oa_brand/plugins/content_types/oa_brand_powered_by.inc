@@ -20,7 +20,7 @@ $plugin = array(
 function oa_brand_powered_by_render($subtype, $conf, $args, $context = NULL) {
   if (!empty($conf)) {
     // $conf is empty during popup previews, so don't load css
-    drupal_add_css(drupal_get_path('module', 'oa_brand') . '/oa_brand_logo.css');
+    backdrop_add_css(backdrop_get_path('module', 'oa_brand') . '/oa_brand_logo.css');
   }
   $block = new stdClass();
 

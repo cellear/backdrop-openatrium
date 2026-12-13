@@ -67,8 +67,9 @@ function oa_home_default_page_manager_pages() {
         0 => array(
           'name' => 'role',
           'settings' => array(
+            // Backdrop port: role machine name (D7 rid 2).
             'rids' => array(
-              0 => 2,
+              0 => 'authenticated',
             ),
           ),
           'context' => 'context_user_1',

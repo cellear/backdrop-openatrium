@@ -25,8 +25,8 @@ function openatrium_install() {
   theme_disable(array('stark', 'bartik'));
 
   // Colorizer: the OA themes' color template and schemes. Drupal 7 set these
-  // in oa_appearance's hook_install() (that app is P3; it sets them only if
-  // they are empty).
+  // in oa_appearance's hook_install(), which looks for the CSS file in the
+  // default theme; during profile install that is not oa_theme yet.
   colorizer_set_setting('incfile', 'colorizer.inc');
   colorizer_set_setting('cssfile', 'assets/css/colorizer.css');
 
@@ -42,8 +42,10 @@ function openatrium_install() {
   $pe->set('head_title_include_slogan', FALSE);
   $pe->save();
 
-  // Set home page to "node".
-  config_set('system.core', 'site_frontpage', 'node');
+  // Home page: oa_home's "home" Page Manager page (Drupal 7 oa_home set it
+  // in hook_install(); the profile is installed after it, so set it here
+  // too).
+  config_set('system.core', 'site_frontpage', 'home');
 
   // Drupal 7 Pathauto's default node pattern, which Panopoly relied on (the
   // pathauto features visit /content/<title>). Backdrop's default is

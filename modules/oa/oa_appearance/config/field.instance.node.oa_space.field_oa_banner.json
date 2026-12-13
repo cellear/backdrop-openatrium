@@ -1,0 +1,76 @@
+{
+    "_config_name": "field.instance.node.oa_space.field_oa_banner",
+    "bundle": "oa_space",
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "image",
+            "settings": {
+                "image_link": "",
+                "image_style": "",
+                "image_float": "",
+                "image_load": "auto"
+            },
+            "type": "image",
+            "weight": 15
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "field_oa_banner",
+    "label": "Banner Image",
+    "required": 0,
+    "settings": {
+        "alt_field": 0,
+        "default_image": 0,
+        "file_directory": "",
+        "file_extensions": "png gif jpg jpeg",
+        "max_filesize": "",
+        "max_resolution": "",
+        "min_resolution": "",
+        "title_field": 0,
+        "user_register_form": false,
+        "alt_field_required": 0,
+        "max_dimensions": "",
+        "min_dimensions": "",
+        "orientate": 0
+    },
+    "widget": {
+        "active": 1,
+        "module": "image",
+        "settings": {
+            "manualcrop_crop_info": true,
+            "manualcrop_default_crop_area": true,
+            "manualcrop_enable": false,
+            "manualcrop_inline_crop": false,
+            "manualcrop_instant_crop": false,
+            "manualcrop_instant_preview": true,
+            "manualcrop_keyboard": true,
+            "manualcrop_maximize_default_crop_area": false,
+            "manualcrop_require_cropping": [],
+            "manualcrop_styles_list": [],
+            "manualcrop_styles_mode": "include",
+            "manualcrop_thumblist": false,
+            "progress_indicator": "throbber",
+            "preview_image_style": "thumbnail",
+            "browser_view": "image_library"
+        },
+        "type": "image_image",
+        "weight": 39
+    },
+    "default_value": null,
+    "default_value_function": null
+}

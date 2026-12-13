@@ -15,7 +15,7 @@
     });
   }, 1000);
 
-  Drupal.behaviors.oaAppearance = {
+  Backdrop.behaviors.oaAppearance = {
     attach: function(context, settings) {
       var $oa_navbar = $('#oa-navbar', context);
       var $banner = $('.oa-banner', context);
@@ -57,7 +57,8 @@
     }
   };
 
-  $(window).load(function() {
+  // Backdrop port: jQuery 3 has no .load() event shorthand.
+  $(window).on('load', function() {
     var $oa_navbar = $('#oa-navbar');
     var $image = $('.oa-banner-overlay-img');
     var $banner = $('.oa-banner');

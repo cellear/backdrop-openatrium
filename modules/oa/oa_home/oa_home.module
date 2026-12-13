@@ -4,7 +4,14 @@
  * Code for the Open Atrium Home feature.
  */
 
-include_once 'oa_home.features.inc';
+/**
+ * Implements hook_ctools_plugin_api().
+ */
+function oa_home_ctools_plugin_api($module = NULL, $api = NULL) {
+  if ($module == "page_manager" && $api == "pages_default") {
+    return array("version" => "1");
+  }
+}
 
 /**
  * Implements hook_ctools_plugin_directory().
@@ -22,6 +29,7 @@ function oa_home_theme() {
   return array(
     'oa_home_default' => array(
       'template' => 'oa-home-default',
+      'variables' => array('login' => NULL, 'username' => NULL),
     ),
   );
 }

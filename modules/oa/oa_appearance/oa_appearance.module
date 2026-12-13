@@ -4,7 +4,32 @@
  * Code for the Open Atrium Appearance feature.
  */
 
-include_once 'oa_appearance.features.inc';
+/**
+ * Implements hook_config_info().
+ */
+function oa_appearance_config_info() {
+  $prefixes['oa_appearance.settings'] = array(
+    'label' => t('Open Atrium appearance settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Returns an Open Atrium appearance setting.
+ *
+ * Backdrop port: Drupal 7 kept these in variables (oa_mainmenu,
+ * oa_menu_banner, oa_breadcrumb_menu, oa_site_banner, oa_site_banner_position,
+ * oa_banner_stretch, oa_banner_default, oa_banner_sitename,
+ * oa_banner_siteslogan). They are config oa_appearance.settings with the same
+ * keys; other modules (oa_toolbar) read them with this function or
+ * config_get('oa_appearance.settings', $name).
+ */
+function oa_appearance_get_setting($name, $default = NULL) {
+  $value = config_get('oa_appearance.settings', $name);
+  return isset($value) ? $value : $default;
+}
+
 
 /**
  * @file
@@ -35,13 +60,26 @@ function oa_appearance_menu() {
     'title callback' => 'og_ui_menu_title_callback',
     'title arguments' => array('Appearance of group @group', 1, 2),
     'description' => 'Manage appearance of a group.',
-    'page callback' => 'drupal_get_form',
+    'page callback' => 'backdrop_get_form',
     'page arguments' => array('oa_appearance_edit_form', 1, 2),
     'access callback' => 'og_ui_user_access_group',
     'access arguments' => array('manage appearance', 1, 2),
+    'theme callback' => 'oa_appearance_theme_callback',
   );
 
   return $items;
+}
+
+/**
+ * Theme callback for the space appearance page.
+ *
+ * Backdrop port: og_ui makes group/%/%/admin/* an admin path, and this
+ * profile has an admin theme (Drupal 7 Open Atrium had none). The Colorizer
+ * form edits the colors of the theme it is shown in, so show it in the
+ * default theme.
+ */
+function oa_appearance_theme_callback() {
+  return config_get('system.core', 'theme_default');
 }
 
 /**
@@ -67,9 +105,17 @@ function oa_appearance_theme() {
   return array(
     'oa_space_banner' => array(
       'template'  => 'oa-space-banner',
-      'arguments' => array(
+      'variables' => array(
+        'banner_class' => '',
+        'banner' => '',
+        'width' => 0,
+        'height' => 0,
+        'text' => '',
+        'slogan' => '',
+        'banner_text_class' => '',
+        'banner_slogan_class' => '',
       ),
-      'path' => drupal_get_path('module', 'oa_appearance') . '/templates',
+      'path' => backdrop_get_path('module', 'oa_appearance') . '/templates',
     ),
   );
 }
@@ -90,22 +136,22 @@ function oa_appearance_ctools_plugin_directory($owner, $plugin_type) {
  */
 function _oa_appearance_update_colorizer() {
   $result = FALSE;
-  $colorizer = variable_get('colorizer_incfile', '');
+  $colorizer = colorizer_get_setting('incfile');
   if (!empty($colorizer)) {
-    $theme = variable_get('theme_default','oa_basetheme');
-    $theme_path = drupal_get_path('theme', $theme) . '/';
+    $theme = config_get('system.core', 'theme_default');
+    $theme_path = backdrop_get_path('theme', $theme) . '/';
 
     // If theme has changed check to see if colorizer_css needs updating
-    $colorizer_css = variable_get('colorizer_cssfile', '');
-    if (!file_exists(DRUPAL_ROOT . '/' . $theme_path . $colorizer_css)) {
+    $colorizer_css = colorizer_get_setting('cssfile');
+    if (!file_exists(BACKDROP_ROOT . '/' . $theme_path . $colorizer_css)) {
       if (strpos($colorizer_css, 'assets/css') !== FALSE) {
         $colorizer_css = str_replace('assets/css', 'assets/stylesheets', $colorizer_css);
       }
       else {
         $colorizer_css = str_replace('assets/stylesheets', 'assets/css', $colorizer_css);
       }
-      if (file_exists(DRUPAL_ROOT . '/' . $theme_path . $colorizer_css)) {
-        variable_set('colorizer_cssfile', $colorizer_css);
+      if (file_exists(BACKDROP_ROOT . '/' . $theme_path . $colorizer_css)) {
+        colorizer_set_setting('cssfile', $colorizer_css);
         $result = TRUE;
       }
     }
@@ -140,17 +186,20 @@ function oa_appearance_oa_settings_form(&$form_state) {
   $form['oa_mainmenu'] = array(
     '#type' => 'checkbox',
     '#title' => 'Show main menu (if it has items)',
-    '#default_value' => variable_get('oa_mainmenu', TRUE),
+    '#default_value' => oa_appearance_get_setting('oa_mainmenu', TRUE),
+    '#config' => 'oa_appearance.settings',
   );
   $form['oa_menu_banner'] = array(
     '#type' => 'checkbox',
     '#title' => 'Show Site banner next to main menu',
-    '#default_value' => variable_get('oa_menu_banner', TRUE),
+    '#default_value' => oa_appearance_get_setting('oa_menu_banner', TRUE),
+    '#config' => 'oa_appearance.settings',
   );
   $form['oa_breadcrumb_menu'] = array(
     '#type' => 'checkbox',
     '#title' => 'Replace Breadcrumb toolbar with main menu',
-    '#default_value' => variable_get('oa_breadcrumb_menu', FALSE),
+    '#default_value' => oa_appearance_get_setting('oa_breadcrumb_menu', FALSE),
+    '#config' => 'oa_appearance.settings',
   );
   $forms[] = array(
     'caption' =>t('Menus'),
@@ -162,7 +211,8 @@ function oa_appearance_oa_settings_form(&$form_state) {
     '#title' => t('Site banner image'),
     '#type' => 'managed_file',
     '#description' => t('The uploaded image will be displayed across the full width of the site.'),
-    '#default_value' => variable_get('oa_site_banner', ''),
+    '#default_value' => oa_appearance_get_setting('oa_site_banner', ''),
+    '#config' => 'oa_appearance.settings',
     '#upload_location' => 'public://',
     '#element_validate' => array('oa_appearance_banner_validate'),
   );
@@ -175,27 +225,32 @@ function oa_appearance_oa_settings_form(&$form_state) {
     ),
     '#title' => 'Banner Position',
     '#empty_option' => '--Banner Position--',
-    '#default_value' => variable_get('oa_site_banner_position', 0),
+    '#default_value' => oa_appearance_get_setting('oa_site_banner_position', 0),
+    '#config' => 'oa_appearance.settings',
   );
   $form['oa_banner_stretch'] = array(
     '#type' => 'checkbox',
     '#title' => 'Stretch Banner',
-    '#default_value' => variable_get('oa_banner_stretch', FALSE),
+    '#default_value' => oa_appearance_get_setting('oa_banner_stretch', FALSE),
+    '#config' => 'oa_appearance.settings',
   );
   $form['oa_banner_default'] = array(
     '#type' => 'checkbox',
     '#title' => 'Use Default Banner',
-    '#default_value' => variable_get('oa_banner_default', TRUE),
+    '#default_value' => oa_appearance_get_setting('oa_banner_default', TRUE),
+    '#config' => 'oa_appearance.settings',
   );
   $form['oa_banner_sitename'] = array(
     '#type' => 'checkbox',
     '#title' => 'Show site name',
-    '#default_value' => variable_get('oa_banner_sitename', TRUE),
+    '#default_value' => oa_appearance_get_setting('oa_banner_sitename', TRUE),
+    '#config' => 'oa_appearance.settings',
   );
   $form['oa_banner_siteslogan'] = array(
     '#type' => 'checkbox',
     '#title' => 'Show site slogan',
-    '#default_value' => variable_get('oa_banner_siteslogan', FALSE),
+    '#default_value' => oa_appearance_get_setting('oa_banner_siteslogan', FALSE),
+    '#config' => 'oa_appearance.settings',
   );
   $forms[] = array(
     'caption' => t('Banners'),
@@ -207,27 +262,40 @@ function oa_appearance_oa_settings_form(&$form_state) {
 }
 
 function oa_appearance_banner_validate($element, &$form_state, $form) {
-  $fid = $form_state['values']['oa_site_banner_file']['fid'];
+  // Backdrop port: the managed_file value is the fid (D7 read ['fid']).
+  $value = $form_state['values']['oa_site_banner_file'];
+  $fid = is_array($value) ? (isset($value['fid']) ? $value['fid'] : 0) : (int) $value;
   if ($fid && ($file = file_load($fid))) {
-    if (!empty($form_state['values']['oa_site_banner_file_remove_button'])) {
-      file_usage_delete($file, 'oa_core', 'oa_banner', 1);
-      variable_set('oa_site_banner', '');
-    }
-    else {
-      // Change status to permanent.
-      $file->status = FILE_STATUS_PERMANENT;
-      // Save.
-      file_save($file);
-      // Record that the module (in this example, user module) is using the file.
-      file_usage_add($file, 'oa_core', 'oa_banner', 1);
-      variable_set('oa_site_banner', $fid);
-    }
+    // Change status to permanent.
+    $file->status = FILE_STATUS_PERMANENT;
+    // Save.
+    file_save($file);
   }
+  $form_state['oa_site_banner'] = $fid ? $fid : '';
 }
 
 function oa_appearance_banner_submit($form, &$form_state) {
+  // Backdrop port: Drupal 7 saved the oa_site_banner variable in the
+  // validate handler. Save it here, record the file usage, and keep the
+  // file element's own value out of the config system_settings_form() saves.
+  if (isset($form_state['oa_site_banner'])) {
+    $old_fid = oa_appearance_get_setting('oa_site_banner', '');
+    $fid = $form_state['oa_site_banner'];
+    if ($old_fid != $fid) {
+      if ($old_fid && ($old_file = file_load($old_fid))) {
+        file_usage_delete($old_file, 'oa_core', 'oa_banner', 1);
+      }
+      if ($fid && ($file = file_load($fid))) {
+        // Record that the module (in this example, user module) is using the file.
+        file_usage_add($file, 'oa_core', 'oa_banner', 1);
+      }
+      config_set('oa_appearance.settings', 'oa_site_banner', $fid);
+    }
+  }
+  unset($form_state['values']['oa_site_banner_file']);
+
   // Clear the banner settings cache for all Spaces.
-  cache_clear_all("oa_appearance:banner:", "cache", TRUE);
+  cache()->deletePrefix("oa_appearance:banner:");
 }
 
 /**
@@ -277,16 +345,16 @@ function oa_appearance_edit_form_submit($form, &$form_state) {
   colorizer_admin_form_submit($form, $form_state);
 
   // Clear the colorizer instance static cache.
-  drupal_static_reset('oa_appearance_get_space_colorizer_instance');
+  backdrop_static_reset('oa_appearance_get_space_colorizer_instance');
 
   // Clear our colorizer instance cache.
   $nid = $form['#entity_id'];
   if (module_exists("oa_subspaces")) {
     // Clear the colorizer instance cache for all child spaces as well.
-    cache_clear_all("oa_appearance:colorizer", "cache", TRUE);
+    cache()->deletePrefix("oa_appearance:colorizer");
   }
   else {
-    cache_clear_all("oa_appearance:colorizer:{$nid}", "cache");
+    cache()->delete("oa_appearance:colorizer:{$nid}");
   }
 }
 
@@ -314,10 +382,10 @@ function oa_appearance_node_update($node) {
     if (module_exists("oa_subspaces")) {
       // Clear the banner settings cache for all child spaces as well.
       // Don't suffer the performance of looping through all children, just clear the whole cache
-      cache_clear_all("oa_appearance:banner", "cache", TRUE);
+      cache()->deletePrefix("oa_appearance:banner");
     }
     else {
-      cache_clear_all("oa_appearance:banner:{$node->nid}:", "cache", TRUE);
+      cache()->deletePrefix("oa_appearance:banner:{$node->nid}:");
     }
   }
 }
@@ -342,7 +410,7 @@ function oa_appearance_node_update($node) {
  *   - text (string): The banner text.
  */
 function oa_appearance_get_space_banner($space_id, $banner_position) {
-  $static_cache =& drupal_static(__FUNCTION__, array());
+  $static_cache =& backdrop_static(__FUNCTION__, array());
   $static_cache_key = $space_id . ':' . $banner_position;
 
   if (!isset($static_cache[$static_cache_key])) {
@@ -364,7 +432,7 @@ function oa_appearance_get_space_banner($space_id, $banner_position) {
       );
 
       // The site-wide banner position.
-      $site_position = variable_get('oa_site_banner_position', 0);
+      $site_position = oa_appearance_get_setting('oa_site_banner_position', 0);
 
       // Get the Space's 'Banner position'. If it's set to '- None -', then we
       // set the position to -1 to indicate that we don't want to override the
@@ -382,7 +450,10 @@ function oa_appearance_get_space_banner($space_id, $banner_position) {
         if ($space_image && $space_position == $banner_position) {
           $banner['position'] = $space_position;
 
+          // Backdrop port: theme_image() takes 'uri' (D7: 'path'); 'path' is
+          // kept for D7 callers such as oa_toolbar.
           $banner['image'] = array(
+            'uri' => $space_image['uri'],
             'path' => $space_image['uri'],
             'width' => $space_image['width'],
             'height' => $space_image['height'],
@@ -398,7 +469,7 @@ function oa_appearance_get_space_banner($space_id, $banner_position) {
 
           $space_text = field_view_field('node', $space, 'field_oa_banner_text', array('label' => 'hidden'));
           if (!empty($space_text)) {
-            $banner['text'] = drupal_render($space_text);
+            $banner['text'] = backdrop_render($space_text);
           }
         }
         // If the Space doesn't override, then pull the parent's settings. If
@@ -415,21 +486,24 @@ function oa_appearance_get_space_banner($space_id, $banner_position) {
             $banner['position'] = $site_position;
 
             // Get the site-wide image.
-            $site_stretch = variable_get('oa_banner_stretch', FALSE);
+            $site_stretch = oa_appearance_get_setting('oa_banner_stretch', FALSE);
             $site_file = NULL;
-            $site_fid = variable_get('oa_site_banner', '');
+            $site_fid = oa_appearance_get_setting('oa_site_banner', '');
             if ($site_fid && ($site_file = file_load($site_fid))) {
               // Banner successfully loaded.
             }
-            elseif (variable_get('oa_banner_default', TRUE)) {
+            elseif (oa_appearance_get_setting('oa_banner_default', TRUE)) {
               // Use the default banner image.
               $site_file = oa_core_get_banner_default();
             }
             if ($site_file) {
               $banner['image'] = array(
+                'uri' => $site_file->uri,
                 'path' => $site_file->uri,
-                'width' => !empty($site_file->metadata['width']) ? $site_file->metadata['width'] : 0,
-                'height' => !empty($site_file->metadata['height']) ? $site_file->metadata['height'] : 0,
+                // Backdrop port: core File entities keep image dimensions in
+                // ->width/->height (Drupal 7 file_entity: ->metadata).
+                'width' => !empty($site_file->metadata['width']) ? $site_file->metadata['width'] : (!empty($site_file->width) ? $site_file->width : 0),
+                'height' => !empty($site_file->metadata['height']) ? $site_file->metadata['height'] : (!empty($site_file->height) ? $site_file->height : 0),
                 'alt' => t('Site banner'),
                 'attributes' => array(
                   'class' => $site_stretch ? array('oa-banner-overlay-img') : array('oa-banner-img'),
@@ -439,8 +513,8 @@ function oa_appearance_get_space_banner($space_id, $banner_position) {
             }
 
             // Get the site-wide text.
-            $banner['text'] = variable_get('oa_banner_sitename', TRUE) ? variable_get('site_name', '') : '';
-            $banner['slogan'] = variable_get('oa_banner_siteslogan', FALSE) ? variable_get('site_slogan', '') : '';
+            $banner['text'] = oa_appearance_get_setting('oa_banner_sitename', TRUE) ? config_get('system.core', 'site_name') : '';
+            $banner['slogan'] = oa_appearance_get_setting('oa_banner_siteslogan', FALSE) ? config_get('system.core', 'site_slogan') : '';
           }
         }
       }
@@ -469,7 +543,7 @@ function oa_appearance_get_space_banner($space_id, $banner_position) {
  *   The full instance name.
  */
 function oa_appearance_get_space_colorizer_instance($base_instance, $space_id) {
-  $static_cache =& drupal_static(__FUNCTION__, array());
+  $static_cache =& backdrop_static(__FUNCTION__, array());
 
   if (_oa_appearance_update_colorizer()) {
     unset($static_cache[$space_id]);
@@ -512,9 +586,12 @@ function oa_appearance_get_space_colorizer_instance($base_instance, $space_id) {
 }
 
 /**
- * Implements hook_preprocess_html
+ * Implements hook_preprocess_page().
+ *
+ * Backdrop port: Drupal 7 used hook_preprocess_html(), which Backdrop
+ * doesn't have; page.tpl.php prints the scripts.
  */
-function oa_appearance_preprocess_html(&$vars) {
+function oa_appearance_preprocess_page(&$vars) {
   // add the js for controlling the header height
-  drupal_add_js(drupal_get_path('module', 'oa_appearance') . '/oa_appearance.js');
+  backdrop_add_js(backdrop_get_path('module', 'oa_appearance') . '/oa_appearance.js');
 }

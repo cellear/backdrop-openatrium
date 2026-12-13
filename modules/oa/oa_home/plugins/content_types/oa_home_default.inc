@@ -24,7 +24,7 @@ function oa_home_default_render($subtype, $conf, $args, $context = NULL) {
   global $user;
   if (!empty($conf)) {
     // $conf is empty during popup previews, so don't load css
-    drupal_add_css(drupal_get_path('module', 'oa_home') . '/oa_home_default.css');
+    backdrop_add_css(backdrop_get_path('module', 'oa_home') . '/oa_home_default.css');
     // Add any brand-specific styling.
     module_invoke_all('oa_core_brand');
   }
@@ -32,8 +32,23 @@ function oa_home_default_render($subtype, $conf, $args, $context = NULL) {
   $block->title = '';
   $vars = array();
   if (!$user->uid) {
-    $login_block = block_load('user', 'login');
-    $vars['login'] = _block_get_renderable_array(_block_render_blocks(array($login_block)));
+    // Backdrop port: no block_load()/_block_render_blocks(); render the
+    // user login block's content with its subject, as D7's block did.
+    $login_block = module_invoke('user', 'block_view', 'login');
+    if (!empty($login_block['content'])) {
+      $vars['login'] = array(
+        '#prefix' => '<div id="block-user-login" class="block block-user">',
+        '#suffix' => '</div>',
+        'subject' => array(
+          '#markup' => '<h2 class="block-title">' . check_plain($login_block['subject']) . '</h2>',
+        ),
+        'content' => array(
+          '#prefix' => '<div class="content">',
+          '#suffix' => '</div>',
+          'form' => $login_block['content'],
+        ),
+      );
+    }
   }
   else {
     $user_record = user_load($user->uid);

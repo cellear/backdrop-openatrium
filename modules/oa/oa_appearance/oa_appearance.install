@@ -9,25 +9,47 @@
  */
 function oa_appearance_install() {
   _oa_appearance_config_colorizer();
+  // Backdrop port: fields installed from config don't build Entity Plus's
+  // property info (see LEARNINGS/porting.md).
+  if (function_exists('entity_property_info_cache_clear')) {
+    entity_property_info_cache_clear();
+  }
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function oa_appearance_uninstall() {
+  // Backdrop port: Drupal 7 Features left the fields behind; remove the
+  // instances this module created.
+  foreach (array('field_oa_banner', 'field_oa_banner_position', 'field_oa_banner_text') as $field_name) {
+    if ($instance = field_info_instance('node', $field_name, 'oa_space')) {
+      field_delete_instance($instance);
+    }
+  }
+  config('field_group.field_group.node.oa_space.form.group_oa_banner')->delete();
 }
 
 /**
  * Helper function to set the colorizer settings
+ *
+ * Backdrop port: Colorizer's settings are config (colorizer.settings),
+ * read and written with colorizer_get_setting()/colorizer_set_setting().
  */
 function _oa_appearance_config_colorizer() {
-  $theme = variable_get('theme_default','oa_basetheme');
-  $theme_path = drupal_get_path('theme', $theme) . '/';
+  $theme = config_get('system.core', 'theme_default');
+  $theme_path = backdrop_get_path('theme', $theme) . '/';
 
-  $colorizer = variable_get('colorizer_incfile', '');
+  $colorizer = colorizer_get_setting('incfile');
   if (empty($colorizer)) {
     // set initial values
-    variable_set('colorizer_incfile', 'colorizer.inc');
-    if (file_exists(DRUPAL_ROOT . '/' . $theme_path . 'assets/css/colorizer.css')) {
-      variable_set('colorizer_cssfile', 'assets/css/colorizer.css');
+    colorizer_set_setting('incfile', 'colorizer.inc');
+    if (file_exists(BACKDROP_ROOT . '/' . $theme_path . 'assets/css/colorizer.css')) {
+      colorizer_set_setting('cssfile', 'assets/css/colorizer.css');
     }
-    elseif (file_exists(DRUPAL_ROOT . '/' . $theme_path . 'assets/stylesheets/colorizer.css')) {
-      variable_set('colorizer_cssfile', 'assets/stylesheets/colorizer.css');
+    elseif (file_exists(BACKDROP_ROOT . '/' . $theme_path . 'assets/stylesheets/colorizer.css')) {
+      colorizer_set_setting('cssfile', 'assets/stylesheets/colorizer.css');
     }
-    variable_set('colorizer_previewfile', 'templates/colorizer.htm');
+    colorizer_set_setting('previewfile', 'templates/colorizer.htm');
   }
 }

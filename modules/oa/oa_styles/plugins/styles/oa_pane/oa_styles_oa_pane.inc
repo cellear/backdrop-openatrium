@@ -14,7 +14,7 @@ $plugin = array(
   'hook theme' => array(
     'oa_styles_oa_pane_box' => array(
       'variables' => array('content' => NULL, 'settings' => NULL),
-      'path' => drupal_get_path('module', 'oa_styles') . '/plugins/styles/oa_pane',
+      'path' => backdrop_get_path('module', 'oa_styles') . '/plugins/styles/oa_pane',
       'template' => 'oa-styles-oa-pane-box',
     ),
   ),
@@ -57,5 +57,6 @@ function theme_oa_styles_oa_pane_style_render_pane($vars) {
  * Settings form callback.
  */
 function oa_styles_oa_pane_style_settings_form($style_settings) {
-  return $form;
+  // Backdrop port: D7 returned an undefined $form (a PHP 8 warning).
+  return array();
 }

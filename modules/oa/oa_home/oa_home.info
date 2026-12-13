@@ -1,22 +1,15 @@
 name = Open Atrium Home
 description = Default Home Page for Open Atrium
-core = 7.x
 package = Open Atrium
+backdrop = 1.x
+type = module
+version = 1.x-2.5.0-dev
+
+; Backdrop port: the Features export (page_manager_pages oa_homepage) stays a
+; CTools default in oa_home.pages_default.inc. oa_core provides
+; oa_core_realname() and oa_core_body_classes() (D7 had them through the
+; profile).
 dependencies[] = ctools
 dependencies[] = page_manager
-apps[screenshots][] = app/screenshot.png
-apps[logo] = app/logo.png
-apps[author] = Phase2 Technology
-apps[author_url] = http://www.phase2technology.com/
-apps[server] = openatrium
-apps[package] = Core addons
-features[ctools][] = page_manager:pages_default:1
-features[features_api][] = api:2
-features[page_manager_pages][] = oa_homepage
-
-; Information added by Drupal.org packaging script on 2016-10-21
-version = "7.x-2.5"
-core = "7.x"
-project = "oa_home"
-datestamp = "1477054985"
-
+dependencies[] = panels
+dependencies[] = oa_core
