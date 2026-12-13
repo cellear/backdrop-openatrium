@@ -23,8 +23,8 @@
  * @see template_process()
  */
 ?>
-<div class="<?php print $classes; ?>"<?php print $attributes; ?>>
-  <div class="content"<?php print $content_attributes; ?>>
+<div class="<?php print implode(' ', $classes_array); ?>"<?php print backdrop_attributes($attributes); ?>>
+  <div class="content"<?php print backdrop_attributes($content_attributes); ?>>
     <?php if (is_array($oa_related_content)): ?>
       <?php $count = count($oa_related_content) - 1; ?>
       <?php if (!empty($title)): ?>

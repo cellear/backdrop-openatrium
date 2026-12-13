@@ -4,7 +4,7 @@
  * Code for the Open Atrium Favorites feature.
  */
 
-include_once 'oa_favorites.features.inc';
+include_once 'oa_favorites.flag.inc';
 include_once 'oa_favorites.theme.inc';
 
 // Machine name for the favorite space flag.
@@ -28,13 +28,15 @@ function oa_favorites_get_spaces($account = NULL, $space_id = 0) {
   $uid = isset($account) ? $account->uid : $user->uid;
 
   $items = array('ids' => array(), 'titles' => array(), 'links' => array());
-  if ($flag = flag_get_flag('favorite_space')) {
+  if ($flag = flag_get_flag(FAVORITE_SPACE)) {
     $query = db_select('node', 'n');
-    $query->join('flagging', 'f', 'n.nid = f.entity_id');
+    $query->join('flagging', 'f', "n.nid = f.entity_id AND f.entity_type = 'node'");
+    // Backdrop's Flag has no numeric fid: flaggings key on flag_name.
+    // Drupal 7 used $account->uid here even when $account was NULL.
     $query
       ->fields('n', array('nid', 'title'))
-      ->condition('f.uid', $account->uid)
-      ->condition('f.fid', $flag->fid)
+      ->condition('f.uid', $uid)
+      ->condition('f.flag_name', $flag->name)
       ->condition('type', 'oa_space')
       ->addTag('node_access');
     $result = $query->execute();
@@ -61,7 +63,9 @@ function oa_favorites_is_favorite_space($uid, $gid) {
     ->fields('f')
     ->condition('entity_type', 'node')
     ->condition('entity_id', $gid)
-    ->condition('uid', $uid);
+    ->condition('uid', $uid)
+    // Drupal 7 matched a flagging of any flag on the space.
+    ->condition('flag_name', FAVORITE_SPACE);
 
   $result = $query->execute()->fetch();
   return empty($result) ? FALSE : TRUE;
@@ -72,7 +76,7 @@ function oa_favorites_is_favorite_space($uid, $gid) {
  * Implements hook_preprocess_flag().
  */
 function oa_favorites_preprocess_flag(&$vars) {
-  if ($vars['flag']->name == 'favorite_space') {
+  if ($vars['flag']->name == FAVORITE_SPACE) {
     if ($vars['status'] == 'unflagged') {
       $vars['link_text'] = '<i class="icon-star-empty"></i> ' . $vars['link_text'];
     }

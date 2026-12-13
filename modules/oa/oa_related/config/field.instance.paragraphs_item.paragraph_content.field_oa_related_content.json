@@ -1,0 +1,46 @@
+{
+    "_config_name": "field.instance.paragraphs_item.paragraph_content.field_oa_related_content",
+    "bundle": "paragraph_content",
+    "default_value": null,
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "heading",
+            "module": "entityreference",
+            "settings": [],
+            "type": "entityreference_entity_id",
+            "weight": 0
+        },
+        "paragraphs_editor_preview": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "paragraphs_item",
+    "field_name": "field_oa_related_content",
+    "label": "Related Content",
+    "required": 0,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "entityreference",
+        "settings": {
+            "match_operator": "CONTAINS",
+            "path": "",
+            "references_dialog_add": 1,
+            "references_dialog_edit": 0,
+            "references_dialog_search": 1,
+            "references_dialog_search_view": "",
+            "size": 60,
+            "hide_ids": false
+        },
+        "type": "entityreference_autocomplete",
+        "weight": 1
+    },
+    "default_value_function": null
+}

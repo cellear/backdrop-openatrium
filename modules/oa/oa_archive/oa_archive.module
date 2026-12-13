@@ -4,13 +4,71 @@
  * Code for the Open Atrium Archive feature.
  */
 
-include_once 'oa_archive.features.inc';
+/**
+ * Text overrides Drupal 7 applied to trash_flag's "trash" flag (Features
+ * Override export, oa_archive.features.inc).
+ */
+function oa_archive_flag_overrides() {
+  return array(
+    'flag_confirmation' => 'Are you sure you want to archive this item? You may be unable to access it after archiving.',
+    'flag_long' => 'Move item to the site archive',
+    'flag_message' => 'Item has been archived',
+    'flag_short' => 'Archive This',
+    'show_on_page' => 0,
+    'title' => 'Archive',
+    'unflag_confirmation' => 'Are you sure you want to remove this item from archive?',
+    'unflag_denied_text' => 'Archived',
+    'unflag_long' => 'Unarchive item and restore previous access settings.',
+    'unflag_message' => 'Item removed from archive',
+    'unflag_short' => 'Remove from archive',
+  );
+}
+
+/**
+ * Implements hook_flag_default_flags_alter().
+ *
+ * Only matters while the flag has no saved config yet; oa_archive_install()
+ * applies the same values to the saved flag.
+ */
+function oa_archive_flag_default_flags_alter(&$data) {
+  if (isset($data['trash'])) {
+    $data['trash'] = oa_archive_flag_overrides() + $data['trash'];
+  }
+}
+
+/**
+ * Applies the archive wording to the saved trash_flag_bin view.
+ *
+ * Drupal 7 altered the default view (hook_views_default_views_alter()); on
+ * Backdrop the view is config, so oa_archive_install() rewrites it.
+ */
+function oa_archive_alter_trash_bin_view() {
+  $config = config('views.view.trash_flag_bin');
+  if ($config->isNew()) {
+    return;
+  }
+  $config->set('display.default.display_options.empty.area_text_custom.content', 'No content has been archived.');
+  $config->set('display.default.display_options.title', 'Show Archive');
+  $config->clear('display.default.display_options.filters');
+  $config->set('display.page_1.display_options.empty.area_text_custom.content', 'No content has been archived from this Space.');
+  $config->set('display.page_1.display_options.menu.title', 'Show Archive');
+  $config->set('display.page_1.display_options.path', 'node/%/archive');
+  $config->set('display.page.display_options.path', 'archive');
+  $config->save();
+  if (module_exists('views')) {
+    views_invalidate_cache();
+  }
+  menu_rebuild();
+}
 
 /**
  * Implements hook_node_access_records().
  */
 function oa_archive_node_access_records($node) {
-  if (($flag = flag_load('trash')) && $flag->is_flagged($node->nid)) {
+  // trash_flag marks a node it is untrashing: Backdrop's Flag invokes
+  // hook_flag_unflag() before it deletes the flagging (see trash_flag).
+  $untrashing = backdrop_static('trash_flag_untrashing', array());
+  if (empty($untrashing[$node->nid]) && ($flag = flag_load('trash')) && $flag->is_flagged($node->nid)) {
     $group = oa_core_get_group_from_node($node);
     $gid = isset($group) ? $group + 1 : $node->status;
     return array(array(
@@ -43,7 +101,7 @@ function oa_archive_node_grants($account, $op) {
  * Deny delete access when trash flag is in use.
  */
 function oa_archive_node_access($node, $op, $account) {
-  if (($op == 'delete') && variable_get('oa_archive_disable_delete', FALSE) &&  module_exists('trash_flag')) {
+  if (($op == 'delete') && config_get('oa_archive.settings', 'disable_delete') && module_exists('trash_flag')) {
     return NODE_ACCESS_DENY;
   }
 }
@@ -52,6 +110,9 @@ function oa_archive_node_access($node, $op, $account) {
  * Implements hook_form_FORM_ID_alter().
  */
 function oa_archive_form_views_exposed_form_alter(&$form, &$form_state) {
+  if (empty($form_state['view'])) {
+    return;
+  }
   // Alter the 'Archived' exposed filter when shown normally.
   foreach (_oa_archive_find_archived_exposed_filters($form_state['view']) as $filter_name) {
     if (isset($form[$filter_name])) {
@@ -64,6 +125,9 @@ function oa_archive_form_views_exposed_form_alter(&$form, &$form_state) {
  * Implements hook_form_FORM_ID_alter().
  */
 function oa_archive_form_views_content_views_panes_content_type_edit_form_alter(&$form, &$form_state, $form_id) {
+  if (empty($form_state['view'])) {
+    return;
+  }
   // Alter the 'Archived' exposed filter when shown on the pane settings.
   foreach (_oa_archive_find_archived_exposed_filters($form_state['view']) as $filter_name) {
     if (isset($form['exposed']['filter-' . $filter_name][$filter_name])) {
@@ -86,8 +150,10 @@ function _oa_archive_find_archived_exposed_filters($view) {
   // relationship to the right flag.
   foreach($view->filter as $filter_name => $filter) {
     if (is_a($filter, 'flag_handler_filter_flagged') && !empty($filter->options['exposed'])) {
-      if ($relationship = $view->relationship[$filter->options['relationship']]) {
-        if ($relationship->options['flag'] == 'trash') {
+      $relationship_name = $filter->options['relationship'];
+      if (!empty($view->relationship[$relationship_name])) {
+        $relationship = $view->relationship[$relationship_name];
+        if (isset($relationship->options['flag']) && $relationship->options['flag'] == 'trash') {
           $result[] = $filter_name;
         }
       }
@@ -135,7 +201,9 @@ function oa_archive_views_query_alter(&$view, &$query) {
               $new_where[] = $condition;
             }
           }
-          $query->where[$where_group] = $new_where;
+          // Drupal 7 replaced the whole where group with the condition list,
+          // dropping its 'type' and 'args'; keep them.
+          $query->where[$where_group]['conditions'] = $new_where;
         }
       }
     }
@@ -182,24 +250,43 @@ function oa_archive_trigger_flag($action, $flag, $content_id, $account) {
       $child_nids = _oa_archive_get_section_content($node->nid);
     }
 
-    $already_archived_variable = 'oa_archive_node_' . $node->nid . '_already_archived';
+    // oa_core_get_groups_by_parent() includes the parent itself; Drupal 7
+    // then recorded the space as "already archived". Leave it out.
+    $child_nids = array_diff($child_nids, array($node->nid));
+
+    $already_archived_state = 'oa_archive_node_' . $node->nid . '_already_archived';
 
     // Since we are recursively flagging child content, we need to record which
     // child nodes were already archived, so that we can leave them in that
     // state when unarchiving the parent.
     if ($action == 'flag') {
       $already_archived = _oa_archive_find_archived_nodes($child_nids);
-      variable_set($already_archived_variable, $already_archived);
+      state_set($already_archived_state, $already_archived);
     }
     else {
       // If we're unflagging, so we need to pull this list from storage.
-      $already_archived = variable_get($already_archived_variable, array());
-      variable_delete($already_archived_variable);
+      $already_archived = state_get($already_archived_state, array());
+      state_del($already_archived_state);
     }
 
     // We don't need to bother archiving content that's already archived, or
     // unarchiving content that should remain that way.
     $child_nids = array_diff($child_nids, $already_archived);
+
+    if (empty($child_nids)) {
+      return;
+    }
+
+    // Outside a form submission (flagging from code, or a flag link that
+    // isn't a confirm form) nobody would process a batch: Drupal 7 left it
+    // unprocessed. Flag the children directly instead.
+    if (empty($_POST['form_id']) || backdrop_is_cli()) {
+      foreach ($child_nids as $nid) {
+        $context = array();
+        _oa_archive_batch_operation($action, $nid, $context);
+      }
+      return;
+    }
 
     // Fire off a batch operation to do the flagging/unflagging.
     $batch = array(
@@ -223,6 +310,9 @@ function oa_archive_trigger_flag($action, $flag, $content_id, $account) {
  *   An array of node IDs.
  */
 function _oa_archive_get_section_content($nid) {
+  if (!field_info_field('oa_section_ref')) {
+    return array();
+  }
   $query = new EntityFieldQuery();
   $query
     ->entityCondition('entity_type', 'node')

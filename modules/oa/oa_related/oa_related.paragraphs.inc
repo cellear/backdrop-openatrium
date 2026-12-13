@@ -5,6 +5,36 @@
  */
 
 /**
+ * Returns the entity an entityreference item points to.
+ *
+ * Drupal 7's formatters put it in $item['entity']; on Backdrop that is only
+ * there when a formatter's prepare_view ran, so load it otherwise.
+ */
+function _oa_related_item_entity($item, $entity_type = 'node') {
+  if (!empty($item['entity'])) {
+    return $item['entity'];
+  }
+  if (!empty($item['target_id'])) {
+    $entities = entity_load($entity_type, array($item['target_id']));
+    return reset($entities);
+  }
+  return NULL;
+}
+
+/**
+ * Returns a file entity for a file field item.
+ *
+ * Drupal 7 cast the item array to an object; Backdrop's file functions
+ * (file_icon_url()) need a File entity.
+ */
+function _oa_related_item_file($item) {
+  if (!empty($item['fid']) && ($file = file_load($item['fid']))) {
+    return $file;
+  }
+  return entity_create('file', (array) $item);
+}
+
+/**
  * Render function for the paragraph_media bundle.
  */
 function oa_related_oa_paragraph_media_render(&$vars, $bundle, $field_name, $value) {
@@ -12,7 +42,7 @@ function oa_related_oa_paragraph_media_render(&$vars, $bundle, $field_name, $val
   $layout = isset($value) ? $value : 'none';
 
   // For images, add a class pull-LAYOUT where LAYOUT is the layout config value.
-  $vars['classes_array'][] = drupal_html_class('pull-' . $layout);
+  $vars['classes_array'][] = backdrop_html_class('pull-' . $layout);
   // Update caption titles and any display properties as needed.
   if (isset($vars['content']['field_oa_media']['#items'])) {
     for ($i = 0; $i < count($vars['content']['field_oa_media']['#items']); $i++) {
@@ -49,7 +79,7 @@ function oa_related_oa_paragraph_media_render(&$vars, $bundle, $field_name, $val
       // now loop through the media and build the table
       for ($i = 0; $i < count($vars['content']['field_oa_media']['#items']); $i++) {
         $item = &$vars['content']['field_oa_media'][$i];
-        $file = (object)$vars['field_oa_media'][$i];
+        $file = _oa_related_item_file($vars['field_oa_media'][$i]);
 
         if ($layout == 'preview') {
           $title = l($item['#title'], 'file/' . $file->fid);
@@ -116,11 +146,11 @@ function oa_related_oa_paragraph_text_render(&$vars, $bundle, $field_name, $valu
       // Handle alignment for paragraph text.
       if (isset($value) && !empty($vars['field_paragraph_text'][0]['value'])) {
         if (is_numeric($value)) {
-          $vars['classes_array'][] = drupal_html_class('oa-columns-' . $value);
+          $vars['classes_array'][] = backdrop_html_class('oa-columns-' . $value);
         }
         else {
-          $vars['classes_array'][] = drupal_html_class('oa-callout-' . $value);
-          $vars['classes_array'][] = drupal_html_class('oa-callout');
+          $vars['classes_array'][] = backdrop_html_class('oa-callout-' . $value);
+          $vars['classes_array'][] = backdrop_html_class('oa-callout');
         }
       }
       break;
@@ -148,7 +178,7 @@ function oa_related_oa_paragraph_snippet_render(&$vars, $bundle, $field_name, $v
     case 'right':
     case '_none':
       // For snippets, pull the body field of the referenced entity
-      if (!empty($vars['field_snippet_content'][0]['entity'])) {
+      if (!empty($vars['field_snippet_content'][0]) && _oa_related_item_entity($vars['field_snippet_content'][0])) {
         $wrapper = entity_metadata_wrapper('paragraphs_item', $vars['paragraphs_item']);
         $body = $wrapper->snippet_body->value();
         $snippet_body = array('#markup' => $body);
@@ -159,11 +189,11 @@ function oa_related_oa_paragraph_snippet_render(&$vars, $bundle, $field_name, $v
 
         if ($value != '_none') {
           if (is_numeric($value)) {
-            $vars['classes_array'][] = drupal_html_class('oa-columns-' . $value);
+            $vars['classes_array'][] = backdrop_html_class('oa-columns-' . $value);
           }
           else {
-            $vars['classes_array'][] = drupal_html_class('oa-callout-' . $value);
-            $vars['classes_array'][] = drupal_html_class('oa-callout');
+            $vars['classes_array'][] = backdrop_html_class('oa-callout-' . $value);
+            $vars['classes_array'][] = backdrop_html_class('oa-callout');
           }
         }
 
@@ -223,17 +253,20 @@ function oa_related_oa_paragraph_content_render(&$vars, $bundle, $field_name, $v
       case 'table':
         if (!empty($vars['field_oa_related_content'])) {
           // For related files, convert to a table of links with file size info
-          $icon_directory = variable_get('file_icon_directory', drupal_get_path('module', 'file') . '/icons');
+          $icon_directory = backdrop_get_path('module', 'file') . '/icons';
           $rows = array();
           $header = array('', t('Document'), t('Download'), t('Size'), t('Modified'), '');
           foreach ($vars['field_oa_related_content'] as $key => $item) {
-            $node = $item['entity'];
-            $file = isset($node->field_oa_media[LANGUAGE_NONE][0]) ? (object)$node->field_oa_media[LANGUAGE_NONE][0] : NULL;
+            $node = _oa_related_item_entity($item);
+            if (!$node) {
+              continue;
+            }
+            $file = isset($node->field_oa_media[LANGUAGE_NONE][0]) ? _oa_related_item_file($node->field_oa_media[LANGUAGE_NONE][0]) : NULL;
             $icons = oa_related_make_icons($node, $file);
 
             if (!empty($node->field_oa_media[LANGUAGE_NONE])) {
               foreach ($node->field_oa_media[LANGUAGE_NONE] as $index => $field) {
-                $file = (object)$field;
+                $file = _oa_related_item_file($field);
                 $icon = file_icon_url($file);
                 $uri = file_entity_download_uri($file);
                 if (node_access('view', $node)) {
@@ -274,10 +307,13 @@ function oa_related_oa_paragraph_content_render(&$vars, $bundle, $field_name, $v
       case 'preview':
         if (!empty($vars['field_oa_related_content'])) {
           $rows = array();
-          $icon_directory = variable_get('file_icon_directory', drupal_get_path('module', 'file') . '/icons');
+          $icon_directory = backdrop_get_path('module', 'file') . '/icons';
           foreach ($vars['field_oa_related_content'] as $key => $item) {
             $row = array();
-            $node = $item['entity'];
+            $node = _oa_related_item_entity($item);
+            if (!$node) {
+              continue;
+            }
             if (node_access('view', $node)) {
               $body = oa_core_get_summary($node);
               $output = '<h3 class="oa-table-title">' . l($node->title, 'node/' . $node->nid) . '</h3>' . $body;
@@ -288,7 +324,7 @@ function oa_related_oa_paragraph_content_render(&$vars, $bundle, $field_name, $v
               }
               $file = NULL;
               if (!empty($files['#items'])) {
-                $file = (object)$files['#items'][0];
+                $file = _oa_related_item_file($files['#items'][0]);
                 $row[] = array('data' => $files, 'width' => '258');
                 $row[] = array('data' => $output, 'class' => 'oa-table-body oa-table-noborder');
               } else {
@@ -319,7 +355,10 @@ function oa_related_oa_paragraph_content_render(&$vars, $bundle, $field_name, $v
         if (!empty($vars['field_oa_related_content'])) {
           $items = array();
           foreach ($vars['field_oa_related_content'] as $key => $item) {
-            $node = $item['entity'];
+            $node = _oa_related_item_entity($item);
+            if (!$node) {
+              continue;
+            }
             if (node_access('view', $node)) {
               $items[] = l($node->title, 'node/' . $node->nid);
             }
@@ -339,13 +378,16 @@ function oa_related_oa_paragraph_content_render(&$vars, $bundle, $field_name, $v
       case 'full':
         if (!empty($vars['field_oa_related_content'])) {
           $title = count($vars['field_oa_related_content']) == 1
-            ? t('Related') . ' ' . node_type_get_name($vars['field_oa_related_content'][0]['entity'])
+            ? t('Related') . ' ' . node_type_get_name(_oa_related_item_entity($vars['field_oa_related_content'][0]))
             : $vars['content']['field_oa_related_content']['#title'];
           $vars['oa_related_content'] = array();
           foreach ($vars['field_oa_related_content'] as $key => $item) {
-            $node = $item['entity'];
+            $node = _oa_related_item_entity($item);
+            if (!$node) {
+              continue;
+            }
             if (node_access('view', $node)) {
-              $file = isset($node->field_oa_media[LANGUAGE_NONE][0]) ? (object)$node->field_oa_media[LANGUAGE_NONE][0] : NULL;
+              $file = isset($node->field_oa_media[LANGUAGE_NONE][0]) ? _oa_related_item_file($node->field_oa_media[LANGUAGE_NONE][0]) : NULL;
               if ($key > 0) {
                 $vars['multiple_content'] = TRUE;
               }
@@ -383,7 +425,8 @@ function oa_related_paragraph_snippet_property_get($entity, array $options, $nam
   if (isset($wrapper->field_snippet_content)) {
     // Grab the node.  Do *not* use $wrapper->field_snippet_content->value() since
     // it does not return the proper revision.
-    if ($node = $entity->field_snippet_content[LANGUAGE_NONE][0]['entity']) {
+    $item = isset($entity->field_snippet_content[LANGUAGE_NONE][0]) ? $entity->field_snippet_content[LANGUAGE_NONE][0] : array();
+    if ($node = _oa_related_item_entity($item)) {
       $view_mode = $wrapper->field_snippet_viewmode->value();
       if ($view_mode == 'summary') {
         $body = oa_core_get_summary($node);
@@ -394,7 +437,7 @@ function oa_related_paragraph_snippet_property_get($entity, array $options, $nam
         if ($view_mode == 'full') {
           $paragraphs = field_view_field('node', $node, 'field_oa_related');
           $paragraphs['#label_display'] = 'hidden';
-          $body .= drupal_render($paragraphs);
+          $body .= backdrop_render($paragraphs);
         }
       }
       return $body;

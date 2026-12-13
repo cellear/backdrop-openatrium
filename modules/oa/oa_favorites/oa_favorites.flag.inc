@@ -1,7 +1,8 @@
 <?php
 /**
  * @file
- * oa_favorites.features.inc
+ * Default flag (Drupal 7 Features export). Backdrop's Flag saves it to
+ * flag.flag.favorite_space config the first time flags are loaded.
  */
 
 /**

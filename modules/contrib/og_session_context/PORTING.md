@@ -33,3 +33,6 @@ users get no session from this module (page cache stays usable).
 - D7 had no tests. `tests/og_session_context.test` is new: provider registered,
   context remembered after visiting a group or group content page, used on a
   non-group page, not set for anonymous users without a session.
+- 2026-12-13 (P3 task 13): `og_session_context_get_context()` returns early
+  when `menu_get_item()` is FALSE (404 pages); it raised "array offset on
+  false" warnings there. Same guard in oa_core's URL context provider.

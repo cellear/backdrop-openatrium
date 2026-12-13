@@ -12,11 +12,13 @@ function oa_favorites_theme() {
   return array(
     'oa_favorites_favorites_button' => array(
       'template'  => 'oa-favorites-favorites-button',
-      'arguments' => array(
-        'public' => NULL,
-        'links'  => array(),
+      // Drupal 7 declared D6-style 'arguments', which D7 ignored.
+      'variables' => array(
+        'title' => NULL,
+        'spaces_favorite' => NULL,
+        'oa_toolbar_btn_class' => '',
       ),
-      'path' => drupal_get_path('module', 'oa_favorites') . '/templates',
+      'path' => backdrop_get_path('module', 'oa_favorites') . '/templates',
     ),
   );
 }

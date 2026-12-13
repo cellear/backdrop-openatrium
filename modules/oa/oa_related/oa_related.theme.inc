@@ -36,66 +36,6 @@ function oa_related_preprocess_paragraphs_field_multiple_value_form(&$vars) {
   }
 }
 
-/**
- * Implements hook_preprocess_oa_related_paragraphs_paragraph_content_form().
- */
-function oa_related_preprocess_oa_related_paragraphs_paragraph_content_form(&$vars) {
-  $element = $vars['element'];
-  $vars['title'] = drupal_render($element['paragraph_bundle_title']);
-  $vars['related_content'] = drupal_render($element['field_oa_related_content']);
-  $vars['layout'] = drupal_render($element['field_oa_content_layout']);
-  oa_related_remove_paragraph_icon($element);
-  $vars['action_links'] = drupal_render($element['actions']);
-}
-
-/**
- * Implements hook_preprocess_oa_related_paragraphs_paragraph_media_form().
- */
-function oa_related_preprocess_oa_related_paragraphs_paragraph_media_form(&$vars) {
-  $element = $vars['element'];
-  $vars['title'] = drupal_render($element['paragraph_bundle_title']);
-  $vars['layout'] = drupal_render($element['field_image_alignment']);
-  oa_related_remove_paragraph_icon($element);
-  $vars['action_links'] = drupal_render($element['actions']);
-  $vars['media_widget'] = drupal_render($element['field_oa_media']);
-}
-
-/**
- * Implements hook_preprocess_oa_related_paragraphs_paragraph_snippet_form().
- */
-function oa_related_preprocess_oa_related_paragraphs_paragraph_snippet_form(&$vars) {
-  $element = $vars['element'];
-  $vars['title'] = drupal_render($element['paragraph_bundle_title']);
-  $vars['content'] = drupal_render($element['field_snippet_content']);
-  $vars['view_mode'] = drupal_render($element['field_snippet_viewmode']);
-  $vars['layout'] = drupal_render($element['field_paragraph_layout']);
-  $vars['lock_revision'] = drupal_render($element['field_paragraph_lock_revision']);
-  $vars['show_title'] = drupal_render($element['field_snippet_showtitle']);
-  $vars['title_override'] = drupal_render($element['field_snippet_title_override']);
-  oa_related_remove_paragraph_icon($element);
-  $vars['action_links'] = drupal_render($element['actions']);
-}
-
-/**
- * Implements hook_preprocess_oa_related_paragraphs_paragraph_text_form().
- */
-function oa_related_preprocess_oa_related_paragraphs_paragraph_text_form(&$vars) {
-  $element = $vars['element'];
-  $vars['title'] = drupal_render($element['paragraph_bundle_title']);
-  $vars['text'] = drupal_render($element['field_paragraph_text']);
-  $vars['layout'] = drupal_render($element['field_paragraph_layout']);
-  oa_related_remove_paragraph_icon($element);
-  $vars['action_links'] = drupal_render($element['actions']);
-}
-
-/**
- * Change the remove paragraph button to an icon.
- *
- * @param array $element
- *   The current element that contains the actions.
- */
-function oa_related_remove_paragraph_icon(&$element) {
-  $element['actions']['remove_button']['#attributes']['class'][] = 'oa-related-trash';
-  $element['actions']['remove_button']['#attributes']['title'][] = $element['actions']['remove_button']['#value'];
-  $element['actions']['remove_button']['#value'] = decode_entities('&#xf014;');
-}
+// Drupal 7's per-bundle form preprocess functions and templates
+// (oa-related-paragraphs-<bundle>-form.tpl.php) are not ported: they were
+// written for the Drupal 7 paragraphs widget structure. See PORTING.md.

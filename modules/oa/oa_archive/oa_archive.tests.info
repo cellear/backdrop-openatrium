@@ -1,0 +1,5 @@
+[OaArchiveTestCase]
+name = Open Atrium Archive
+description = "Archive" wording for trash_flag, archiving spaces with their sections, the archive pages and access to archived content.
+group = OA - Apps
+file = tests/oa_archive.test

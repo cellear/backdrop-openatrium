@@ -26,8 +26,8 @@
  * @see template_process()
  */
 ?>
-<div class="<?php print $classes; ?>"<?php print $attributes; ?>>
-  <div class="content"<?php print $content_attributes; ?>>
+<div class="<?php print implode(' ', $classes_array); ?>"<?php print backdrop_attributes($attributes); ?>>
+  <div class="content"<?php print backdrop_attributes($content_attributes); ?>>
     <?php print render($content['field_oa_media']); ?>
   </div>
 </div>

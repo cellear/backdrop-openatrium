@@ -22,6 +22,7 @@ function oa_favorites_favorites_button_render($subtype, $conf, $args, $context =
 
   $block = new stdClass();
   $block->title = '';
+  $block->content = '';
   $node = NULL;
   $space_id = oa_core_get_space_context();
   if (!empty($space_id)) {
@@ -40,7 +41,7 @@ function oa_favorites_favorites_button_render($subtype, $conf, $args, $context =
     }
     if (!empty($items['links'])) {
       // include css
-      drupal_add_css(drupal_get_path('module', 'oa_favorites') . '/oa_favorites.css');
+      backdrop_add_css(backdrop_get_path('module', 'oa_favorites') . '/oa_favorites.css');
       $vars['spaces_favorite'] = theme('item_list', array(
         'items' => $items['links'],
         'title' => t('Favorite Spaces'),
@@ -48,7 +49,9 @@ function oa_favorites_favorites_button_render($subtype, $conf, $args, $context =
       ));
       $vars['title'] = t('Favorites');
       $vars['oa_toolbar_btn_class'] = $classes;
-      $vars['oa_toolbar_btn_class'] .= variable_get('oa_toolbar_style', 0) ? '' : ' btn-inverse';
+      // oa_toolbar (P3 task 11) keeps the D7 oa_toolbar_style variable in
+      // its settings config.
+      $vars['oa_toolbar_btn_class'] .= config_get('oa_toolbar.settings', 'oa_toolbar_style') ? '' : ' btn-inverse';
       $block->content = theme('oa_favorites_favorites_button', $vars);
     }
   }

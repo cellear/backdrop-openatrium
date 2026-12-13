@@ -4,12 +4,30 @@
  * Code for the Open Atrium Related Content.
  */
 
-include_once 'oa_related.features.inc';
 include_once 'oa_related.paragraphs.inc';
 include_once 'oa_related.paragraphs.info.inc';
 include_once 'oa_related.theme.inc';
 
 define('PARAGRAPH_ADD_MORE_BUNDLE', 'add_more_bundle_');
+
+/**
+ * Implements hook_views_api().
+ */
+function oa_related_views_api() {
+  return array('api' => '3.0');
+}
+
+/**
+ * Implements hook_config_info().
+ */
+function oa_related_config_info() {
+  return array(
+    'oa_related.settings' => array(
+      'label' => t('Open Atrium Related Content settings'),
+      'group' => t('Configuration'),
+    ),
+  );
+}
 
 /**
  * Implements hook_ctools_plugin_directory().
@@ -36,44 +54,37 @@ function oa_related_theme($existing, $type, $theme, $path) {
     'variables' => array(),
     'path' => $path,
   );
+  // Backdrop: paragraphs render through their own 'paragraphs_item' hook
+  // (Drupal 7: Entity API's 'entity').
   $theme['oa_related_paragraphs_media_render'] = array(
     'path' => $path,
-    'base hook' => 'entity',
+    'base hook' => 'paragraphs_item',
     'template' => 'oa-related-paragraphs-media-render',
     'render element' => 'element',
   );
   $theme['oa_related_paragraphs_text_render'] = array(
     'path' => $path,
-    'base hook' => 'entity',
+    'base hook' => 'paragraphs_item',
     'template' => 'oa-related-paragraphs-text-render',
     'render element' => 'element',
   );
   $theme['oa_related_paragraphs_content_render'] = array(
     'path' => $path,
-    'base hook' => 'entity',
+    'base hook' => 'paragraphs_item',
     'template' => 'oa-related-paragraphs-content-render',
     'render element' => 'element',
   );
   $theme['oa_related_paragraphs_snippet_render'] = array(
     'path' => $path,
-    'base hook' => 'entity',
+    'base hook' => 'paragraphs_item',
     'template' => 'oa-related-paragraphs-snippet-render',
     'render element' => 'element',
   );
 
-  // Get all of the paragraph types.
-  $bundles = paragraphs_bundle_load();
-  // Add all of our paragraph bundles dynamically.
-  foreach ($bundles as $machine_name => $bundle) {
-    $filename = 'oa-related-paragraphs-' . $machine_name . '-form';
-    if (file_exists($path . '/' . $filename . '.tpl.php')) {
-      $theme['oa_related_paragraphs_' . $machine_name . '_form'] = array(
-        'template' => $filename,
-        'render element' => 'element',
-        'path' => $path,
-      );
-    }
-  }
+  // Drupal 7 also registered per-bundle paragraph *form* templates
+  // (oa-related-paragraphs-<bundle>-form.tpl.php). They were written for the
+  // Drupal 7 paragraphs widget; the Backdrop widget has a different element
+  // structure, so the default widget is used (see PORTING.md).
   return $theme;
 }
 
@@ -126,7 +137,7 @@ function _oa_related_has_panelizer_viewmode($type, $viewmode) {
 function _oa_related_enable_related($type, $value = TRUE) {
   $field = field_info_field('field_oa_related_content');
   // Installing site, field doesn't exist, exit out.
-  if (!$field) {
+  if (!$field || !module_exists('og')) {
     return;
   }
   // If it isn't a group content type then exit
@@ -145,8 +156,8 @@ function _oa_related_enable_related($type, $value = TRUE) {
     field_update_field($field);
     $message = $value ? t('Enabled !type for related content references.', array('!type' => $type))
       : t('Disabled !type for related content references.', array('!type' => $type));
-    if (variable_get('install_task') == 'done') {
-      drupal_set_message($message);
+    if (state_get('install_task') == 'done') {
+      backdrop_set_message($message);
     }
   }
 }
@@ -169,16 +180,23 @@ function oa_related_form_field_ui_display_overview_form_alter(&$form, &$form_sta
 
 /**
  * Implements hook_paragraphs_field_widget_form_alter().
+ *
+ * Drupal 7 swapped in its own form templates here. Backdrop's paragraphs
+ * widget nests the title and buttons differently, so only the wording
+ * changes are kept: "Text" instead of "Paragraph type: Text" and
+ * "Remove Text" instead of "Remove".
  */
 function oa_related_paragraphs_field_widget_form_alter(&$element, &$form_state, &$context) {
-  // Set the theme for the widget.
-  $element['#theme'] = 'oa_related_paragraphs_' . $element['#bundle'] . '_form';
-  // Get the title from pre-rendered markup.
-  $bundle_title = trim(str_replace('Paragraph type:', '', $element['paragraph_bundle_title']['info']['#markup']));
-  // Set the new title.
-  $element['paragraph_bundle_title']['info']['#markup'] = $bundle_title;
-  // Rewrite the value of the button.
-  $element['actions']['remove_button']['#value'] = t('Remove !title', array('!title' => rtrim(strip_tags($bundle_title))));
+  if (empty($element['#bundle']) || !($bundle = paragraphs_bundle_load($element['#bundle']))) {
+    return;
+  }
+  $bundle_title = $bundle->label ? $bundle->label : $bundle->name;
+  if (isset($element['paragraph_bundle_header']['paragraph_bundle_title']['info']['#markup'])) {
+    $element['paragraph_bundle_header']['paragraph_bundle_title']['info']['#markup'] = check_plain($bundle_title);
+  }
+  if (isset($element['paragraph_bundle_header']['inner_actions']['more']['child']['remove_button']['#value'])) {
+    $element['paragraph_bundle_header']['inner_actions']['more']['child']['remove_button']['#value'] = t('Remove !title', array('!title' => $bundle_title));
+  }
 }
 
 /**
@@ -189,7 +207,7 @@ function oa_related_paragraphs_field_widget_form_alter(&$element, &$form_state, 
 function oa_related_default_pane($node, $field_name) {
   $fields = field_info_instances('node', $node->type);
   $instance = $fields[$field_name];
-  $field_display = $instance['display']['default'];
+  $field_display = $instance['display']['default'] + array('settings' => array(), 'label' => 'hidden');
 
   $pane = panels_new_pane('entity_field', 'node:' . $field_name, TRUE);
   $pane->configuration['formatter'] = $field_display['type'];
@@ -205,7 +223,7 @@ function oa_related_default_pane($node, $field_name) {
  * Adds the oa_related field panels pane right after the body field
  */
 function oa_related_panelizer_pre_render_alter(&$panelizer, $display, $entity) {
-  if (!empty($entity->field_oa_related)) {
+  if (!empty($entity->field_oa_related) && !empty($display->content)) {
     $found = FALSE;
     foreach ($display->content as $index => $panel) {
       if (($panel->type == 'entity_field') && ($panel->subtype == 'node:field_oa_related')) {
@@ -255,7 +273,8 @@ function oa_related_form_node_form_alter(&$form, &$form_state) {
     if (!empty($_GET['render']) && ($_GET['render'] == 'references-dialog')) {
       // we are in a References Dialog popup form
       $node = $form['#node'];
-      $section = oa_related_get_best_section($node->type, $form[OA_SECTION_FIELD][LANGUAGE_NONE]['#options']);
+      $options = isset($form[OA_SECTION_FIELD][LANGUAGE_NONE]['#options']) ? $form[OA_SECTION_FIELD][LANGUAGE_NONE]['#options'] : array();
+      $section = oa_related_get_best_section($node->type, $options);
       if (!empty($section)) {
         $form[OA_SECTION_FIELD][LANGUAGE_NONE]['#default_value'] = $section;
       }
@@ -271,56 +290,78 @@ function oa_related_form_node_form_alter(&$form, &$form_state) {
   }
 
   // Put the Related Content field right after the Body field on edit forms.
-  if (isset($form['field_oa_related']) && isset($form['body'])) {
-    $form['field_oa_related']['#weight'] = $form['body']['#weight']+0.5;
+  if (isset($form['field_oa_related']) && isset($form['body']['#weight'])) {
+    $form['field_oa_related']['#weight'] = $form['body']['#weight'] + 0.5;
   }
 }
 
 /**
- * Implements hook_features_template_info().
- */
-function oa_related_features_template_info() {
-  $data = &drupal_static(__FUNCTION__);
-  if (empty($data)) {
-    $content_types = oa_related_get_content_types();
-    $data = array();
-    foreach ($content_types as $content_type => $present) {
-      // Only have an entry if this will exist or needs to be deleted.
-      if ($present || field_info_instance('node', 'field_oa_related', $content_type) && node_type_get_type($content_type)) {
-        $data[] = array(
-          'plugin' => 'field_instance',
-          'template' => 'oa_related_field_default_field_instances_template',
-          'deleted' => empty($present),
-          'entity_type' => 'node',
-          'bundle_type' => $content_type,
-          'field' => 'field_oa_related',
-        );
-      }
-    }
-  }
-  return $data;
-}
-
-/**
- * Determine list of content types to add the oa_related field to
+ * Determine list of content types to add the oa_related field to.
+ *
+ * @return array
+ *   Keyed by node type; a non-empty value means the type gets the field.
  */
 function oa_related_get_content_types() {
   $allowed_default = module_invoke_all('oa_related_allowed_default');
-  $allowed_default = drupal_map_assoc($allowed_default);
-  return array_intersect_key(variable_get('oa_related_allowed_types', $allowed_default), node_type_get_names());
+  $allowed_default = backdrop_map_assoc($allowed_default);
+  $allowed = config_get('oa_related.settings', 'oa_related_allowed_types');
+  if (!is_array($allowed)) {
+    $allowed = $allowed_default;
+  }
+  return array_intersect_key($allowed, node_type_get_names());
 }
 
 /**
- * Template callback for field_topic.
+ * Adds or removes the field_oa_related instance on each node type.
  *
- * Used as a template for other bundles.
- * References to oa_wiki_page will be replaced by features_template.
+ * Drupal 7 did this with Features Template (hook_features_template_info()
+ * plus oa_related_field_default_field_instances_template()), reverted on
+ * install, settings changes and module enables. Backdrop has no Features, so
+ * the instances are written directly.
+ */
+function oa_related_sync_instances() {
+  if (!field_info_field('field_oa_related')) {
+    return;
+  }
+  $template = oa_related_field_default_field_instances_template();
+  $template = $template['node-oa_wiki_page-field_oa_related'];
+  foreach (oa_related_get_content_types() as $type => $present) {
+    $instance = field_info_instance('node', 'field_oa_related', $type);
+    if ($present) {
+      $new = $template;
+      $new['bundle'] = $type;
+      if ($instance) {
+        if ($instance['settings']['allowed_bundles'] != $new['settings']['allowed_bundles']) {
+          $instance['settings']['allowed_bundles'] = $new['settings']['allowed_bundles'];
+          field_update_instance($instance);
+        }
+      }
+      else {
+        field_create_instance($new);
+      }
+    }
+    elseif ($instance) {
+      field_delete_instance($instance, FALSE);
+    }
+  }
+}
+
+/**
+ * Template for the field_oa_related instance on node types.
+ *
+ * Drupal 7 exported it for oa_wiki_page; Features Template replaced the
+ * bundle.
  */
 function oa_related_field_default_field_instances_template() {
   $field_instances = array();
 
+  $bundles = array();
   foreach (paragraphs_bundle_load() as $machine_name => $bundle) {
     $bundles[$machine_name] = $machine_name;
+  }
+  $enabled = config_get('oa_related.settings', 'oa_related_paragraph_bundles');
+  if (!is_array($enabled) || !array_filter($enabled)) {
+    $enabled = $bundles;
   }
 
   // Exported field_instance: 'node-oa_wiki_page-field_oa_related'
@@ -361,12 +402,12 @@ function oa_related_field_default_field_instances_template() {
     ),
     'entity_type' => 'node',
     'field_name' => 'field_oa_related',
-    'label' => t('Paragraphs'),
+    'label' => 'Paragraphs',
     'required' => 0,
     'settings' => array(
       'add_mode' => 'button',
       'add_mode_instructions' => '',
-      'allowed_bundles' => array_intersect_key($bundles, array_filter(variable_get('oa_related_paragraph_bundles', $bundles))),
+      'allowed_bundles' => array_intersect_key($bundles, array_filter($enabled)),
       'default_edit_mode' => 'open',
       'hide_instructions' => 1,
       'title' => 'Paragraph',
@@ -392,15 +433,20 @@ function oa_related_oa_settings_form(&$form_state) {
   $forms = array();
   $form = array();
 
-  $allowed_default = module_invoke_all('oa_related_allowed_default');
-  drupal_map_assoc($allowed_default);
+  // Drupal 7 discarded the result of drupal_map_assoc() here, so the default
+  // had numeric keys and no box was checked; use the mapped list.
+  $allowed_default = backdrop_map_assoc(module_invoke_all('oa_related_allowed_default'));
 
   $types = oa_core_list_content_types(TRUE, TRUE);
   $options = array();
   foreach ($types as $key => $type) {
     $options[$key] = $type->name;
   }
-  $default = variable_get('oa_related_allowed_types', $allowed_default);
+  $default = config_get('oa_related.settings', 'oa_related_allowed_types');
+  if (!is_array($default)) {
+    $default = $allowed_default;
+  }
+  $default = array_keys(array_filter($default));
 
   $form['oa_related_allowed_types'] = array(
     '#type' => 'checkboxes',
@@ -408,6 +454,7 @@ function oa_related_oa_settings_form(&$form_state) {
     '#description' => 'Enable which content types should have a Related Content field.',
     '#options' => $options,
     '#default_value' => $default,
+    '#config' => 'oa_related.settings',
   );
   $form_state['build_info']['oa_related_allowed_types'] = $default;
 
@@ -422,8 +469,9 @@ function oa_related_oa_settings_form(&$form_state) {
     '#description' => t('Select which bundles related content field should have.'),
     '#type' => 'checkboxes',
     '#required' => TRUE,
-    '#default_value' => array_filter(variable_get('oa_related_paragraph_bundles', array_keys($bundles))),
+    '#default_value' => array_keys(array_filter((array) (config_get('oa_related.settings', 'oa_related_paragraph_bundles') ?: backdrop_map_assoc(array_keys($bundles))))),
     '#options' => $bundles,
+    '#config' => 'oa_related.settings',
   );
   $form_state['oa_related_paragraph_bundles'] = $form['oa_related_paragraph_bundles']['#default_value'];
 
@@ -438,32 +486,40 @@ function oa_related_oa_settings_form(&$form_state) {
 
 /**
  * Submit handler for oa_related_oa_settings_form
+ *
+ * Saves the settings itself (system_settings_form_submit() runs after this)
+ * so the field instances can be synced with the new values.
  */
 function oa_related_settings_submit($form, &$form_state) {
-  $update = FALSE;
-  // only revert features template if content types have changed
-  if (!empty($form_state['build_info']['oa_related_allowed_types']) &&
-    md5(serialize($form_state['build_info']['oa_related_allowed_types'])) != md5(serialize($form_state['values']['oa_related_allowed_types']))) {
-    variable_set('oa_related_allowed_types', $form_state['values']['oa_related_allowed_types']);
-    $update = TRUE;
+  $config = config('oa_related.settings');
+  if (isset($form_state['values']['oa_related_allowed_types'])) {
+    // The form only offers group content types. Keep the setting for types
+    // it doesn't show (oa_space until oa_subspaces makes spaces group
+    // content), or saving the form would drop their field.
+    $previous = $config->get('oa_related_allowed_types');
+    if (!is_array($previous)) {
+      $previous = backdrop_map_assoc(module_invoke_all('oa_related_allowed_default'));
+    }
+    $values = $form_state['values']['oa_related_allowed_types'] + $previous;
+    $form_state['values']['oa_related_allowed_types'] = $values;
+    $config->set('oa_related_allowed_types', $values);
   }
   if (isset($form_state['values']['oa_related_paragraph_bundles'])) {
     $filtered = array_filter($form_state['values']['oa_related_paragraph_bundles']);
-    variable_set('oa_related_paragraph_bundles', $filtered);
     $form_state['values']['oa_related_paragraph_bundles'] = $filtered;
-    $update = $update || $form_state['oa_related_paragraph_bundles'] != $filtered;
+    $config->set('oa_related_paragraph_bundles', $filtered);
   }
-  if ($update) {
-    features_template_revert();
-  }
+  $config->save();
+  oa_related_sync_instances();
 }
 
 /**
- * Implements hook_preprocess_HOOK().
+ * Implements hook_preprocess_HOOK() for paragraphs_item.
  *
- * Pre-process theme variables for various paragraph item types.
+ * Pre-process theme variables for various paragraph item types. (Drupal 7:
+ * hook_preprocess_entity(); Backdrop paragraphs have their own theme hook.)
  */
-function oa_related_preprocess_entity(&$vars) {
+function oa_related_preprocess_paragraphs_item(&$vars) {
   if ($vars['entity_type'] == 'paragraphs_item') {
     $field_name = NULL;
     $info = oa_related_get_paragraph_field_info();
@@ -486,7 +542,7 @@ function oa_related_preprocess_entity(&$vars) {
                   // This allows other modules to alter the '$variables' array after we are done with it. If you want to
                   // completely override it then use drupal_alter: "hook_oa_related_field_info_alter()" and
                   // replace the 'render callback'.
-                  drupal_alter($function, $vars, $bundle_name, $field_name, $value);
+                  backdrop_alter($function, $vars, $bundle_name, $field_name, $value);
                 }
               }
             }
@@ -498,7 +554,7 @@ function oa_related_preprocess_entity(&$vars) {
                 // This allows other modules to alter the '$variables' array after we are done with it. If you want to
                 // completely override it then use drupal_alter: "hook_oa_related_field_info_alter()" and
                 // replace the 'render callback'.
-                drupal_alter($function, $vars, $bundle_name, $field_name, $value);
+                backdrop_alter($function, $vars, $bundle_name, $field_name, $value);
               }
             }
           }
@@ -545,6 +601,8 @@ function oa_related_field_attach_presave($entity_type, $entity) {
  * Implements hook_default_search_api_index_alter().
  */
 function oa_related_default_search_api_index_alter(&$data) {
+  // Backdrop: search_api indexes are config; this alter only applies to
+  // indexes still defined in code. Kept for oa_search (P3).
   // Generated via Features Override but moved into normal code
   // Adds various paragraph fields to the oa_search index automatically if available
   if (isset($data['database_node_index'])) {
@@ -575,17 +633,24 @@ function oa_related_default_search_api_index_alter(&$data) {
 
 /**
  * Implements hook_modules_enabled().
+ *
+ * Drupal 7 named this oa_related_template_modules_enabled(), which nothing
+ * invoked, and relied on Features Template reverts instead. Add the field to
+ * node types that modules enabled later (oa_discussion, oa_wiki, ...) list
+ * in hook_oa_related_allowed_default().
  */
-function oa_related_template_modules_enabled($modules) {
-  foreach ($modules as $module_name) {
-    $node_infos = module_invoke($module_name, 'node_info');
-    if (array_intersect_key(oa_related_get_content_types(), $node_infos)) {
-      $cache = &drupal_static('features_get_default', array());
-      $cache = array();
-      features_template_revert('rebuild');
-      break;
-    }
+function oa_related_modules_enabled($modules) {
+  if (in_array('oa_related', $modules)) {
+    return;
   }
+  oa_related_sync_instances();
+}
+
+/**
+ * Implements hook_node_type_insert().
+ */
+function oa_related_node_type_insert($info) {
+  oa_related_sync_instances();
 }
 
 /**
@@ -607,7 +672,7 @@ function oa_related_template_modules_enabled($modules) {
  */
 function oa_related_paragraphs_field_allowed_values($field, $instance, $entity_type, $entity, $cacheable) {
   $cache = cache_get(__FUNCTION__ . ':' . $instance['field_name'] . ':' . $instance['bundle'], 'cache_field');
-  if (!$cache) {
+  if (!$cache || empty($cache->data)) {
     // Get information from all modules about this field. The field name does matter, there could be two fields on the
     // same bundle that allow different options.
     $info = oa_related_get_paragraph_field_info();
@@ -617,20 +682,19 @@ function oa_related_paragraphs_field_allowed_values($field, $instance, $entity_t
     foreach ($info as $field_name => $bundle) {
       if ($field_name == $instance['field_name']) {
         foreach ($bundle as $name => $data) {
+          if (isset($instance['bundle']) && $instance['bundle'] != $name && isset($bundle[$instance['bundle']])) {
+            continue;
+          }
           $values = $data['allowed values'];
           // Allow any module to alter these options.
-          drupal_alter('oa_related_' . $field_name . '_' . $name . '_values', $values);
+          backdrop_alter('oa_related_' . $field_name . '_' . $name . '_values', $values);
         }
       }
     }
     cache_set(__FUNCTION__ . ':' . $instance['field_name'] . ':' . $instance['bundle'], $values, 'cache_field');
     return $values;
   }
-  else {
-    if (!empty($cache->data)) {
-      return $cache->data;
-    }
-  }
+  return $cache->data;
 }
 
 /**
@@ -639,21 +703,14 @@ function oa_related_paragraphs_field_allowed_values($field, $instance, $entity_t
  * @return array
  */
 function oa_related_get_paragraph_field_info() {
-  $info = &drupal_static(__FUNCTION__);
+  // Drupal 7 read a cache entry it never wrote; build it per request.
+  $info = &backdrop_static(__FUNCTION__);
   if (empty($info)) {
-    $cache = cache_get(__FUNCTION__);
-    if (!$cache) {
-      // Get information from all modules about this field. The field name does matter, there could be two fields on the
-      // same bundle that allow different options.
-      $info = module_invoke_all('oa_related_field_info');
-      drupal_alter('oa_related_field_info', $info);
-      return $info;
-    }
-    else {
-      if (!empty($cache->data)) {
-        return $cache->data;
-      }
-    }
+    // Get information from all modules about this field. The field name does
+    // matter, there could be two fields on the same bundle that allow
+    // different options.
+    $info = module_invoke_all('oa_related_field_info');
+    backdrop_alter('oa_related_field_info', $info);
   }
   return $info;
 }

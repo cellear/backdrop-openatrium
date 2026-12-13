@@ -1,0 +1,44 @@
+{
+    "_config_name": "field.instance.paragraphs_item.paragraph_media.field_image_alignment",
+    "bundle": "paragraph_media",
+    "default_value": [
+        {
+            "value": "full"
+        }
+    ],
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "list",
+            "settings": [],
+            "type": "list_default",
+            "weight": 1
+        },
+        "paragraphs_editor_preview": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "paragraphs_item",
+    "field_name": "field_image_alignment",
+    "label": "Layout",
+    "required": 0,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "options",
+        "settings": {
+            "apply_chosen": 0,
+            "use_select2": false
+        },
+        "type": "options_select",
+        "weight": 3
+    },
+    "default_value_function": null
+}

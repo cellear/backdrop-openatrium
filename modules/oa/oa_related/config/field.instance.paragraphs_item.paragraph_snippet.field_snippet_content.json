@@ -1,0 +1,51 @@
+{
+    "_config_name": "field.instance.paragraphs_item.paragraph_snippet.field_snippet_content",
+    "bundle": "paragraph_snippet",
+    "default_value": null,
+    "deleted": 0,
+    "description": "Select the content you want to reference as a text snippet.  The body field of that content will be shown as this paragraph text.",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "entityreference",
+            "settings": {
+                "links": 1,
+                "use_content_language": true,
+                "view_mode": "token",
+                "hide_title": false
+            },
+            "type": "entityreference_entity_view",
+            "weight": 0
+        },
+        "paragraphs_editor_preview": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "paragraphs_item",
+    "field_name": "field_snippet_content",
+    "label": "Snippet content",
+    "required": 0,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "entityreference",
+        "settings": {
+            "match_operator": "CONTAINS",
+            "path": "",
+            "references_dialog_add": 0,
+            "references_dialog_edit": 0,
+            "references_dialog_search": 1,
+            "references_dialog_search_view": "",
+            "size": 60,
+            "hide_ids": false
+        },
+        "type": "entityreference_autocomplete",
+        "weight": 1
+    },
+    "default_value_function": null
+}

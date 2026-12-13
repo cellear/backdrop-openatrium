@@ -58,7 +58,7 @@ function oa_related_files_render($subtype, $conf, $args, $context) {
     elseif (!empty($file->field_file_image_alt_text[LANGUAGE_NONE][0]['safe_value'])) {
       $title = $file->field_file_image_alt_text[LANGUAGE_NONE][0]['safe_value'];
     }
-    $render = drupal_render($file_render['files'][$file->fid]);
+    $render = backdrop_render($file_render['files'][$file->fid]);
     $icon = file_icon_url($file);
     $uri = file_entity_download_uri($file);
     $url = file_create_url($file->uri);
