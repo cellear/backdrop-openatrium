@@ -1,0 +1,9 @@
+name = Date Facets
+description = Provides date range facets that are similar to implementations in major search engines.
+type = module
+backdrop = 1.x
+package = Search Toolkit
+dependencies[] = facetapi
+
+; Ported to Backdrop from date_facets 7.x-1.0 (as shipped in Open Atrium 7.x-2.652).
+version = 1.x-1.0.0

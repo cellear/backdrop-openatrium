@@ -1,0 +1,5 @@
+[DateFacetsTestCase]
+name = Date facets
+description = Tests date range facets on a Search API database index.
+group = Date Facets
+file = date_facets.test

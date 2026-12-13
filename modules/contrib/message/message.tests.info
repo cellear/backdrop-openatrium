@@ -1,0 +1,35 @@
+[MessageCrud]
+name = Message CRUD
+description = Test the create, update and remove of Message entities.
+group = Message
+file = tests/message.test
+
+[MessageShowMessage]
+name = Message view
+description = Test viewing a message.
+group = Message
+file = tests/message.test
+
+[MessageTokens]
+name = Message tokens
+description = Test the Message and tokens integration.
+group = Message
+file = tests/message.test
+
+[MessageCron]
+name = Message purge
+description = Test message purging upon cron.
+group = Message
+file = tests/message.test
+
+[MessageEntityDelete]
+name = Message references
+description = Test the Message delete on entity delete functionality.
+group = Message
+file = tests/message.test
+
+[MessageArgumentsTestCase]
+name = Message arguments
+description = Test the Message and arguments handling.
+group = Message
+file = tests/MessageArgumentsTestCase.test

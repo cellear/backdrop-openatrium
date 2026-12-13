@@ -1,0 +1,48 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for the Message example module.
+ *
+ * Backdrop port: D7 shipped these fields and bundle settings as Features
+ * (field_base, field_instance) and Strongarm exports.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function message_example_install() {
+  // Make sure the example message types exist before their fields.
+  entity_plus_defaults_rebuild(array('message_type'));
+
+  module_load_include('inc', 'message_example', 'message_example.field_bases');
+  module_load_include('inc', 'message_example', 'message_example.field_instances');
+  module_load_include('inc', 'message_example', 'message_example.bundle_settings');
+
+  foreach (_message_example_field_bases() as $field) {
+    if (!field_info_field($field['field_name'])) {
+      unset($field['foreign keys'], $field['indexes'], $field['storage']);
+      field_create_field($field);
+    }
+  }
+  foreach (_message_example_field_instances() as $instance) {
+    if (!field_info_instance($instance['entity_type'], $instance['field_name'], $instance['bundle'])) {
+      field_create_instance($instance);
+    }
+  }
+  foreach (_message_example_bundle_settings() as $bundle => $settings) {
+    field_bundle_settings('message', $bundle, $settings);
+  }
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function message_example_uninstall() {
+  module_load_include('inc', 'message_example', 'message_example.field_bases');
+  foreach (array_keys(_message_example_field_bases()) as $field_name) {
+    if (field_info_field($field_name)) {
+      field_delete_field($field_name);
+    }
+  }
+}

@@ -9,6 +9,22 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   baseline's MariaDB container listens on 3306 (host network), so start the
   local mysqld with `mysqld_safe --port=3307` (socket clients are unaffected)
   and use `PORT_A=8090 PORT_B=8091 scripts/test-site.sh ...`.
+- 2026-12-13: Backdrop vocabularies are config with no numeric ID. D7 modules
+  that store or key by `vid` (og_vocab) should use the machine name; terms
+  carry it in `$term->vocabulary`, and `TaxonomyVocabulary` isn't an entity,
+  so use `hook_taxonomy_vocabulary_delete()`, not `hook_entity_delete()`.
+- 2026-12-13: Backdrop's taxonomy admin pages and forms check site-wide
+  permissions (`edit terms in X`, `administer taxonomy`) inside the page code,
+  so changing a menu item's access callback isn't enough for group admins.
+  og_vocab wraps the page callback and adds the permissions to
+  `backdrop_static('user_access')` for that request.
+- 2026-12-13: `og_context('node', $node)` doesn't set the context a later
+  `og_context()` returns: OG (D7 2.x and Backdrop) caches it per group ID.
+  In tests, set context with a `hook_og_context_negotiation_info()` provider
+  enabled by `og_context_negotiation_set()`.
+- 2026-12-13: Backdrop's test runner runs as user 1 in the test process (like
+  D7), so `og_user_access()`/`user_access()` calls made directly in a test
+  method pass for any permission unless you swap `$GLOBALS['user']`.
 - 2026-12-13: Backdrop's `_menu_parents_recurse()` ignores the `$indent`
   passed for deeper levels (always appends `· `); D7 code that passes its own
   indent and checks option titles needs a local copy (og_menu_single did).
@@ -53,6 +69,26 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   aren't visible through the test runner's statics: reset `colorizer_load`-style
   `backdrop_static()` caches and reload config (`backdrop_static_reset('config')`)
   before asserting.
+- 2026-12-13 (small UI C): Backdrop's `node_access('create', $type)` also
+  needs 'access content'; the `testing` profile doesn't grant it, so test
+  users need it explicitly or every create check is FALSE.
+- 2026-12-13 (small UI C): menu links saved in code with `customized` 0 to a
+  path that has no default menu item (e.g. `filter/tips`, any node path) are
+  deleted by the next `menu_rebuild()` / cache flush. Save them with
+  `'customized' => 1` (the menu UI does). Matters for og_menu_single/oa_wiki.
+- 2026-12-13 (small UI C): fields created in a test's setUp() after Views is
+  enabled are missing from Views data until `views_invalidate_cache()` plus
+  `backdrop_static_reset()`; a view using them silently drops the handler.
+- 2026-12-13 (small UI C): the vendored search_api_facetapi (1.x-1.29.5)
+  keys active searches by `facet@searcher` and facet results by facet name,
+  not by facet name / field as in D7 1.x: D7 query type plugins built
+  against older search_api_facetapi find no results until adapted.
+- 2026-12-13 (small UI C): `drupal_sort_weight` exists only in Backdrop's
+  D7 compatibility layer and isn't a valid `uasort()` callback name there;
+  use `backdrop_sort($array, array('weight' => SORT_NUMERIC))`.
+- 2026-12-13 (small UI C): Backdrop core menus only put `class="menu"` on the
+  top-level `<ul>`; D7 JS selecting nested `ul.menu` must use descendant
+  selectors (`ul.menu li ...`).
 - 2026-12-13: A page callback that prints output and returns NULL (D7's way
   to skip page rendering, e.g. JSON autocomplete callbacks) gets a full HTML
   page appended on Backdrop. Call `backdrop_exit()` after printing, or use a
@@ -75,6 +111,23 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   enabled, `$view->save()`, dump `config('views.view.NAME')->get()` to JSON,
   then add `_config_name`, `module`, `storage: 4`, `core: 0` and ship it in
   the module's `config/` (trash_flag).
+- 2026-12-13: Backdrop runs `hook_entity_delete()` after the entity's rows
+  are deleted (D7 ran it before), so the deleted entity can't be loaded from
+  the hook. D7 code that counts "still loadable references" there is off by
+  one (found porting message's delete-on-reference cleanup).
+- 2026-12-13: `scripts/php-router.php` used to overwrite `?q=` on `/`, so
+  Backdrop's machine-name JS (`/?q=system/transliterate/...`) got the front
+  page and machine names failed validation ("cannot be longer than 64
+  characters"). Fixed; backdrop-panopoly's router has the same bug.
+- 2026-12-13: D7 Entity API exportables port cleanly to Entity Plus's
+  `EntityPlusControllerExportable`: `hook_default_<type>()` still works and
+  defaults are created on module enable. In a module's own `hook_install()`
+  call `entity_plus_defaults_rebuild(array('<type>'))` first if you need its
+  default entities (e.g. as bundles for field instances).
+- 2026-12-13: Converting a D7 views_default export to Backdrop config: include
+  the .inc on a bootstrapped Backdrop site, `unset($view->core,
+  $view->api_version, $view->disabled)`, set `$view->module`, `$view->save()`,
+  and export `config('views.view.<name>')->get()` to the module's config/.
 - 2026-12-13: Backdrop's equivalent of D7's `hook_page_build()` page override is the menu route handler (`system.core:menu_route_handler`, set to `layout_route_handler` by Layout). Panels Everywhere installs its own handler that falls back to Layout's; to hand Layout content you already built, swap the router item's page callback and `menu_set_item(NULL, $item)` (Layout's main-content block calls the page callback itself). See modules/contrib/panels_everywhere/PORTING.md.
 - 2026-12-13: Backdrop's standard profile front page `home` is a Layout page (`layout_page_callback`), not D7's `node` listing; tests that check the front page need `site_frontpage` = `node`. The default theme is Basis, not Bartik.
 - 2026-12-13: `module_exists('block')` is TRUE on Backdrop (Custom blocks) but there's no `{block}` table; CTools' block pane queried it (fixed in backdrop-panopoly PR 68).

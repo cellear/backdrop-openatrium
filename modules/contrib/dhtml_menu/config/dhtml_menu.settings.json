@@ -1,0 +1,20 @@
+{
+    "_config_name": "dhtml_menu.settings",
+    "nav": "open",
+    "animation": {
+        "effects": {
+            "height": "height",
+            "opacity": "opacity"
+        },
+        "speed": 500
+    },
+    "effects": {
+        "siblings": "close-same-tree",
+        "children": "none",
+        "remember": 0
+    },
+    "filter": {
+        "type": "blacklist",
+        "list": []
+    }
+}
