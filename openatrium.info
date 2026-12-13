@@ -205,5 +205,6 @@ dependencies[] = oa_media
 
 ; P3 task 2: comments.
 dependencies[] = oa_comment
+
 ; P3 task 3: documents (wiki).
 dependencies[] = oa_wiki
