@@ -6,6 +6,8 @@ Done:
   source; PORTING.md in each).
 - Profile enables all five (after oa_media). Front page is now `home`
   (oa_home's Page Manager page) instead of `node`.
+- oa_site_layout test: "outside the space" check now uses a node page, not
+  the front page (oa_home's home page has no title).
 - New tests (D7 had none): OaStylesTestCase 31/0 (site B),
   OaHomeBrandTestCase 61/0, OaAppearanceTestCase 153/0, OaAdminTestCase 73/0.
 - Checked in Chromium: anonymous home with login box, logged-in welcome,
@@ -31,3 +33,9 @@ For other tasks:
   ported unchanged but untested.
 
 Open questions: none.
+
+Regression (after merging main with tasks 5 and 7): all 24 site-A classes plus
+OaStylesTestCase and OaResponsiveRegionsWebTestCase, 0 fails. Exceptions only
+in OpenAtriumAccess(All), oa_usersWebTest (views numeric filter
+accept_exposed_input) and OaNotificationsWebTestCase (comment.module
+stdClass); the same counts on origin/main.
