@@ -1,0 +1,8 @@
+name = OG Variables
+description = Per-group overrides of configuration values (Backdrop shim replacing variable_realm / og_variables).
+package = Organic groups
+backdrop = 1.x
+type = module
+dependencies[] = og
+dependencies[] = og_context
+configure = admin/config/group/variables

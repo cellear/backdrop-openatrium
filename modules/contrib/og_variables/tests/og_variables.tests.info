@@ -1,0 +1,17 @@
+[OgVariablesApiTestCase]
+name = OG variables API
+description = Per-group get/set/delete, defaults and fallback to site config.
+group = Organic groups
+file = og_variables.test
+
+[OgVariablesSubgroupsTestCase]
+name = OG variables subgroup inheritance
+description = Child groups inherit their parent's overrides.
+group = Organic groups
+file = og_variables.test
+
+[OgVariablesContextTestCase]
+name = OG variables group context
+description = Overrides are applied to config_get() in a group context, and the admin forms work.
+group = Organic groups
+file = og_variables.test
