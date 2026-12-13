@@ -1,0 +1,5 @@
+[ConditionalStylesheetsTestCase]
+name = Conditional stylesheets
+description = Tests adding conditional stylesheets via a .info file.
+group = Conditional Stylesheets
+file = conditional_styles.test

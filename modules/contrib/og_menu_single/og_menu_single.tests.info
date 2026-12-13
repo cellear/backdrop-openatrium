@@ -1,0 +1,11 @@
+[og_menu_singleMenuItemNodeCreateTest]
+name = OG Menu Single: menu items for group content
+description = Test that menu item appears
+group = OG Menu Single
+file = tests/og_menu_singleBase.test
+
+[og_menu_singleApiTest]
+name = OG Menu Single: API, admin pages and block
+description = Group links, per-group admin menu pages, block and Panels pane.
+group = OG Menu Single
+file = tests/og_menu_singleBase.test

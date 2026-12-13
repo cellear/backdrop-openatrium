@@ -1,0 +1,38 @@
+<?php
+
+/**
+ * @file
+ * Helper module for og_session_context tests.
+ */
+
+/**
+ * Implements hook_menu().
+ */
+function og_session_context_test_menu() {
+  $items['og-session-context-test'] = array(
+    'page callback' => 'og_session_context_test_page',
+    'access callback' => TRUE,
+    'type' => MENU_CALLBACK,
+  );
+  return $items;
+}
+
+/**
+ * Page callback: prints the current group context and session value.
+ */
+function og_session_context_test_page() {
+  $context = og_context('node');
+  $output = 'context: ' . (!empty($context['gid']) ? $context['gid'] : 'none');
+  $output .= ' session: ' . (!empty($_SESSION[OG_SESSION_CONTEXT_ID]) ? $_SESSION[OG_SESSION_CONTEXT_ID] : 'none');
+  return $output;
+}
+
+/**
+ * Implements hook_node_view().
+ */
+function og_session_context_test_node_view(Node $node, $view_mode) {
+  $context = og_context('node');
+  $node->content['og_session_context_test'] = array(
+    '#markup' => 'og_session_context_test: ' . (!empty($context['gid']) ? $context['gid'] : 'none'),
+  );
+}

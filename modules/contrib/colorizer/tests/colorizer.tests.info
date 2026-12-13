@@ -1,0 +1,5 @@
+[ColorizerTestCase]
+name = Colorizer
+description = Tests instance storage, color math, stylesheet generation, the admin form and the instance alter hook.
+group = Colorizer
+file = colorizer.test
