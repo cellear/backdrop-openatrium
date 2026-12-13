@@ -1,0 +1,138 @@
+<?php
+/**
+ * @file
+ * Tests for the Bootstrap Library module.
+ *
+ * The D7 module had no tests; these cover its main behaviour.
+ */
+
+class BootstrapLibraryTestCase extends BackdropWebTestCase {
+  protected $profile = 'testing';
+
+  function setUp() {
+    parent::setUp('bootstrap_library');
+  }
+
+  /**
+   * Saves settings and clears the library caches, as the settings form does.
+   */
+  protected function setSettings(array $values) {
+    $config = config('bootstrap_library.settings');
+    foreach ($values as $key => $value) {
+      $config->set($key, $value);
+    }
+    $config->save();
+    cache_clear_all('*', 'cache_libraries', TRUE);
+    libraries_flush_caches();
+  }
+
+  /**
+   * The bundled Bootstrap 3.4.1 is detected.
+   */
+  function testLibraryDetected() {
+    $library = libraries_detect('bootstrap');
+    $this->assertTrue(!empty($library['installed']), 'Bootstrap library is installed.');
+    $this->assertEqual($library['version'], '3.4.1', 'Bootstrap version 3.4.1 detected.');
+    $this->assertEqual($library['library path'], backdrop_get_path('module', 'bootstrap_library') . '/libraries/bootstrap', 'The bundled copy is used.');
+    $this->assertTrue(bootstrap_library_installed(), 'bootstrap_library_installed() is TRUE.');
+
+    // hook_install() limited loading to the default theme.
+    $default_theme = config_get('system.core', 'theme_default');
+    $this->assertEqual(config_get('bootstrap_library.settings', 'theme.themes'), array($default_theme => $default_theme), 'Library limited to the default theme on install.');
+
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access site reports'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/reports/status');
+    $this->assertText('Bootstrap library');
+    $this->assertText('3.4.1 installed at');
+  }
+
+  /**
+   * CSS and JS load on normal pages of the default theme, not on admin/*.
+   */
+  function testPageVisibility() {
+    $this->backdropGet('');
+    $this->assertRaw('libraries/bootstrap/js/bootstrap.min.js', 'Minified JS loaded on the front page.');
+    $this->assertRaw('libraries/bootstrap/css/bootstrap.min.css', 'Minified CSS loaded on the front page.');
+    $this->assertRaw('libraries/bootstrap/css/bootstrap-theme.min.css', 'Minified theme CSS loaded on the front page.');
+
+    // admin/* is excluded by default. Use the default theme for admin pages
+    // so that only the path setting decides.
+    config_set('system.core', 'admin_theme', config_get('system.core', 'theme_default'));
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access administration pages'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/config');
+    $this->assertResponse(200);
+    $this->assertNoRaw('libraries/bootstrap/js/bootstrap', 'Library not loaded on admin/*.');
+
+    // Only the listed pages.
+    $this->setSettings(array('visibility.visibility' => 1, 'visibility.pages' => "user\nuser/*"));
+    $this->backdropGet('');
+    $this->assertNoRaw('libraries/bootstrap/js/bootstrap', 'Library not loaded on an unlisted page.');
+    $this->backdropGet('user/' . $admin->uid);
+    $this->assertRaw('libraries/bootstrap/js/bootstrap.min.js', 'Library loaded on a listed page.');
+  }
+
+  /**
+   * Theme visibility.
+   */
+  function testThemeVisibility() {
+    // Only listed themes, and the default theme isn't listed.
+    $this->setSettings(array('theme.visibility' => 1, 'theme.themes' => array('seven' => 'seven')));
+    $this->backdropGet('');
+    $this->assertNoRaw('libraries/bootstrap/js/bootstrap', 'Library not loaded for an unlisted theme.');
+
+    // All themes except those listed (Open Atrium's setting: none listed).
+    $this->setSettings(array('theme.visibility' => 0, 'theme.themes' => array()));
+    $this->backdropGet('');
+    $this->assertRaw('libraries/bootstrap/js/bootstrap.min.js', 'Library loaded when no theme is excluded.');
+  }
+
+  /**
+   * JS-only and non-minimized variants.
+   */
+  function testVariants() {
+    // Open Atrium's configuration: JS only (its theme compiles Bootstrap CSS).
+    $this->setSettings(array('files.types' => array('css' => 0, 'js' => 'js')));
+    $this->backdropGet('');
+    $this->assertRaw('libraries/bootstrap/js/bootstrap.min.js', 'JS loaded.');
+    $this->assertNoRaw('libraries/bootstrap/css/bootstrap', 'CSS not loaded.');
+
+    $this->setSettings(array('files.types' => array('css' => 'css', 'js' => 0)));
+    $this->backdropGet('');
+    $this->assertRaw('libraries/bootstrap/css/bootstrap.min.css', 'CSS loaded.');
+    $this->assertNoRaw('libraries/bootstrap/js/bootstrap', 'JS not loaded.');
+
+    $this->setSettings(array('files.types' => array('css' => 'css', 'js' => 'js'), 'minimized.options' => 0));
+    $this->backdropGet('');
+    $this->assertRaw('libraries/bootstrap/js/bootstrap.js', 'Non-minimized JS loaded.');
+    $this->assertRaw('libraries/bootstrap/css/bootstrap.css', 'Non-minimized CSS loaded.');
+    $this->assertNoRaw('bootstrap.min.', 'No minimized files loaded.');
+  }
+
+  /**
+   * The settings form saves to config.
+   */
+  function testSettingsForm() {
+    $admin = $this->backdropCreateUser(array('administer site configuration'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/config/development/bootstrap_library');
+    $this->assertResponse(200);
+    $edit = array(
+      'bootstrap_library_settings[minimized][options]' => 0,
+      'bootstrap_library_settings[visibility][pages]' => 'node/*',
+      'bootstrap_library_settings[files][types][css]' => FALSE,
+    );
+    $this->backdropPost(NULL, $edit, t('Save configuration'));
+    $this->assertText(t('The configuration options have been saved.'));
+    $config = config('bootstrap_library.settings');
+    $this->assertEqual($config->get('minimized.options'), 0, 'Minimized option saved.');
+    $this->assertEqual($config->get('visibility.pages'), 'node/*', 'Pages saved.');
+    $types = $config->get('files.types');
+    $this->assertTrue(empty($types['css']) && !empty($types['js']), 'File types saved.');
+
+    $library = libraries_detect('bootstrap');
+    $this->assertEqual($library['files']['js'], array('js/bootstrap.js' => array()), 'Library definition rebuilt from the new settings.');
+  }
+
+}

@@ -1,0 +1,83 @@
+<?php
+/**
+ * @file
+ * Install, update and requirements functions for Bootstrap Library.
+ */
+
+/**
+ * Implements hook_install().
+ *
+ * As in D7, the library is limited to the default theme at install time.
+ */
+function bootstrap_library_install() {
+  $theme = config_get('system.core', 'theme_default');
+  if ($theme) {
+    config_set('bootstrap_library.settings', 'theme.themes', array($theme => $theme));
+  }
+}
+
+/**
+ * Implements hook_requirements().
+ */
+function bootstrap_library_requirements($phase) {
+  $requirements = array();
+  if ($phase != 'runtime') {
+    return $requirements;
+  }
+  $t = get_t();
+
+  $library = libraries_detect('bootstrap');
+  if ($library && !empty($library['installed'])) {
+    $requirements['bootstrap_library_library'] = array(
+      'title' => $t('Bootstrap library'),
+      'value' => $t('@version installed at %path', array('@version' => $library['version'], '%path' => $library['library path'])),
+      'severity' => REQUIREMENT_OK,
+    );
+  }
+  else {
+    $requirements['bootstrap_library_library'] = array(
+      'title' => $t('Bootstrap library'),
+      'value' => $t('Not installed'),
+      'description' => isset($library['error message']) ? $library['error message'] : '',
+      'severity' => REQUIREMENT_ERROR,
+    );
+  }
+
+  // Bootstrap 3 needs jQuery 1.9.1 or newer (and older than 4).
+  $jquery = backdrop_get_library('system', 'jquery');
+  $ok = version_compare($jquery['version'], '1.9.1', '>=') && version_compare($jquery['version'], '4', '<');
+  $requirements['bootstrap_library_jquery'] = array(
+    'title' => $t('Bootstrap jQuery version'),
+    'value' => $t('jQuery @version', array('@version' => $jquery['version'])),
+    'severity' => $ok ? REQUIREMENT_OK : REQUIREMENT_WARNING,
+  );
+  if (!$ok) {
+    $requirements['bootstrap_library_jquery']['description'] = $t('Bootstrap 3 requires jQuery 1.9.1 or later, but earlier than 4.');
+  }
+
+  return $requirements;
+}
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function bootstrap_library_update_last_removed() {
+  return 7003;
+}
+
+/**
+ * Moves the D7 bootstrap_library_settings variable into config.
+ */
+function bootstrap_library_update_1000() {
+  $settings = update_variable_get('bootstrap_library_settings', NULL);
+  if (is_array($settings)) {
+    $config = config('bootstrap_library.settings');
+    foreach (array('visibility', 'theme', 'minimized', 'files') as $key) {
+      if (isset($settings[$key])) {
+        $config->set($key, $settings[$key]);
+      }
+    }
+    $config->save();
+  }
+  update_variable_del('bootstrap_library_settings');
+}

@@ -1,0 +1,6 @@
+name = Conditional Stylesheets Tests
+type = module
+backdrop = 1.x
+package = Testing
+hidden = TRUE
+dependencies[] = conditional_styles

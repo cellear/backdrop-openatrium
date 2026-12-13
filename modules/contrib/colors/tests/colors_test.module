@@ -1,0 +1,19 @@
+<?php
+/**
+ * @file
+ * Test module for Colors: a consumer like fullcalendar_colors.
+ */
+
+/**
+ * Implements hook_colors_rebuild().
+ */
+function colors_test_colors_rebuild() {
+  return TRUE;
+}
+
+/**
+ * Implements hook_colors_build_selector().
+ */
+function colors_test_colors_build_selector($class) {
+  return '.colors-test .' . $class;
+}
