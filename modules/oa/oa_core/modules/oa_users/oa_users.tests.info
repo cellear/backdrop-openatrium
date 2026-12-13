@@ -1,0 +1,5 @@
+[oa_usersWebTest]
+name = Users
+description = User dashboard, activity page, profile form, settings page, add external user (dashboard.feature).
+group = OA
+file = tests/oa_users.test

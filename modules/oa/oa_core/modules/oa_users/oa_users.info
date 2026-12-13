@@ -1,0 +1,19 @@
+name = Open Atrium Users
+description = User layouts: the user dashboard, activity page and profile fields.
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.92.0-dev
+
+; Drupal 7 dependencies, mapped to Backdrop. features/strongarm are replaced
+; by config/ and hook_install(). oa_core added: the module uses its helpers
+; (oa_core_realname(), oa_core_get_space_context(), oa_core_add_member_api()).
+dependencies[] = ctools
+dependencies[] = entityreference
+dependencies[] = image
+dependencies[] = og
+dependencies[] = og_ui
+dependencies[] = page_manager
+dependencies[] = realname
+dependencies[] = text
+dependencies[] = oa_core
