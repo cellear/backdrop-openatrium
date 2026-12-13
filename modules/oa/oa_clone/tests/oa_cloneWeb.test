@@ -1,0 +1,193 @@
+<?php
+
+/**
+ * @file
+ * Backdrop port: subspaces and cloning (Space Blueprints).
+ *
+ * Drupal 7 oa_clone had no tests. This class covers spaces.feature scenario 3
+ * (a subspace is listed on its parent) and the clone / blueprint flows that
+ * oa_clone provides: creating a Space Blueprint from a Space, creating a Space
+ * from that blueprint (sections, their content and subspaces are cloned),
+ * and the Clone tab on a single node.
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+class oa_cloneWeb extends oa_coreBaseWebTest {
+  // scripts/test-site.sh runs a class on the openatrium site only if its own
+  // file sets the profile.
+  protected $profile = 'openatrium';
+
+  /**
+   * A site administrator (the "administrator" role, as in the features).
+   *
+   * @var User
+   */
+  protected $admin;
+
+  static function getInfo() {
+    return array(
+      'name' => 'Subspaces and cloning',
+      'description' => 'Subspaces listed on their parent, subspace form, Space Blueprints that clone a Space, the Clone tab.',
+      'group' => 'OA - Clone',
+    );
+  }
+
+  protected function setUp() {
+    parent::setUp();
+    // Section content for the clone tests: the oa_discussion app's Discussion
+    // Post if available, else the stand-in type from oa_subspaces_test.
+    $module = backdrop_get_filename('module', 'oa_discussion') ? 'oa_discussion' : 'oa_subspaces_test';
+    $this->assertTrue(module_enable(array($module)), t('Enabled @module.', array('@module' => $module)));
+    $this->resetAll();
+
+    $this->admin = $this->backdropCreateUser();
+    $this->admin->roles[] = 'administrator';
+    $this->admin->save();
+  }
+
+  /**
+   * Creates a space the way the Behat "Given spaces:" step does.
+   */
+  protected function createSpace($title, $parent = NULL, $private = FALSE) {
+    $info = array(
+      'title' => $title,
+      'uid' => $this->admin->uid,
+      // As the node type default (backdropCreateNode() opens comments).
+      'comment' => COMMENT_NODE_HIDDEN,
+      'group_group' => array(LANGUAGE_NONE => array(array('value' => 1))),
+      'group_access' => array(LANGUAGE_NONE => array(array('value' => $private ? 1 : 0))),
+    );
+    if ($parent) {
+      $info[OA_PARENT_SPACE][LANGUAGE_NONE][0]['target_id'] = $parent->nid;
+    }
+    return $this->createOaSpace($info);
+  }
+
+  /**
+   * spaces.feature: "A subspace inherits from its parent space".
+   */
+  function testSubspaceListedOnParent() {
+    $agency = $this->createSpace('Agency');
+    $division = $this->createSpace('Division A', $agency);
+    // Open Atrium creates activity messages at the end of the request.
+    oa_messages_shutdown_send_messages();
+
+    $this->assertEqual(oa_core_get_parents($division->nid), array($agency->nid), 'oa_core_get_parents() finds the parent.');
+    $this->assertTrue(in_array($division->nid, oa_core_get_groups_by_parent($agency->nid)), 'oa_core_get_groups_by_parent() finds the subspace.');
+
+    $this->backdropLogin($this->admin);
+    $this->backdropGet('node/' . $agency->nid);
+    $this->assertResponse(200);
+    $this->assertText('Division A', 'The subspace is listed on its parent space.');
+
+    // Members of the parent inherit membership (og_user_inheritance
+    // defaults to Yes) and see the subspace's content.
+    $member = $this->createUserInOaSpace($agency);
+    $this->assertTrue(og_user_access('node', $division->nid, 'create oa_discussion_post content', $member), 'A parent space member may post in the subspace.');
+    $private = $this->createSpace('Private Division', $agency, TRUE);
+    $outsider = $this->backdropCreateUser(array('access content'));
+    $this->backdropLogin($member);
+    $this->backdropGet('node/' . $private->nid);
+    $this->assertResponse(200, 'A parent space member can see a private subspace.');
+    $this->backdropLogin($outsider);
+    $this->backdropGet('node/' . $private->nid);
+    $this->assertResponse(403, 'A non-member gets 403 on the private subspace.');
+  }
+
+  /**
+   * Creating a subspace with the space form (?oa_parent_space=NID).
+   */
+  function testCreateSubspaceWithForm() {
+    $agency = $this->createSpace('Agency');
+    $terms = taxonomy_term_load_multiple_by_name('Default', 'space_type');
+    $term = reset($terms);
+
+    $this->backdropLogin($this->admin);
+    $this->backdropGet('node/add/oa-space/' . $term->tid, array('query' => array(OA_PARENT_SPACE => $agency->nid)));
+    $this->assertFieldByName('oa_parent_space[und][0][default]', 'Agency (' . $agency->nid . ')', 'The parent is filled in from the URL.');
+    $this->assertText('Inheritance', 'The Inheritance fieldset is on the space form.');
+    $this->backdropPost(NULL, array('title' => 'Division B'), t('Publish'));
+    $this->assertText('Space Division B has been created.');
+    $division = $this->backdropGetNodeByTitle('Division B', TRUE);
+    $this->assertEqual($division->{OA_PARENT_SPACE}[LANGUAGE_NONE][0]['target_id'], $agency->nid, 'The new space has the parent.');
+    $this->assertEqual(oa_core_get_parents($division->nid), array($agency->nid), 'The new space is a subspace.');
+
+    // A space can't be its own parent.
+    $this->backdropGet('node/' . $division->nid . '/edit');
+    $this->backdropPost(NULL, array('oa_parent_space[und][0][default]' => 'Division B (' . $division->nid . ')'), t('Save'));
+    $this->assertText('You cannot set the Parent Space to itself.');
+  }
+
+  /**
+   * Space Blueprints that clone a space, and the Clone tab.
+   */
+  function testBlueprintClone() {
+    $template = $this->createSpace('Template');
+    $section = $this->createNodeInOaSpace($template, array('type' => 'oa_section', 'title' => 'Template Section', 'uid' => $this->admin->uid, 'comment' => COMMENT_NODE_HIDDEN));
+    $post = $this->createNodeInOaSpace($template, array(
+      'type' => 'oa_discussion_post',
+      'title' => 'Template Post',
+      'uid' => $this->admin->uid,
+      'comment' => COMMENT_NODE_HIDDEN,
+      'oa_section_ref' => array(LANGUAGE_NONE => array(array('target_id' => $section->nid))),
+    ));
+    $subspace = $this->createSpace('Template Subspace', $template);
+
+    $this->backdropLogin($this->admin);
+
+    // "Create Blueprint from this Space" opens the blueprint form filled in.
+    $this->backdropGet('node/' . $template->nid);
+    $this->assertLink('Create Blueprint from this Space');
+    $this->backdropGet('node/' . $template->nid . '/oa_clone_create_space_type');
+    $this->assertFieldByName('name', 'Template Space', 'Blueprint name filled in.');
+    $this->assertFieldChecked('edit-field-oa-clone-enabled-und-1', 'Blueprint clones a space.');
+    $this->assertFieldByName('field_oa_clone_space[und][0][target_id]', 'Template (' . $template->nid . ')', 'Space to clone filled in.');
+    $this->backdropPost(NULL, array(), t('Save'));
+    $this->assertUrl('node/' . $template->nid, array(), 'Back on the space after saving the blueprint.');
+    $terms = taxonomy_term_load_multiple_by_name('Template Space', 'space_type');
+    $blueprint = reset($terms);
+    $this->assertTrue($blueprint, 'Blueprint term created.');
+    $this->assertEqual(oa_clone_space_type_clone_node($blueprint)->nid, $template->nid, 'The blueprint clones the template space.');
+
+    // Creating a space from the blueprint clones the template.
+    $this->backdropGet('node/add/oa-space/' . $blueprint->tid);
+    $this->assertTitle(t('Create @name Space', array('@name' => 'Template Space')) . ' | ' . config_get('system.core', 'site_name'));
+    $this->assertFieldByName('title', '', 'The clone form starts with an empty title.');
+    $this->backdropPost(NULL, array('title' => 'Project X'), t('Publish'));
+    $this->assertText('Space Project X has been created.');
+    $this->assertText('Finished cloning', 'The clone batch ran.');
+    $clone = $this->backdropGetNodeByTitle('Project X', TRUE);
+    $this->assertTrue($clone && $clone->type == 'oa_space', 'Space created.');
+
+    $sections = oa_core_space_sections($clone->nid, 1, TRUE);
+    $this->assertEqual(array_values($sections), array('Template Section'), 'The section was cloned into the new space.');
+    $cloned_section = key($sections);
+    $this->assertNotEqual($cloned_section, $section->nid);
+    $content = oa_clone_get_section_content($cloned_section, TRUE);
+    $this->assertEqual(count($content), 1, 'The section content was cloned.');
+    $cloned_post = node_load(reset($content), NULL, TRUE);
+    $this->assertEqual($cloned_post->title, 'Template Post');
+    $this->assertEqual($cloned_post->og_group_ref[LANGUAGE_NONE][0]['target_id'], $clone->nid, 'The cloned post is in the new space.');
+    $children = oa_core_get_groups_by_parent($clone->nid);
+    $this->assertEqual(count($children), 1, 'The subspace was cloned.');
+    $this->assertEqual(node_load(reset($children))->title, 'Template Subspace');
+    $this->assertEqual(count(oa_core_get_groups_by_parent($template->nid)), 1, 'The template keeps only its own subspace.');
+
+    // Deleting the template space deletes its blueprint.
+    node_delete($template->nid);
+    entity_get_controller('taxonomy_term')->resetCache();
+    $this->assertFalse(taxonomy_term_load($blueprint->tid), 'Blueprint deleted with its space.');
+
+    // The Clone tab on a single node.
+    $this->backdropGet('node/' . $cloned_post->nid);
+    $this->assertLink(t('Clone this @type', array('@type' => 'discussion post')));
+    $this->backdropGet('node/' . $cloned_post->nid . '/clone/confirm');
+    $this->assertFieldByName('title', 'Clone of Template Post', 'The clone form is filled in.');
+    $this->backdropPost(NULL, array(), t('Publish'));
+    $copy = $this->backdropGetNodeByTitle('Clone of Template Post', TRUE);
+    $this->assertTrue($copy, 'The node was cloned.');
+    $this->assertEqual($copy->og_group_ref[LANGUAGE_NONE][0]['target_id'], $clone->nid, 'The copy is in the same space.');
+  }
+
+}

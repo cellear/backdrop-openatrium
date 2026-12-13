@@ -254,3 +254,8 @@ dependencies[] = oa_favorites
 dependencies[] = oa_archive
 dependencies[] = oa_related
 dependencies[] = oa_markdown
+
+; P3 task 9: subspaces and cloning. clone is the node_clone project.
+dependencies[] = oa_subspaces
+dependencies[] = clone
+dependencies[] = oa_clone

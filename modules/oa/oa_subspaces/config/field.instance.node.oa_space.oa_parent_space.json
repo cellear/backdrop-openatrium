@@ -1,0 +1,70 @@
+{
+    "_config_name": "field.instance.node.oa_space.oa_parent_space",
+    "bundle": "oa_space",
+    "default_value": null,
+    "deleted": 0,
+    "description": "The parent space to optionally inherit members from.",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "entityreference",
+            "settings": {
+                "link": false,
+                "bypass_access": false
+            },
+            "type": "entityreference_label",
+            "weight": 12
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "oa_parent_space",
+    "label": "Parents",
+    "required": 0,
+    "settings": {
+        "behaviors": {
+            "og_widget": {
+                "access_override": 0,
+                "admin": {
+                    "widget_settings": {
+                        "match_operator": "CONTAINS",
+                        "size": 60
+                    },
+                    "widget_type": "entityreference_autocomplete"
+                },
+                "default": {
+                    "widget_settings": {
+                        "select2widgetajax": {
+                            "match_operator": "CONTAINS",
+                            "min_char": 0,
+                            "view_mode": "teaser",
+                            "width": "100%"
+                        }
+                    },
+                    "widget_type": "select2widgetajax"
+                },
+                "status": true
+            }
+        },
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 0,
+        "module": "og",
+        "settings": [],
+        "type": "og_complex",
+        "weight": 7
+    },
+    "default_value_function": null
+}
