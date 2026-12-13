@@ -1,0 +1,29 @@
+<?php
+/**
+ * @file
+ * Code for the OA Site Layout install.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_site_layout_install() {
+  _oa_site_layout_defaults();
+}
+
+/**
+ * Set default variables for panels everywhere
+ */
+function _oa_site_layout_defaults() {
+  config('panels_everywhere.settings')
+    ->set('head_title_include_name', FALSE)
+    ->set('head_title_include_slogan', FALSE)
+    ->save();
+}
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function oa_site_layout_update_last_removed() {
+  return 7201;
+}

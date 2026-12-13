@@ -163,8 +163,6 @@ dependencies[] = oa_config
 dependencies[] = oa_variables
 dependencies[] = oa_update
 dependencies[] = oa_section_context
-dependencies[] = oa_teams
-dependencies[] = oa_sections
 dependencies[] = oa_access
 dependencies[] = oa_adminrole
 dependencies[] = oa_permissions
@@ -173,3 +171,18 @@ dependencies[] = oa_diff
 dependencies[] = oa_wysiwyg
 dependencies[] = oa_users
 dependencies[] = oa_panopoly_users
+
+; P2 task 6: layouts, widgets, buttons, site layout. panels_mini is part of
+; the Panels port in modules/panopoly/contrib/panels; command_buttons and
+; oa_responsive_regions are contrib ports in modules/contrib/.
+dependencies[] = panels_mini
+dependencies[] = conditional_fields
+dependencies[] = command_buttons
+dependencies[] = oa_responsive_regions
+dependencies[] = oa_buttons
+dependencies[] = oa_teams
+dependencies[] = oa_sections
+dependencies[] = oa_widgets
+dependencies[] = oa_layouts
+dependencies[] = oa_site_layout
+dependencies[] = oa_site_layout_defaults

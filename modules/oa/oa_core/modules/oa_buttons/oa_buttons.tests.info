@@ -1,0 +1,5 @@
+[OaButtonsWebTestCase]
+name = Open Atrium buttons
+description = Node Types fields, space/section command buttons and the Add Space Content / Add Section Content panes.
+group = OA
+file = tests/oa_buttons.test

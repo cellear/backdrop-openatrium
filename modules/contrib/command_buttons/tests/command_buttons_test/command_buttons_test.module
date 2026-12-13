@@ -1,0 +1,30 @@
+<?php
+/**
+ * @file
+ * Default command buttons for the command_buttons tests.
+ */
+
+/**
+ * Implements hook_default_command_button().
+ *
+ * One button in each format D7 exports used: an object, an array of values
+ * and entity_import() JSON.
+ */
+function command_buttons_test_default_command_button() {
+  $items = array();
+  $button = new stdClass();
+  $button->bundle = 'button';
+  $button->title = 'Test object button';
+  $button->language = LANGUAGE_NONE;
+  $button->field_command_link = array(LANGUAGE_NONE => array(array('url' => 'user', 'title' => 'Object link')));
+  $items['test_object_button'] = $button;
+
+  $items['test_array_button'] = array(
+    'bundle' => 'button',
+    'title' => 'Test array button',
+    'field_command_link' => array(LANGUAGE_NONE => array(array('url' => 'node/add/page', 'title' => 'Array link'))),
+  );
+
+  $items['test_json_button'] = '{"bundle":"button","name":"test_json_button","title":"Test JSON button","language":"und","field_command_link":{"und":[{"url":"admin\/structure\/command-buttons","title":"JSON link"}]}}';
+  return $items;
+}

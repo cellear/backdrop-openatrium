@@ -1,0 +1,24 @@
+{
+    "_config_name": "field_group.field_group.command_button.button.form.group_icons",
+    "identifier": "group_icons|command_button|button|form",
+    "group_name": "group_icons",
+    "entity_type": "command_button",
+    "bundle": "button",
+    "mode": "form",
+    "parent_name": "",
+    "label": "Icons",
+    "weight": "7",
+    "children": [
+        "field_link_icon"
+    ],
+    "format_type": "fieldset",
+    "format_settings": {
+        "label": "Icons",
+        "instance_settings": {
+            "required_fields": 0,
+            "classes": "the-icons clearfix group-icons field-group-fieldset",
+            "description": ""
+        },
+        "formatter": "collapsed"
+    }
+}

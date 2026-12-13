@@ -1,0 +1,5 @@
+[OaWidgetsWebTestCase]
+name = Open Atrium widgets
+description = Content visibility (panel and button), add content, powered-by and user profile panes, and the Privacy settings.
+group = OA
+file = tests/oa_widgets.test

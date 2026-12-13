@@ -1,0 +1,194 @@
+<?php
+
+/**
+ * @file
+ * Provides hook implementations and functionality for oa_site_layout.
+ */
+
+/**
+ * Implements hook_ctools_plugin_directory().
+ */
+function oa_site_layout_ctools_plugin_directory($module, $plugin) {
+  // Backdrop port: D7 answered for every plugin owner.
+  if (in_array($module, array('ctools', 'panels'))) {
+    return 'plugins/' . $plugin;
+  }
+}
+
+/**
+ * Implement hook_theme()
+ */
+function oa_site_layout_theme() {
+  $theme = array();
+  $path = backdrop_get_path('module', 'oa_site_layout') . '/theme';
+  $base = array(
+    'file' => 'theme.inc',
+    'path' => $path,
+  );
+  $theme['pane_oa_tabs'] = array(
+      'variables' => array('hide_primary' => FALSE, 'hide_secondary' => FALSE),
+      'template' => 'pane-oa-tabs',
+    ) + $base;
+  $theme['pane_oa_help'] = array(
+      'variables' => array(),
+      'template' => 'pane-oa-help',
+    ) + $base;
+  $theme['pane_oa_action_links'] = array(
+      'variables' => array(),
+      'template' => 'pane-oa-action-links',
+    ) + $base;
+  $theme['pane_oa_messages'] = array(
+      'variables' => array(),
+      'template' => 'pane-oa-messages',
+    ) + $base;
+  $theme['pane_oa_breadcrumb'] = array(
+      'variables' => array(),
+      'template' => 'pane-oa-breadcrumb',
+    ) + $base;
+  $theme['pane_oa_title'] = array(
+      'variables' => array('title_prefix' => array(), 'title_suffix' => array()),
+      'template' => 'pane-oa-title',
+    ) + $base;
+  $theme['pane_oa_site_header'] = array(
+      'variables' => array(),
+      'template' => 'pane-oa-site-header',
+    ) + $base;
+  $theme['pane_oa_form_actions'] = array(
+      'variables' => array('buttons' => array(), 'show_captions' => TRUE, 'btn_class' => ''),
+      'template' => 'pane-oa-form-actions',
+    ) + $base;
+
+  return $theme;
+}
+
+/**
+ * Implements hook_init().
+ */
+function oa_site_layout_init() {
+  // Backdrop port: oa_core and og_variables (variable_realm_get()) are not
+  // declared dependencies in D7 either.
+  if (!function_exists('oa_core_get_space_context') || !function_exists('variable_realm_get')) {
+    return;
+  }
+  $space_id = oa_core_get_space_context();
+  if (empty($space_id)) {
+    return;
+  }
+  // Need to use variable_realm_get instead of variable_get_value because
+  // we are early and variables are not set up yet.
+  $layout_name = variable_realm_get('og', 'node_' . $space_id, 'oa_layouts_layout_name');
+  if (!empty($layout_name)) {
+    $templates = panels_everywhere_get_site_templates();
+    foreach ($templates as $key => $name) {
+      if (strtolower($name) == strtolower($layout_name)) {
+        panels_everywhere_set_site_template($key);
+      }
+    }
+  }
+}
+
+/**
+ * Implements hook_panels_pane_content_alter().
+ *
+ */
+function oa_site_layout_panels_pane_content_alter($content, $pane, $args, $context) {
+  if ($pane->type == 'page_content') {
+    // remove the title from page_content.  Add a separate pane_oa_title to get the title
+    $content->title = '';
+  }
+}
+
+/**
+ * Implements hook_form_alter().
+ */
+function oa_site_layout_form_alter(&$form, &$form_state, $form_id) {
+  $form['#after_build'][] = 'oa_site_layout_form_after_build';
+}
+
+/**
+ * Callback for inspecting the form after it is build
+ * @param $form
+ * @param $form_state
+ * @return mixed
+ */
+function oa_site_layout_form_after_build($form, &$form_state) {
+  // Need to communicate the current form actions to the oa_form_actions.inc pane.
+  // Hate to use a Global, but no better way.
+  if (!empty($form['#node_edit_form'])) {
+    $GLOBALS['oa_site_layout_actions'] = isset($form['actions']) ? $form['actions'] : '';
+  }
+  return $form;
+}
+
+/**
+ * Implements hook_panels_post_render().
+ *
+ * @param $panels_display
+ * @param $renderer
+ */
+function oa_site_layout_panels_post_render($panels_display, $renderer) {
+  foreach ($panels_display->content as $pane) {
+    if ($pane->type == 'pane_oa_title') {
+      // determine if pane_oa_title is in the display
+      // but it didn't get rendered cause of access rules.
+      if (!isset($renderer->rendered['panes'][$pane->pid])) {
+        $GLOBALS['oa_hide_page_title'] = TRUE;
+      }
+    }
+  }
+}
+
+/**
+ * Backdrop port: D7 hook_page_alter() removed the system help block from the
+ * page; Backdrop has no hook_page_alter() and pages rendered by the site
+ * template contain no Layout blocks, so there is nothing to remove.
+ */
+
+/**
+ * Implements hook_panels_pre_render().
+ *
+ * @param $display
+ * @param $renderer
+ */
+function oa_site_layout_panels_pre_render($display, $renderer) {
+  // Ensure title is calculated first so any pane_oa_title gets the correct title.
+  $title = $display->get_title();
+  if (!empty($title)) {
+    backdrop_set_title($title, PASS_THROUGH);
+  }
+}
+
+/**
+ * Implements hook_default_page_manager_handlers_alter().
+ *
+ * Backdrop port (temporary, until oa_toolbar is ported): the site template
+ * variants put the toolbar mini panel (oa_toolbar_panel /
+ * oa_toolbar_modern_panel, from oa_toolbar) in the header. Without it the
+ * header would be empty and the site would have no login link or menus, so
+ * the missing mini panel is replaced by the "Site header" pane, which renders
+ * Backdrop's header block (logo, site name, user menu, main menu) through the
+ * theme's header template. Primary tabs are shown on all pages for the same
+ * reason (see below).
+ */
+function oa_site_layout_default_page_manager_handlers_alter(&$handlers) {
+  foreach ($handlers as $handler) {
+    if (!isset($handler->task) || $handler->task != 'site_template' || empty($handler->conf['display']->content)) {
+      continue;
+    }
+    foreach ($handler->conf['display']->content as $pane) {
+      // Primary tabs (View, Edit, a user's Dashboard/Activity...) show only on
+      // admin* paths in the D7 layouts: elsewhere oa_contextual_tabs (an
+      // app, not ported yet) shows them. Until it is, show them everywhere.
+      if ($pane->type == 'pane_oa_tabs' && !module_exists('oa_contextual_tabs') && !empty($pane->access['plugins'])) {
+        $plugins = $pane->access['plugins'];
+        if (count($plugins) == 1 && $plugins[0]['name'] == 'path_visibility' && trim($plugins[0]['settings']['paths']) == 'admin*') {
+          $pane->access = array();
+        }
+      }
+      if ($pane->type == 'panels_mini' && module_exists('panels_mini') && strpos($pane->subtype, 'oa_toolbar') === 0 && !panels_mini_load($pane->subtype)) {
+        $pane->type = 'pane_oa_site_header';
+        $pane->subtype = 'pane_oa_site_header';
+      }
+    }
+  }
+}

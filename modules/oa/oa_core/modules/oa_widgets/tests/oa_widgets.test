@@ -1,0 +1,118 @@
+<?php
+/**
+ * @file
+ * Backdrop port: tests for oa_widgets (D7 shipped none).
+ */
+
+require_once __DIR__ . '/../../../tests/oa_coreBase.test';
+
+/**
+ * The oa_widgets panes and settings.
+ */
+class OaWidgetsWebTestCase extends oa_coreBaseWebTest {
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Open Atrium widgets',
+      'description' => 'Content visibility (panel and button), add content, powered-by and user profile panes, and the Privacy settings.',
+      'group' => 'OA',
+    );
+  }
+
+  protected function setUp() {
+    parent::setUp();
+    module_enable(array('oa_layouts_test'));
+    menu_rebuild();
+  }
+
+  /**
+   * Content visibility: on the space page and as a pane, panel and button.
+   */
+  function testContentVisibility() {
+    $public = $this->createOaSpace(array('title' => 'Public widget space'));
+    // group_group: spaces created with the API (not the form) need it set to
+    // be OG groups, so og_access writes their grants.
+    $private = $this->createOaSpace(array(
+      'title' => 'Private widget space',
+      'group_group' => array(LANGUAGE_NONE => array(array('value' => 1))),
+      'group_access' => array(LANGUAGE_NONE => array(array('value' => 1))),
+    ));
+    $this->assertFalse($this->oaSpaceIsPublic($private), 'The second space is private.');
+
+    // oa_site_layout_defaults turns the visibility panel off (D7 too).
+    $this->backdropGet('node/' . $public->nid);
+    $this->assertFalse($this->xpath('//div[contains(@class, "oa-visibility-public")]'), 'The visibility panel is hidden by default.');
+
+    config_set('oa_core.settings', 'oa_show_visibility_panel', TRUE);
+    $this->backdropGet('node/' . $public->nid);
+    $this->assertTrue($this->xpath('//div[contains(@class, "pane-oa-widgets-content-visibility")]//div[contains(@class, "oa-visibility-public")]'), 'The space page shows the Public visibility panel.');
+
+    $this->backdropGet('oa-layouts-test/pane/oa_widgets_content_visibility', array('query' => array('nid' => $public->nid)));
+    $this->assertTrue($this->xpath('//div[@id="oa-layouts-test-pane"]/div[contains(@class, "oa-visibility-public")]'), 'Visibility pane: public.');
+
+    $admin = $this->backdropCreateUser(array('access content', 'bypass node access'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('oa-layouts-test/pane/oa_widgets_content_visibility', array('query' => array('nid' => $private->nid)));
+    $this->assertTrue($this->xpath('//div[@id="oa-layouts-test-pane"]/div[contains(@class, "oa-visibility-private")]'), 'Visibility pane: private.');
+
+    // Button mode.
+    $this->backdropGet('oa-layouts-test/pane/oa_widgets_content_visibility', array('query' => array('nid' => $private->nid, 'mode' => 'btn')));
+    $this->assertTrue($this->xpath('//ul[contains(@class, "oa_visibility_toolbar")]//li[contains(@class, "dropup")]/a[contains(@class, "btn-sm")]'), 'Visibility button renders as a drop-up button.');
+    $this->assertText('This page is Private');
+
+    // Turned off: nothing.
+    config_set('oa_core.settings', 'oa_show_visibility_toolbar', FALSE);
+    $this->backdropGet('oa-layouts-test/pane/oa_widgets_content_visibility', array('query' => array('nid' => $private->nid, 'mode' => 'btn')));
+    $this->assertNoText('This page is Private', 'The visibility button respects oa_show_visibility_toolbar.');
+  }
+
+  /**
+   * Add content, powered by and user profile panes.
+   */
+  function testPanes() {
+    $types = array('panopoly_page' => 'panopoly_page', 'oa_space' => 'oa_space');
+    $query = array('oa_widgets_types' => $types, 'button_class' => 'btn', 'title_prefix' => 'New ');
+
+    // Anonymous users can create nothing: no pane.
+    $this->backdropGet('oa-layouts-test/pane/oa_widgets_add_content', array('query' => $query));
+    $this->assertFalse($this->xpath('//div[@id="oa-layouts-test-pane"]//a'), 'No add content links without create access.');
+
+    $user = $this->backdropCreateUser(array('access content', 'create panopoly_page content'));
+    $this->backdropLogin($user);
+    $this->backdropGet('oa-layouts-test/pane/oa_widgets_add_content', array('query' => $query));
+    $this->assertTrue($this->xpath('//div[@id="oa-layouts-test-pane"]//li/a[contains(@href, "node/add/panopoly-page") and contains(@class, "btn") and contains(@class, "btn-default") and text()="New Content Page"]'), 'Add content link for a type the user can create, with prefix and Bootstrap classes.');
+    $this->assertFalse($this->xpath('//a[contains(@href, "node/add/oa-space")]'), 'No link for a type the user cannot create.');
+
+    $this->backdropGet('oa-layouts-test/pane/oa_widgets_powered_by');
+    $this->assertTrue($this->xpath('//div[@id="oa-layouts-test-pane"]/a[@href="http://openatrium.com" and contains(@class, "oa_powered_link")]'), 'Powered-by link.');
+
+    // The user profile pane needs oa_users (P2 task 5); without it, empty.
+    $this->backdropGet('oa-layouts-test/pane/oa_widgets_user_profile');
+    $this->assertResponse(200, 'User profile pane page renders.');
+
+    ctools_include('content');
+    $types = ctools_get_content_types();
+    foreach (array('oa_widgets_add_content', 'oa_widgets_content_visibility', 'oa_widgets_powered_by', 'oa_widgets_user_profile', 'oa_widgets_visibility_toolbar') as $type) {
+      $this->assertTrue(isset($types[$type]), "Pane type $type exists.");
+    }
+  }
+
+  /**
+   * The Privacy settings on the Open Atrium config page.
+   */
+  function testSettings() {
+    $admin = $this->backdropCreateUser(array('access administration pages', 'administer site configuration', 'view the administration theme'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/openatrium/setting');
+    $this->assertFieldChecked('edit-oa-show-visibility-toolbar');
+    $this->assertNoFieldChecked('edit-oa-show-visibility-panel');
+    $this->backdropPost(NULL, array('oa_show_visibility_panel' => TRUE, 'oa_show_visibility_toolbar' => FALSE), t('Save configuration'));
+    $this->assertText(t('The configuration options have been saved.'));
+    backdrop_static_reset();
+    config('oa_core.settings')->load();
+    $this->assertTrue(config_get('oa_core.settings', 'oa_show_visibility_panel'), 'Visibility panel setting saved.');
+    $this->assertFalse(config_get('oa_core.settings', 'oa_show_visibility_toolbar'), 'Visibility toolbar setting saved.');
+  }
+
+}

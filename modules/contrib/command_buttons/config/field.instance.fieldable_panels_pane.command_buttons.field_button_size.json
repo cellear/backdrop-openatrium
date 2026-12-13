@@ -1,0 +1,33 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.command_buttons.field_button_size",
+    "bundle": "command_buttons",
+    "default_value": null,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 3
+        }
+    },
+    "entity_type": "fieldable_panels_pane",
+    "field_name": "field_button_size",
+    "label": "Button Size",
+    "required": 1,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "options",
+        "settings": {
+            "apply_chosen": 0,
+            "use_select2": false
+        },
+        "type": "options_select",
+        "weight": 4
+    },
+    "deleted": 0,
+    "default_value_function": null
+}

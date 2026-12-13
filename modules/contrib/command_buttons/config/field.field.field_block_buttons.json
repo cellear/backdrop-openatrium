@@ -1,0 +1,25 @@
+{
+    "_config_name": "field.field.field_block_buttons",
+    "cardinality": 1,
+    "field_name": "field_block_buttons",
+    "locked": 0,
+    "module": "list",
+    "settings": {
+        "allowed_values": [
+            0,
+            1
+        ],
+        "allowed_values_function": ""
+    },
+    "translatable": 0,
+    "type": "list_boolean",
+    "active": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

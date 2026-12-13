@@ -1,0 +1,21 @@
+<?php
+
+/**
+ * @file
+ * Install and update functionality..
+ */
+
+/**
+ * Implements hook_schema().
+ */
+function oa_buttons_schema() {
+  $schema['cache_oa_section_buttons'] = backdrop_get_schema_unprocessed('system', 'cache');
+  return $schema;
+}
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function oa_buttons_update_last_removed() {
+  return 7010;
+}

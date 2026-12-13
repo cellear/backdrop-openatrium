@@ -1,0 +1,31 @@
+{
+    "_config_name": "field.field.field_button_style",
+    "cardinality": 1,
+    "field_name": "field_button_style",
+    "locked": 0,
+    "module": "list",
+    "settings": {
+        "allowed_values": {
+            "btn btn-default": "Default",
+            "btn btn-primary": "Primary",
+            "btn btn-info": "Info",
+            "btn btn-success": "Success",
+            "btn btn-warning": "Warning",
+            "btn btn-danger": "Danger",
+            "btn btn-link": "Link",
+            "other": "Other"
+        },
+        "allowed_values_function": ""
+    },
+    "translatable": 0,
+    "type": "list_text",
+    "active": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

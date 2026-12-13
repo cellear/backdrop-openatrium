@@ -1,0 +1,56 @@
+<?php
+
+/**
+ * @file
+ * Provides hook implementations and functionality for oa_widgets.
+ */
+
+include_once 'oa_widgets.theme.inc';
+
+/*
+ * Implements hook_ctools_plugin_directory
+ */
+function oa_widgets_ctools_plugin_directory($owner, $plugin_type) {
+  if ($owner == 'ctools' && $plugin_type == 'content_types') {
+    return 'plugins/content_types';
+  }
+}
+
+/**
+ * Implements hook_oa_settings_form().
+ */
+function oa_widgets_oa_settings_form(&$form_state) {
+  $forms = array();
+
+  $form = array();
+  $form['oa_show_visibility_panel'] = array(
+    '#type' => 'checkbox',
+    '#title' => 'Show visibility panel widget',
+    '#default_value' => oa_widgets_setting('oa_show_visibility_panel'),
+    '#config' => 'oa_core.settings',
+  );
+  $form['oa_show_visibility_toolbar'] = array(
+    '#type' => 'checkbox',
+    '#title' => 'Show visibility in toolbar',
+    '#default_value' => oa_widgets_setting('oa_show_visibility_toolbar'),
+    '#config' => 'oa_core.settings',
+  );
+
+  $forms[] = array(
+    'caption' => t('Privacy'),
+    'form' => $form,
+  );
+  return $forms;
+}
+
+
+/**
+ * Returns an oa_widgets setting from oa_core.settings (default TRUE).
+ *
+ * Backdrop port: D7 kept these in variables oa_show_visibility_panel and
+ * oa_show_visibility_toolbar.
+ */
+function oa_widgets_setting($name) {
+  $value = config_get('oa_core.settings', $name);
+  return isset($value) ? (bool) $value : TRUE;
+}

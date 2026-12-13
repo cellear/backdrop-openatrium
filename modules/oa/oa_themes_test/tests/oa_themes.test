@@ -109,12 +109,14 @@ class OaThemesTestCase extends BackdropWebTestCase {
   /**
    * Forms get Bootstrap 3 markup and status messages are Bootstrap alerts.
    *
-   * Uses the search form in the header: user/login is shown in the admin
-   * theme on this profile.
+   * Uses the search page's form: user/login is shown in the admin theme on
+   * this profile, and with oa_site_layout (P2) front-end pages are rendered
+   * by the Panels Everywhere site template, which has no Layout header
+   * search block.
    */
   public function testBootstrapMarkup() {
     $this->backdropLogin($this->adminUser);
-    $this->backdropGet('node/' . $this->node->nid);
+    $this->backdropGet('search/node');
     $this->assertTrue($this->xpath('//input[@id="edit-keys" and contains(@class, "form-control")]'), 'Search inputs have form-control.');
     $this->assertTrue($this->xpath('//div[contains(@class, "form-item-keys") and contains(@class, "form-group")]'), 'Form items have form-group.');
     $this->assertTrue($this->xpath('//form[@id="search-form" and @role="form"]'), 'Forms have role=form.');
@@ -147,9 +149,11 @@ class OaThemesTestCase extends BackdropWebTestCase {
     $this->assertTrue(isset($layouts['radix_bryant']), 'Radix layouts are registered with Panels.');
 
     // Content Page nodes are panelized with a Radix layout; the theme adds
-    // the layout and its regions as body classes.
+    // the page's Panels layout and its regions as body classes. With
+    // oa_site_layout (P2) that is the site template's layout, as in D7.
     $this->backdropGet('node/' . $this->node->nid);
-    $this->assertTrue($this->xpath('//body[contains(@class, "panel-layout-radix_")]'), 'The panelized node page has a panel-layout body class.');
+    $this->assertTrue($this->xpath('//body[contains(@class, "panel-layout-")]'), 'The panelized node page has a panel-layout body class.');
+    $this->assertTrue($this->xpath('//div[contains(@class, "panel-display") and contains(@class, "radix-")]'), 'The node is rendered with its Radix layout.');
   }
 
   /**

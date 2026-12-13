@@ -1,0 +1,5 @@
+[OaResponsiveRegionsWebTestCase]
+name = OA responsive regions
+description = The Responsive Tray region style, tray toggle and mobile menu panes in a Panels Everywhere site template.
+group = OA
+file = tests/oa_responsive_regions.test

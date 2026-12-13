@@ -1,0 +1,8 @@
+name = OA responsive regions test
+description = A Panels Everywhere site template with a responsive tray for the oa_responsive_regions tests.
+backdrop = 1.x
+type = module
+package = Testing
+hidden = TRUE
+dependencies[] = oa_responsive_regions
+dependencies[] = panels_everywhere

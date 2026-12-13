@@ -319,6 +319,9 @@ function oa_core_select2widget_ajax_callback($add_current_option, $field_name, $
   $matches = array_merge($matches, select2widget_render_modes($entity_labels, $settings['view_mode'], $field['settings']['target_type']));
 
   backdrop_json_output($matches);
+  // Backdrop port: stop here, or the page delivery callback appends a page
+  // to the JSON.
+  backdrop_exit();
 }
 
 /**
@@ -462,6 +465,9 @@ function oa_core_configure_form($form, &$form_state) {
     }
   }
 
+  // Backdrop port: settings from hook_oa_settings_form() are saved to
+  // oa_core.settings unless an element sets its own '#config'.
+  $form['#config'] = 'oa_core.settings';
   return system_settings_form($form);
 }
 
@@ -509,6 +515,10 @@ function oa_core_app_configure_form($form, &$form_state) {
     }
   }
 
+  if ($form) {
+    // Backdrop port: see oa_core_configure_form().
+    $form['#config'] = 'oa_core.settings';
+  }
   return $form ? system_settings_form($form) : array(
     '#markup' => t('Unable to generate form'),
   );

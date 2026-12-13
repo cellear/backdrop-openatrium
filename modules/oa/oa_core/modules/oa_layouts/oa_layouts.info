@@ -1,0 +1,20 @@
+name = Open Atrium Layouts
+description = Contains the default panels pages and layouts
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.92.0-dev
+
+; Drupal 7 also depended on features, strongarm and variable (replaced by
+; config, hook_install() and og_variables) and on oa_sections (it depends on
+; oa_core; the profile enables it). The Panelizer defaults and settings D7
+; exported here live in oa_core (see oa_core/PORTING.md).
+dependencies[] = ctools
+dependencies[] = menu
+dependencies[] = oa_core
+dependencies[] = og_variables
+dependencies[] = page_manager
+dependencies[] = panelizer
+dependencies[] = panels
+dependencies[] = panels_mini
+dependencies[] = panopoly_admin
