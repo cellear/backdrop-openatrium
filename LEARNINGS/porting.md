@@ -321,3 +321,15 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   node types may not reach `hook_node_type_insert()`), and idempotently.
 - 2026-12-13 (command_buttons): core link instances need
   `settings.attributes.configurable_class` or link.module warns on every form.
+- 2026-12-13 (oa_files): Backdrop's `file_icon_url()` / `file_icon_path()`
+  require a `File` entity; D7 code passing a DB row needs
+  `entity_create('file', array('filemime' => ..., 'uri' => ...))`.
+- 2026-12-13 (oa_files): A SimpleTest following a URL built with `url()`
+  (base path + `?query`) must split it before `backdropGet()`: pass
+  `backdrop_parse_url()`'s path and `query` separately, or the query is
+  encoded into the path.
+- 2026-12-13 (oa_files): Section layouts come from the section form's JS.
+  To give an API-created section its type's layout, set
+  `$node->panelizer['page_manager']` to
+  `panelizer_entity_plugin_get_handler('node')->get_default_panelizer_object('oa_section.page_manager', $name)`
+  with `did = NULL`, then `node_save()`.
