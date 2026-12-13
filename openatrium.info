@@ -217,3 +217,9 @@ dependencies[] = oa_files
 ; P3 task 8: work tracker (oa_clone, task 9, goes before it once on main).
 dependencies[] = comment_alter
 dependencies[] = oa_worktracker
+; P3 task 12: look-and-feel apps.
+dependencies[] = oa_styles
+dependencies[] = oa_brand
+dependencies[] = oa_appearance
+dependencies[] = oa_home
+dependencies[] = oa_admin

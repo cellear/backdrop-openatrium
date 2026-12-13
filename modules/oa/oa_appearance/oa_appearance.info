@@ -1,0 +1,23 @@
+name = Open Atrium Appearance
+description = Change appearances of Spaces
+package = Open Atrium
+backdrop = 1.x
+type = module
+version = 1.x-2.7.0-dev
+
+; Backdrop port: the Features exports (fields, field group, image style) are
+; config in config/; the D7 exports are kept in legacy/ for reference.
+; features and media are no longer needed (the banner field uses the core
+; image widget, as oa_core's featured image does). og_ui provides the group
+; admin page and its access callback.
+dependencies[] = colorizer
+dependencies[] = ctools
+dependencies[] = field_group
+dependencies[] = image
+dependencies[] = list
+dependencies[] = oa_core
+dependencies[] = og_ui
+dependencies[] = options
+dependencies[] = text
+
+stylesheets[all][] = oa_appearance.css

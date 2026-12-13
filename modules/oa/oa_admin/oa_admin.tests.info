@@ -1,0 +1,5 @@
+[OaAdminTestCase]
+name = Open Atrium content admin
+description = admin/content lists content with Space and Section filters (oa_admin_views_node replaces core's node_admin_content view), archived content is hidden, the space/section content panes.
+group = OA
+file = tests/oa_admin.test
