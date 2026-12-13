@@ -12,6 +12,9 @@
  * class is roughly for a different type of field.
  */
 class CommentAlterBaseTestCase extends BackdropWebTestCase {
+  protected $content_type;
+  protected $privileged_user;
+
   public function setUp($modules = array()) {
     $modules = array_merge(array(
       'comment_alter',
@@ -20,13 +23,26 @@ class CommentAlterBaseTestCase extends BackdropWebTestCase {
     parent::setUp($modules);
 
     $this->content_type = backdrop_strtolower($this->randomName()) . '_type_name';
-    $this->backdropCreateContentType(array('type' => $this->content_type, 'name' => $this->randomName()));
+    // Backdrop content types have comments disabled and closed by default.
+    $this->backdropCreateContentType(array(
+      'type' => $this->content_type,
+      'name' => $this->randomName(),
+      'settings' => array(
+        'comment_enabled' => TRUE,
+        'comment_default' => COMMENT_NODE_OPEN,
+      ),
+    ));
 
     $this->privileged_user = $this->backdropCreateUser(array(
       'access content',
+      'access comments',
+      'post comments',
+      'skip comment approval',
       'access administration pages',
       'access site reports',
       'administer content types',
+      // Backdrop's Field UI pages also need 'administer fields'.
+      'administer fields',
       'administer site configuration',
       'view revisions',
       'delete revisions',
@@ -66,8 +82,9 @@ class CommentAlterBaseTestCase extends BackdropWebTestCase {
       'entity_type' => 'node',
       'widget' => array('type' => $widget_type),
       'bundle' => $this->content_type,
-      'settings' => $instance_settings,
-      'comment_alter' => $comment_alter,
+      // Backdrop keeps only known top-level instance keys, and comment_alter
+      // reads the flag from the instance settings.
+      'settings' => array('comment_alter' => $comment_alter) + $instance_settings,
     ));
     return $field_name;
   }
@@ -170,7 +187,12 @@ class CommentAlterBaseTestCase extends BackdropWebTestCase {
           if ((string) $value == '&') {
             $values[$index] = NULL;
           }
-          elseif ((string) $value->div->asXML() == '<div> </div>') {
+          elseif (trim(strip_tags($value->asXML()), " \xC2\xA0") === '') {
+            // Backdrop's Diff puts an empty original file value as a bare
+            // <td>&nbsp;</td>.
+            $values[$index] = NULL;
+          }
+          elseif (isset($value->div) && (string) $value->div->asXML() == '<div> </div>') {
             // For file fields, it puts the original values as <div>&nbsp;</div>
             // which becomes a crazy UTF-8 character when doing $value->asXML(),
             // so we need special support here.
@@ -247,6 +269,10 @@ class CommentAlterAdminTestCase extends CommentAlterBaseTestCase {
    */
   protected function hasExistingFieldOption($field_name) {
     $result = $this->xpath('//select[@id="edit-fields-add-existing-field-field-name"]');
+    // Backdrop leaves the select out when there is no field to offer.
+    if (empty($result)) {
+      return FALSE;
+    }
     $options = $this->getAllOptions($result[0]);
     foreach ($options as $option) {
       if ($option['value'] == $field_name) {
@@ -289,7 +315,7 @@ class CommentAlterAdminTestCase extends CommentAlterBaseTestCase {
 
     // Then if we remove it from comment alter, it should become an option.
     $instance_info = field_info_instance('node', $field_name, $this->content_type);
-    $instance_info['comment_alter'] = FALSE;
+    $instance_info['settings']['comment_alter'] = FALSE;
     field_update_instance($instance_info);
     $this->backdropGet($manage_fields_path);
     $this->assertTrue($this->hasExistingFieldOption($field_name));
@@ -310,9 +336,9 @@ class CommentAlterAdminTestCase extends CommentAlterBaseTestCase {
 
     // Try form and make sure it works as expected.
     $this->backdropGet($manage_field_path);
-    $this->assertFieldByName("instance[comment_alter]");
+    $this->assertFieldByName("instance[settings][comment_alter]");
     $edit = array(
-      'instance[comment_alter]' => TRUE,
+      'instance[settings][comment_alter]' => TRUE,
     );
     $this->backdropPost(NULL, $edit, t('Save settings'));
 
@@ -537,6 +563,22 @@ class CommentAlterFileTestCase extends CommentAlterBaseTestCase {
     return $file;
   }
 
+  /**
+   * {@inheritdoc}
+   *
+   * After the comment is saved the node owns the file, so the upload input
+   * of that delta is gone (single) or became a multiple-upload input of the
+   * next delta (unlimited). Preview with the comment body only.
+   */
+  protected function assertCommentPreview($nid, $comment_edit) {
+    foreach (array_keys($comment_edit) as $key) {
+      if (strpos($key, 'files[') === 0) {
+        unset($comment_edit[$key]);
+      }
+    }
+    parent::assertCommentPreview($nid, $comment_edit);
+  }
+
   public function testFileFieldSingle() {
     $field_name = $this->createField('file', 'file_generic', array(
       'cardinality' => 1,
@@ -567,7 +609,8 @@ class CommentAlterFileTestCase extends CommentAlterBaseTestCase {
 
     $this->createNodeThenPostComment(
       array($field_name => array(LANGUAGE_NONE => array(0 => (array) $file1))),
-      array("files[{$field_name}_" . LANGUAGE_NONE . '_1]' => backdrop_realpath($file2->uri))
+      // Backdrop's unlimited file widget uses a multiple-upload input.
+      array("files[{$field_name}_" . LANGUAGE_NONE . '_1][]' => backdrop_realpath($file2->uri))
     );
 
     $this->assertCommentDiff(array(
