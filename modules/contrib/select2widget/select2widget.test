@@ -1,0 +1,340 @@
+<?php
+/**
+ * @file
+ * Tests for the Select2Widget module.
+ *
+ * D7 select2widget shipped no tests; this covers its widgets, AJAX callbacks
+ * and value handling on Backdrop. The JavaScript itself is not exercised
+ * (SimpleTest has no browser); the tests check the settings it receives.
+ */
+
+class Select2WidgetTestCase extends BackdropWebTestCase {
+  protected $profile = 'testing';
+
+  protected $adminUser;
+
+  function setUp() {
+    parent::setUp(array('node', 'taxonomy', 'entityreference', 'list', 'field_ui', 'select2widget'));
+    $this->backdropCreateContentType(array('type' => 'article', 'name' => 'Article'));
+    $this->backdropCreateContentType(array('type' => 'page', 'name' => 'Page'));
+    $this->adminUser = $this->backdropCreateUser(array(
+      'access content',
+      'create article content',
+      'edit any article content',
+      'administer content types',
+      'administer fields',
+      'administer taxonomy',
+    ));
+  }
+
+  /**
+   * Returns the Backdrop.settings array of the last fetched page.
+   */
+  protected function getJsSettings() {
+    return $this->backdropSettings;
+  }
+
+  /**
+   * Fetches an AJAX callback and decodes its JSON.
+   */
+  protected function getMatches($path, $search) {
+    $json = $this->backdropGet($path, array('query' => array('search_string' => $search)));
+    $decoded = backdrop_json_decode($json);
+    if (!is_array($decoded)) {
+      $this->fail('Not JSON: ' . substr($json, 0, 2000));
+      return array();
+    }
+    return $decoded;
+  }
+
+  /**
+   * The non-AJAX select widget on a list field.
+   */
+  function testSelectWidget() {
+    field_create_field(array(
+      'field_name' => 'field_colors',
+      'type' => 'list_text',
+      'cardinality' => FIELD_CARDINALITY_UNLIMITED,
+      'settings' => array('allowed_values' => array('red' => 'Red', 'green' => 'Green', 'blue' => 'Blue')),
+    ));
+    field_create_instance(array(
+      'field_name' => 'field_colors',
+      'entity_type' => 'node',
+      'bundle' => 'article',
+      'label' => 'Colors',
+      'widget' => array('type' => 'select2widget', 'module' => 'select2widget'),
+    ));
+    $widgets = field_info_widget_types();
+    $this->assertTrue(in_array('list_integer', $widgets['select2widget']['field types']), 'Select2Widget supports Backdrop list field types.');
+
+    $this->backdropLogin($this->adminUser);
+    $this->backdropGet('node/add/article');
+    $select = $this->xpath('//select[@name="field_colors[und][]" and @multiple="multiple"]');
+    $this->assertEqual(count($select), 1, 'Multiple select is rendered.');
+    $this->assertTrue(strpos((string) $select[0]['class'], 'no-select2') !== FALSE, 'Element is excluded from the select2 module integration.');
+    $settings = $this->getJsSettings();
+    $id = (string) $select[0]['id'];
+    $this->assertTrue(isset($settings['select2widget2']['elements'][$id]), 'Widget settings are passed to JavaScript.');
+    $this->assertRaw('select2widget/js/select2widget.js', 'Integration script is attached.');
+    $this->assertRaw('select2/lib/select2', 'Select2 library from the select2 module is attached.');
+
+    $edit = array(
+      'title' => 'Colorful',
+      'field_colors[und][]' => array('red', 'blue'),
+    );
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $node = $this->backdropGetNodeByTitle('Colorful');
+    $values = array();
+    foreach ($node->field_colors[LANGUAGE_NONE] as $item) {
+      $values[] = $item['value'];
+    }
+    sort($values);
+    $this->assertEqual($values, array('blue', 'red'), 'Selected values are saved.');
+
+    // Single, required select gets a "- Select a value -" option, and
+    // submitting it is refused.
+    $field = field_info_field('field_colors');
+    $field['cardinality'] = 1;
+    field_update_field($field);
+    $instance = field_read_instance('node', 'field_colors', 'article');
+    $instance['required'] = TRUE;
+    field_update_instance($instance);
+    $this->backdropGet('node/add/article');
+    $this->assertOption('edit-field-colors-und', '_none', 'Empty option is offered on a single select.');
+    $this->backdropPost(NULL, array('title' => 'Colorless', 'field_colors[und]' => '_none'), t('Save'));
+    $this->assertText('Colors field is required.', 'Empty value is refused on a required field.');
+  }
+
+  /**
+   * The AJAX widget on an entity reference field.
+   */
+  function testEntityReferenceAjaxWidget() {
+    field_create_field(array(
+      'field_name' => 'field_related',
+      'type' => 'entityreference',
+      'cardinality' => FIELD_CARDINALITY_UNLIMITED,
+      'settings' => array(
+        'target_type' => 'node',
+        'handler' => 'base',
+        'handler_settings' => array('target_bundles' => array('page' => 'page')),
+      ),
+    ));
+    field_create_instance(array(
+      'field_name' => 'field_related',
+      'entity_type' => 'node',
+      'bundle' => 'article',
+      'label' => 'Related',
+      'widget' => array(
+        'type' => 'select2widgetajax',
+        'module' => 'select2widget',
+        'settings' => array(
+          'select2widgetajax' => array(
+            'view_mode' => 'select2widget_labels',
+            'match_operator' => 'STARTS_WITH',
+            'min_char' => 1,
+            'placeholder' => 'Find a page',
+          ),
+        ),
+      ),
+    ));
+    $alpha1 = $this->backdropCreateNode(array('type' => 'page', 'title' => 'Alpha one'));
+    $alpha2 = $this->backdropCreateNode(array('type' => 'page', 'title' => 'Alpha two'));
+    $beta = $this->backdropCreateNode(array('type' => 'page', 'title' => 'Beta'));
+    $this->backdropCreateNode(array('type' => 'article', 'title' => 'Alpha article'));
+
+    $this->backdropLogin($this->adminUser);
+    $path = 'select2widget/ajax/field_related/node/article/NULL';
+    $matches = $this->getMatches($path, 'Alp');
+    $this->assertResponse(200);
+    $this->assertEqual(count($matches), 2, 'Two pages start with "Alp" (articles are not referenceable).');
+    $titles = array();
+    foreach ($matches as $match) {
+      $titles[$match['id']] = $match['title'];
+      $this->assertTrue(strpos($match['data'], 'reference-select2widget') !== FALSE, 'Match carries rendered data.');
+    }
+    $this->assertEqual($titles[$alpha1->nid], 'Alpha one - ' . $alpha1->nid, 'Match title is "label - id".');
+    $this->assertTrue(isset($titles[$alpha2->nid]), 'Second match found.');
+    $matches = $this->getMatches($path, 'eta');
+    $this->assertEqual(count($matches), 0, 'STARTS_WITH does not match inside labels.');
+
+    // Rendered view mode instead of labels.
+    $instance = field_read_instance('node', 'field_related', 'article');
+    $instance['widget']['settings']['select2widgetajax']['view_mode'] = 'teaser';
+    $instance['widget']['settings']['select2widgetajax']['match_operator'] = 'CONTAINS';
+    field_update_instance($instance);
+    $matches = $this->getMatches($path, 'eta');
+    $this->assertEqual(count($matches), 1, 'CONTAINS matches inside labels.');
+    $this->assertEqual($matches[0]['id'], $beta->nid, 'Matched the Beta page.');
+    $this->assertTrue(strpos($matches[0]['data'], 'Beta') !== FALSE, 'Teaser rendering includes the title.');
+
+    // The node form: element, settings, and saving "label (id)" and bare ids.
+    $this->backdropGet('node/add/article');
+    $input = $this->xpath('//input[@name="field_related[und]"]');
+    $this->assertEqual(count($input), 1, 'Text input is rendered for the AJAX widget.');
+    $id = (string) $input[0]['id'];
+    $settings = $this->getJsSettings();
+    $element_settings = $settings['select2widgetajax']['elements'][$id];
+    $this->assertEqual($element_settings['url'], $path, 'AJAX path is passed to JavaScript.');
+    $this->assertEqual($element_settings['cardinality'], FIELD_CARDINALITY_UNLIMITED, 'Cardinality is passed to JavaScript.');
+    $this->assertEqual($element_settings['placeholder'], 'Find a page', 'Placeholder is passed to JavaScript.');
+    $this->assertEqual($element_settings['delay'], 100, 'Request delay comes from config.');
+
+    $edit = array(
+      'title' => 'Referencing article',
+      'field_related[und]' => 'Alpha one (' . $alpha1->nid . '),' . $beta->nid,
+    );
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $node = $this->backdropGetNodeByTitle('Referencing article');
+    $targets = array();
+    foreach ($node->field_related[LANGUAGE_NONE] as $item) {
+      $targets[] = $item['target_id'];
+    }
+    $this->assertEqual($targets, array($alpha1->nid, $beta->nid), 'References are saved from "label (id)" and bare ids.');
+
+    // The edit form initializes the widget with the saved values.
+    $this->backdropGet('node/' . $node->nid . '/edit');
+    $settings = $this->getJsSettings();
+    $init = $settings['select2widgetajax']['elements'][$id]['init'];
+    $this->assertEqual($init[$alpha1->nid], 'Alpha one (' . $alpha1->nid . ')', 'Saved reference initializes the widget.');
+    $this->assertEqual($init[$beta->nid], 'Beta (' . $beta->nid . ')', 'Second saved reference initializes the widget.');
+    $edit_path = 'select2widget/ajax/field_related/node/article/' . $node->nid;
+    $this->assertEqual($element_settings['url'] . '', $path);
+    $this->assertRaw(json_encode($edit_path), 'Edit form uses the entity id in the AJAX path.');
+
+    // Access: the callback is denied for an entity the user can't view
+    // (without an entity, field edit access decides, as in D7).
+    $node->status = 0;
+    $node->save();
+    $this->backdropLogin($this->backdropCreateUser(array('access content')));
+    $this->backdropGet($edit_path, array('query' => array('search_string' => 'Alp')));
+    $this->assertResponse(403, 'Callback is denied for an entity the user cannot view.');
+    $this->backdropGet('select2widget/ajax/field_missing/node/article/NULL');
+    $this->assertResponse(403, 'Callback is denied for a missing field.');
+  }
+
+  /**
+   * The AJAX widget on a taxonomy term reference field.
+   */
+  function testTaxonomyAjaxWidget() {
+    $vocabulary = new TaxonomyVocabulary(array('name' => 'Tags', 'machine_name' => 'tags'));
+    taxonomy_vocabulary_save($vocabulary);
+    $parent = entity_create('taxonomy_term', array('name' => 'Fruit', 'vocabulary' => 'tags'));
+    taxonomy_term_save($parent);
+    $apple = entity_create('taxonomy_term', array('name' => 'Apple', 'vocabulary' => 'tags', 'parent' => array($parent->tid)));
+    taxonomy_term_save($apple);
+    $apricot = entity_create('taxonomy_term', array('name' => 'Apricot', 'vocabulary' => 'tags'));
+    taxonomy_term_save($apricot);
+
+    field_create_field(array(
+      'field_name' => 'field_tags',
+      'type' => 'taxonomy_term_reference',
+      'cardinality' => FIELD_CARDINALITY_UNLIMITED,
+      'settings' => array('allowed_values' => array(array('vocabulary' => 'tags', 'parent' => 0))),
+    ));
+    field_create_instance(array(
+      'field_name' => 'field_tags',
+      'entity_type' => 'node',
+      'bundle' => 'article',
+      'label' => 'Tags',
+      'widget' => array(
+        'type' => 'select2widgetajax',
+        'module' => 'select2widget',
+        'settings' => array(
+          'select2widgetajax' => array(
+            'separator' => '|',
+            'allow_new' => 1,
+            'set_level' => 0,
+            'min_char' => 1,
+            'match_operator' => 'STARTS_WITH',
+          ),
+        ),
+      ),
+    ));
+
+    $this->backdropLogin($this->adminUser);
+    $path = 'select2widget/ajax/field_tags/node/article/NULL';
+    $matches = $this->getMatches($path, 'Ap');
+    $this->assertEqual(count($matches), 2, 'Two terms start with "Ap".');
+    $by_title = array();
+    foreach ($matches as $match) {
+      $by_title[$match['title']] = $match;
+    }
+    $this->assertEqual($by_title['Apple']['id'], 'id' . chr(2) . $apple->tid, 'Term ids are prefixed like in D7.');
+    $this->assertTrue(strpos($by_title['Apple']['data'], 'Apple (Fruit)') !== FALSE, 'Parent terms are shown.');
+
+    // Only leaf terms with set_level (D7 ignored this setting).
+    $instance = field_read_instance('node', 'field_tags', 'article');
+    $instance['widget']['settings']['select2widgetajax']['set_level'] = 1;
+    field_update_instance($instance);
+    $matches = $this->getMatches($path, 'F');
+    $this->assertEqual(count($matches), 0, 'Parent terms are left out with "last level only".');
+    $instance['widget']['settings']['select2widgetajax']['set_level'] = 0;
+    field_update_instance($instance);
+
+    // Save an existing term (as the widget submits it) and a new one.
+    $this->backdropGet('node/add/article');
+    $edit = array(
+      'title' => 'Tagged',
+      'field_tags[und]' => 'id' . chr(2) . $apple->tid . '|Banana',
+    );
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $node = $this->backdropGetNodeByTitle('Tagged');
+    $this->assertEqual($node->field_tags[LANGUAGE_NONE][0]['tid'], $apple->tid, 'Existing term is referenced.');
+    $banana = taxonomy_term_load($node->field_tags[LANGUAGE_NONE][1]['tid']);
+    $this->assertEqual($banana->name, 'Banana', 'New term is created.');
+    $this->assertEqual($banana->vocabulary, 'tags', 'New term is in the field vocabulary.');
+
+    // The edit form initializes the widget with the saved terms.
+    $this->backdropGet('node/' . $node->nid . '/edit');
+    $settings = $this->getJsSettings();
+    $element = reset($settings['select2widgetajax']['elements']);
+    $this->assertEqual($element['init']['id' . chr(2) . $apple->tid], 'Apple', 'Saved term initializes the widget.');
+    $this->assertEqual($element['type'], 'taxonomy_term_reference');
+
+    // With new terms denied, unknown terms are refused.
+    $instance['widget']['settings']['select2widgetajax']['allow_new'] = 0;
+    field_update_instance($instance);
+    $this->backdropGet('node/add/article');
+    $this->backdropPost(NULL, array('title' => 'No new', 'field_tags[und]' => 'Cherry'), t('Save'));
+    $this->assertText('new terms are not allowed', 'New term is refused.');
+    $this->assertFalse(taxonomy_term_load_multiple_by_name('Cherry', 'tags'), 'No term was created.');
+  }
+
+  /**
+   * Widget settings forms in Field UI.
+   */
+  function testSettingsForms() {
+    field_create_field(array(
+      'field_name' => 'field_related',
+      'type' => 'entityreference',
+      'settings' => array('target_type' => 'node', 'handler' => 'base', 'handler_settings' => array()),
+    ));
+    field_create_instance(array(
+      'field_name' => 'field_related',
+      'entity_type' => 'node',
+      'bundle' => 'article',
+      'label' => 'Related',
+      'widget' => array('type' => 'select2widgetajax', 'module' => 'select2widget'),
+    ));
+    $this->backdropLogin($this->adminUser);
+    $this->backdropGet('admin/structure/types/manage/article/fields/field_related');
+    $this->assertResponse(200);
+    $this->assertText('Select2Widget settings', 'Widget settings fieldset is shown.');
+    $this->assertOption('edit-instance-widget-settings-select2widgetajax-view-mode', 'select2widget_labels', 'Label-only view mode is offered.');
+    $edit = array(
+      'instance[widget][settings][select2widgetajax][placeholder]' => 'Pick one',
+      'instance[widget][settings][select2widgetajax][width]' => '50%',
+      'instance[widget][settings][select2widgetajax][match_operator]' => 'CONTAINS',
+    );
+    $this->backdropPost(NULL, $edit, t('Save settings'));
+    field_info_cache_clear();
+    $instance = field_read_instance('node', 'field_related', 'article');
+    $this->assertEqual($instance['widget']['settings']['select2widgetajax']['placeholder'], 'Pick one', 'Placeholder saved.');
+    $this->assertEqual($instance['widget']['settings']['select2widgetajax']['match_operator'], 'CONTAINS', 'Match operator saved.');
+
+    $this->backdropGet('admin/structure/types/manage/article/fields/field_related');
+    $this->backdropPost(NULL, array('instance[widget][settings][select2widgetajax][width]' => 'wide'), t('Save settings'));
+    $this->assertText('must contain a valid value', 'Invalid width is refused.');
+  }
+
+}

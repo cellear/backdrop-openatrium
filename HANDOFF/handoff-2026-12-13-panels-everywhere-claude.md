@@ -11,8 +11,7 @@
   the site template or hands it to Layout (never both). Details in
   `modules/contrib/panels_everywhere/PORTING.md`.
 - CTools fix in backdrop-panopoly (PR 68: block panes queried D7's `{block}`
-  table); `modules/panopoly` synced to that branch commit 70ad35c.
-  Re-sync to main once PR 68 merges (identical files).
+  table), merged; `modules/panopoly` synced to backdrop-panopoly 0c39a62.
 
 ## Not done / open
 - Modules not added to openatrium.info (P2 task 1). OA's settings for P2:
@@ -20,7 +19,6 @@
   without name/slogan (oa_site_layout).
 - Not tried in a browser: the variant "Template" operation form, IPE on pages
   inside the site template, CTools page tokens in the site template output.
-- PRs left open if auto mode refuses self-merge.
 
 ## Files
 modules/contrib/panels_everywhere/, modules/contrib/panels_customerror/,

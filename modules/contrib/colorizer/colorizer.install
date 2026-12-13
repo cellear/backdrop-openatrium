@@ -1,0 +1,65 @@
+<?php
+
+/**
+ * @file
+ * Installation and update functionality for colorizer.
+ */
+
+/**
+ * Implements hook_schema().
+ */
+function colorizer_schema() {
+  $schema['colorizer_instance'] = array(
+    'description' => 'The base table for colorizer settings.',
+    'fields' => array(
+      'instance' => array(
+        'description' => 'The colorizer instance name (a theme name, or one set by hook_colorizer_instance_alter()).',
+        'type' => 'varchar',
+        'length' => 32,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+      'stylesheet' => array(
+        'type' => 'varchar',
+        'description' => 'The stylesheet to use for this instance.',
+        'default' => '',
+        'length' => 255,
+      ),
+      'palette' => array(
+        'description' => 'The palette to use for this instance.',
+        'type' => 'blob',
+        'not null' => FALSE,
+        'size' => 'big',
+        'serialize' => TRUE,
+      ),
+    ),
+    'primary key' => array('instance'),
+  );
+  return $schema;
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function colorizer_uninstall() {
+  colorizer_clearcache();
+}
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function colorizer_update_last_removed() {
+  return 7100;
+}
+
+/**
+ * Moves the D7 colorizer_* file variables into colorizer.settings config.
+ */
+function colorizer_update_1000() {
+  $config = config('colorizer.settings');
+  foreach (array('cssfile', 'incfile', 'previewfile') as $name) {
+    $config->set($name, (string) update_variable_get('colorizer_' . $name, ''));
+    update_variable_del('colorizer_' . $name);
+  }
+  $config->save();
+}

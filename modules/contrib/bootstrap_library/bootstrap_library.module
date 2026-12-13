@@ -1,0 +1,297 @@
+<?php
+/**
+ * @file
+ * Loads the Bootstrap library on selected pages and themes.
+ */
+
+/**
+ * Implements hook_config_info().
+ */
+function bootstrap_library_config_info() {
+  $prefixes['bootstrap_library.settings'] = array(
+    'label' => t('Bootstrap Library settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Returns the module's settings, with defaults filled in.
+ */
+function bootstrap_library_settings_get() {
+  $settings = config_get('bootstrap_library.settings');
+  $settings = is_array($settings) ? $settings : array();
+  $settings += array(
+    'visibility' => array(),
+    'theme' => array(),
+    'minimized' => array(),
+    'files' => array(),
+  );
+  $settings['visibility'] += array('visibility' => 0, 'pages' => 'admin/*');
+  $settings['theme'] += array('visibility' => 1, 'themes' => array());
+  $settings['minimized'] += array('options' => 1);
+  $settings['files'] += array('types' => array('css' => 'css', 'js' => 'js'));
+  return $settings;
+}
+
+/**
+ * Implements hook_init().
+ */
+function bootstrap_library_init() {
+  $settings = bootstrap_library_settings_get();
+  if (bootstrap_library_check_path($settings['visibility']['visibility'], $settings['visibility']['pages']) && bootstrap_library_check_theme()) {
+    $types = array_filter($settings['files']['types']);
+    if (empty($types)) {
+      return;
+    }
+    // Load the default (CSS and JS) if both types are selected.
+    if (isset($types['css']) && isset($types['js'])) {
+      libraries_load('bootstrap');
+    }
+    else {
+      // Load the variant.
+      libraries_load('bootstrap', key($types));
+    }
+  }
+}
+
+/**
+ * Implements hook_menu().
+ */
+function bootstrap_library_menu() {
+  $items['admin/config/development/bootstrap_library'] = array(
+    'title' => 'Bootstrap Library',
+    'description' => 'Configure where the Bootstrap library is loaded.',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('bootstrap_library_settings'),
+    'access arguments' => array('administer site configuration'),
+  );
+  return $items;
+}
+
+/**
+ * Checks whether the current path matches the visibility settings.
+ *
+ * @param int $visibility
+ *   0: load on all pages except those listed; 1: only on the listed pages.
+ * @param string $pages
+ *   Path patterns, one per line.
+ *
+ * @return bool
+ *   TRUE if the library should load on this page.
+ */
+function bootstrap_library_check_path($visibility, $pages) {
+  $pages = backdrop_strtolower($pages);
+  $current = current_path();
+  // Compare the lowercase internal path and its alias (if any).
+  $path = backdrop_strtolower(backdrop_get_path_alias($current));
+  $page_match = backdrop_match_path($path, $pages);
+  if ($path != $current) {
+    $page_match = $page_match || backdrop_match_path($current, $pages);
+  }
+  return !($visibility xor $page_match);
+}
+
+/**
+ * Checks whether the active theme matches the theme settings.
+ */
+function bootstrap_library_check_theme() {
+  global $theme_key;
+  $settings = bootstrap_library_settings_get();
+  $themes = array_filter((array) $settings['theme']['themes']);
+  $theme_match = in_array($theme_key, $themes);
+  return !($settings['theme']['visibility'] xor $theme_match);
+}
+
+/**
+ * Form constructor for the settings form.
+ */
+function bootstrap_library_settings($form, &$form_state) {
+  $settings = bootstrap_library_settings_get();
+  $active_themes = array();
+  foreach (list_themes() as $theme) {
+    if ($theme->status) {
+      $active_themes[$theme->name] = $theme->info['name'];
+    }
+  }
+
+  $options['bootstrap'] = array(
+    '#type' => 'vertical_tabs',
+  );
+  $options['minimized'] = array(
+    '#type' => 'fieldset',
+    '#title' => t('Library options'),
+    '#group' => 'bootstrap',
+  );
+  $options['minimized']['options'] = array(
+    '#type' => 'radios',
+    '#title' => t('Choose minimized or non-minimized files.'),
+    '#options' => array(
+      0 => t('Use non-minimized files (development)'),
+      1 => t('Use minimized files (production)'),
+    ),
+    '#default_value' => $settings['minimized']['options'],
+  );
+  $options['visibility'] = array(
+    '#type' => 'fieldset',
+    '#title' => t('Pages visibility'),
+    '#group' => 'bootstrap',
+  );
+  $options['visibility']['visibility'] = array(
+    '#type' => 'radios',
+    '#title' => t('Activate on specific pages'),
+    '#options' => array(
+      0 => t('All pages except those listed'),
+      1 => t('Only the listed pages'),
+    ),
+    '#default_value' => $settings['visibility']['visibility'],
+  );
+  $options['visibility']['pages'] = array(
+    '#type' => 'textarea',
+    '#title' => t('List of pages'),
+    '#default_value' => $settings['visibility']['pages'],
+    '#description' => t("Specify pages by using their paths. Enter one path per line. The '*' character is a wildcard. Example paths are %blog for the blog page and %blog-wildcard for every personal blog. %front is the front page.", array('%blog' => 'blog', '%blog-wildcard' => 'blog/*', '%front' => '<front>')),
+  );
+  $options['theme'] = array(
+    '#type' => 'fieldset',
+    '#title' => t('Themes visibility'),
+    '#group' => 'bootstrap',
+  );
+  $options['theme']['visibility'] = array(
+    '#type' => 'radios',
+    '#title' => t('Activate on specific themes'),
+    '#options' => array(
+      0 => t('All themes except those listed'),
+      1 => t('Only the listed themes'),
+    ),
+    '#default_value' => $settings['theme']['visibility'],
+  );
+  $options['theme']['themes'] = array(
+    '#type' => 'select',
+    '#title' => t('Themes'),
+    '#options' => $active_themes,
+    '#multiple' => TRUE,
+    '#default_value' => array_values(array_filter((array) $settings['theme']['themes'])),
+    '#description' => t('The themes the visibility setting above applies to.'),
+  );
+  $options['files'] = array(
+    '#type' => 'fieldset',
+    '#title' => t('Files'),
+    '#group' => 'bootstrap',
+  );
+  $options['files']['types'] = array(
+    '#type' => 'checkboxes',
+    '#title' => t('Which files to load from the library. Usually both; a theme that compiles Bootstrap into its own CSS needs only the JavaScript.'),
+    '#options' => array(
+      'css' => t('CSS files'),
+      'js' => t('JavaScript files'),
+    ),
+    '#default_value' => array_keys(array_filter($settings['files']['types'])),
+  );
+
+  $options['#tree'] = TRUE;
+  $form['bootstrap_library_settings'] = $options;
+  $form['actions']['#type'] = 'actions';
+  $form['actions']['submit'] = array(
+    '#type' => 'submit',
+    '#value' => t('Save configuration'),
+  );
+  return $form;
+}
+
+/**
+ * Form submission handler for bootstrap_library_settings().
+ */
+function bootstrap_library_settings_submit($form, &$form_state) {
+  $values = $form_state['values']['bootstrap_library_settings'];
+  $config = config('bootstrap_library.settings');
+  $config->set('minimized.options', (int) $values['minimized']['options']);
+  $config->set('visibility.visibility', (int) $values['visibility']['visibility']);
+  $config->set('visibility.pages', $values['visibility']['pages']);
+  $config->set('theme.visibility', (int) $values['theme']['visibility']);
+  $config->set('theme.themes', array_filter((array) $values['theme']['themes']));
+  $config->set('files.types', $values['files']['types']);
+  $config->save();
+  // The library definition depends on these settings.
+  libraries_flush_caches();
+  cache_clear_all('*', 'cache_libraries', TRUE);
+  backdrop_set_message(t('The configuration options have been saved.'));
+}
+
+/**
+ * Implements hook_libraries_info().
+ */
+function bootstrap_library_libraries_info() {
+  $settings = bootstrap_library_settings_get();
+  $min = !empty($settings['minimized']['options']) ? '.min' : '';
+  $types = $settings['files']['types'];
+  $files = _bootstrap_library_get_files(!empty($types['css']), !empty($types['js']), $min);
+  $libraries['bootstrap'] = array(
+    'name' => 'Bootstrap',
+    'vendor url' => 'https://getbootstrap.com/',
+    'download url' => 'https://getbootstrap.com/docs/3.4/getting-started/',
+    'version arguments' => array(
+      'file' => 'js/bootstrap.js',
+      // Bootstrap v3.4.1 (https://getbootstrap.com/)
+      'pattern' => '/Bootstrap\s+v?([0-9\.]+)/',
+      'lines' => 3,
+    ),
+    'files' => $files['files'],
+    'variants' => $files['variants'],
+  );
+  // Use a libraries/bootstrap directory if the site has one (as in D7);
+  // otherwise the copy of Bootstrap 3.4.1 bundled with this module.
+  if (!libraries_get_path('bootstrap')) {
+    $libraries['bootstrap']['library path'] = backdrop_get_path('module', 'bootstrap_library') . '/libraries/bootstrap';
+  }
+  return $libraries;
+}
+
+/**
+ * Checks if the Bootstrap library is installed.
+ *
+ * @return bool
+ *   TRUE if the library was found.
+ */
+function bootstrap_library_installed() {
+  $library = libraries_detect('bootstrap');
+  return $library && !empty($library['installed']);
+}
+
+/**
+ * Loads the Bootstrap library.
+ *
+ * @return bool
+ *   TRUE if the library is loaded.
+ */
+function bootstrap_library_loaded() {
+  $library = libraries_load('bootstrap');
+  return $library && !empty($library['loaded']);
+}
+
+/**
+ * Defines which files need to be loaded.
+ *
+ * @return array
+ *   An array with 'files' and 'variants' keys.
+ */
+function _bootstrap_library_get_files($css = TRUE, $js = TRUE, $min = '') {
+  $files = array();
+  $variants = array();
+  $js_array = array(
+    'js/bootstrap' . $min . '.js',
+  );
+  $css_array = array(
+    'css/bootstrap' . $min . '.css',
+    'css/bootstrap-theme' . $min . '.css',
+  );
+  if ($css) {
+    $variants['css'] = array('files' => array('css' => $css_array));
+    $files['css'] = $css_array;
+  }
+  if ($js) {
+    $variants['js'] = array('files' => array('js' => $js_array));
+    $files['js'] = $js_array;
+  }
+  return array('variants' => $variants, 'files' => $files);
+}

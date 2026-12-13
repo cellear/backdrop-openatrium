@@ -1,0 +1,5 @@
+[OgSessionContextTestCase]
+name = OG session context
+description = The Sessions group context provider remembers the last visited group.
+group = Organic groups context
+file = tests/og_session_context.test

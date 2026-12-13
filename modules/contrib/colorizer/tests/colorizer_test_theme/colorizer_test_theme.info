@@ -1,0 +1,5 @@
+name = Colorizer test theme
+description = Theme with a colorizer.inc and CSS template, for Colorizer tests.
+type = theme
+backdrop = 1.x
+hidden = TRUE

@@ -1,0 +1,157 @@
+<?php
+/**
+ * @file
+ * Tests for the Open Atrium themes (themes/oa_basetheme, themes/oa_theme).
+ */
+
+/**
+ * Enables the OA themes on the openatrium profile and renders pages.
+ */
+class OaThemesTestCase extends BackdropWebTestCase {
+  protected $profile = 'openatrium';
+
+  /**
+   * An administrator.
+   *
+   * @var object
+   */
+  protected $adminUser;
+
+  /**
+   * A published Content Page node.
+   *
+   * @var Node
+   */
+  protected $node;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp() {
+    parent::setUp();
+    theme_enable(array('oa_basetheme', 'oa_theme'));
+    config_set('system.core', 'theme_default', 'oa_theme');
+    backdrop_theme_rebuild();
+    backdrop_flush_all_caches();
+
+    $this->adminUser = $this->backdropCreateUser(array(
+      'access content',
+      'administer themes',
+      'access administration pages',
+      'view the administration theme',
+      'search content',
+    ));
+    $this->node = $this->backdropCreateNode(array(
+      'type' => 'panopoly_page',
+      'title' => 'Open Atrium theme test page',
+      'body' => array(LANGUAGE_NONE => array(array(
+        'value' => '<p>Body text for the theme test.</p>',
+        'format' => 'panopoly_wysiwyg_text',
+      ))),
+      'promote' => 1,
+    ));
+  }
+
+  /**
+   * The themes are enabled, oa_theme is default and uses oa_basetheme.
+   */
+  public function testThemesEnabled() {
+    $themes = list_themes(TRUE);
+    $this->assertTrue(!empty($themes['oa_basetheme']->status), 'oa_basetheme is enabled.');
+    $this->assertTrue(!empty($themes['oa_theme']->status), 'oa_theme is enabled.');
+    $this->assertEqual($themes['oa_theme']->info['base theme'], 'oa_basetheme', 'oa_theme is a subtheme of oa_basetheme.');
+    $this->assertEqual(config_get('system.core', 'theme_default'), 'oa_theme', 'oa_theme is the default theme.');
+  }
+
+  /**
+   * Front page and a node page render with the theme, without errors.
+   */
+  public function testPagesRender() {
+    foreach (array('<front>' => 'front page', 'node/' . $this->node->nid => 'node page') as $path => $label) {
+      foreach (array(FALSE, TRUE) as $logged_in) {
+        if ($logged_in) {
+          $this->backdropLogin($this->adminUser);
+        }
+        $this->backdropGet($path);
+        $who = $logged_in ? 'admin' : 'anonymous';
+        $this->assertResponse(200, "The $label returns 200 ($who).");
+        $this->assertRaw('themes/oa_basetheme/assets/css/oa_basetheme.style.css', "The $label loads the base theme CSS ($who).");
+        $this->assertRaw('themes/oa_theme/assets/css/oa_theme.style.css', "The $label loads the subtheme CSS ($who).");
+        $this->assertRaw('themes/oa_basetheme/assets/vendor/bootstrap/bootstrap.min.js', "The $label loads Bootstrap JS ($who).");
+        $this->assertRaw('themes/oa_theme/js/oa_theme.script.js', "The $label loads the subtheme JS ($who).");
+        $this->assertTrue($this->xpath('//header//div[@id="navigation" and contains(@class, "oa-header-navbar")]'), "The $label has the OA navbar ($who).");
+        // Without the colorizer module the theme applies its default scheme
+        // (Atrium green toolbar).
+        $this->assertRaw('#4DAD4A', "The $label has the default color scheme ($who).");
+        $this->assertNoRaw('@toolbartext', "No unreplaced colorizer placeholders ($who).");
+        if ($logged_in) {
+          $this->backdropLogout();
+        }
+      }
+    }
+
+    $this->backdropGet('node/' . $this->node->nid);
+    $this->assertText('Body text for the theme test.', 'The node body is shown.');
+    $this->assertTrue($this->xpath('//body[contains(@class, "node-type-panopoly-page")]'), 'Backdrop body classes are kept.');
+  }
+
+  /**
+   * Forms get Bootstrap 3 markup and status messages are Bootstrap alerts.
+   *
+   * Uses the search form in the header: user/login is shown in the admin
+   * theme on this profile.
+   */
+  public function testBootstrapMarkup() {
+    $this->backdropLogin($this->adminUser);
+    $this->backdropGet('node/' . $this->node->nid);
+    $this->assertTrue($this->xpath('//input[@id="edit-keys" and contains(@class, "form-control")]'), 'Search inputs have form-control.');
+    $this->assertTrue($this->xpath('//div[contains(@class, "form-item-keys") and contains(@class, "form-group")]'), 'Form items have form-group.');
+    $this->assertTrue($this->xpath('//form[@id="search-form" and @role="form"]'), 'Forms have role=form.');
+    $this->assertTrue($this->xpath('//input[@id="edit-submit" and contains(@class, "btn") and contains(@class, "btn-default")]'), 'Buttons are Bootstrap buttons.');
+
+    // An empty search shows an error message.
+    $this->backdropPost(NULL, array('keys' => ''), t('Search'));
+    $this->assertTrue($this->xpath('//div[contains(@class, "messages") and contains(@class, "error") and contains(@class, "alert-danger")]'), 'Error messages are Bootstrap danger alerts.');
+  }
+
+  /**
+   * The themes' Panels plugin directories are registered with CTools, and the
+   * Panels layouts OA uses (Radix) render under the theme.
+   */
+  public function testPanelsRegistration() {
+    // ctools_plugin_get_directories() reads these .info keys for enabled
+    // themes. (It caches the theme list in a plain static, filled before the
+    // themes were enabled in setUp(), so it can't be asked directly here.)
+    $themes = list_themes(TRUE);
+    foreach (array('layouts', 'styles') as $type) {
+      foreach (array('oa_basetheme', 'oa_theme') as $theme) {
+        $dir = isset($themes[$theme]->info['plugins']['panels'][$type]) ? $themes[$theme]->info['plugins']['panels'][$type] : NULL;
+        $this->assertEqual($dir, 'panels/' . $type, "$theme declares a Panels $type directory.");
+        $this->assertTrue(is_dir(backdrop_get_path('theme', $theme) . '/panels/' . $type), "$theme has its panels/$type directory.");
+      }
+    }
+
+    ctools_include('plugins', 'panels');
+    $layouts = panels_get_layouts();
+    $this->assertTrue(isset($layouts['radix_bryant']), 'Radix layouts are registered with Panels.');
+
+    // Content Page nodes are panelized with a Radix layout; the theme adds
+    // the layout and its regions as body classes.
+    $this->backdropGet('node/' . $this->node->nid);
+    $this->assertTrue($this->xpath('//body[contains(@class, "panel-layout-radix_")]'), 'The panelized node page has a panel-layout body class.');
+  }
+
+  /**
+   * The subtheme's settings page loads and saves the copyright setting.
+   */
+  public function testThemeSettings() {
+    $this->backdropLogin($this->adminUser);
+    $this->backdropGet('admin/appearance/settings/oa_theme');
+    $this->assertResponse(200);
+    $this->assertFieldByName('copyright[value]', NULL, 'The copyright setting is on the theme settings form.');
+    $this->backdropPost(NULL, array('copyright[value]' => 'Copyright test text'), t('Save theme settings'));
+    $copyright = theme_get_setting('copyright', 'oa_theme');
+    $this->assertEqual($copyright['value'], 'Copyright test text', 'The copyright setting is saved.');
+  }
+
+}
