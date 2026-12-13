@@ -518,6 +518,9 @@ function oa_related_settings_submit($form, &$form_state) {
   }
   $config->save();
   oa_related_sync_instances();
+  if (function_exists('oa_comment_sync_related_instances')) {
+    oa_comment_sync_related_instances();
+  }
 }
 
 /**
