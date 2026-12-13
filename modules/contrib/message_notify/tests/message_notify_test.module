@@ -1,0 +1,24 @@
+<?php
+
+/**
+ * @file
+ * Test module for Message notify.
+ */
+
+/**
+ * Implements hook_ctools_plugin_directory().
+ */
+function message_notify_test_ctools_plugin_directory($module, $plugin) {
+  if ($module == 'message_notify') {
+    return 'plugins/' . $plugin;
+  }
+}
+
+/**
+ * Implements hook_autoload_info().
+ */
+function message_notify_test_autoload_info() {
+  return array(
+    'MessageNotifierTest' => 'plugins/notifier/MessageNotifierTest.class.php',
+  );
+}

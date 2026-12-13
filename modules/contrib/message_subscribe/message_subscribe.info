@@ -1,0 +1,12 @@
+name = Message subscribe
+description = Subscribe API for the Message and Message notify modules.
+package = Message
+type = module
+backdrop = 1.x
+configure = admin/config/system/message-subscribe
+dependencies[] = ctools
+dependencies[] = flag
+dependencies[] = message
+dependencies[] = message_notify
+
+version = 1.x-1.0-rc2

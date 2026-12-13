@@ -1,0 +1,273 @@
+<?php
+/**
+ * @file
+ * Code for the  message subscribe email feature.
+ */
+
+/**
+ * Returns whether the user opted in to email for new subscriptions.
+ *
+ * Reads the "message_subscribe_email" user field (D7 used
+ * entity_metadata_wrapper()). An account without a value gets the field's
+ * default, which is "Email".
+ */
+function message_subscribe_email_user_wants_email($account) {
+  if (!isset($account->message_subscribe_email) && !empty($account->uid)) {
+    $account = user_load($account->uid);
+  }
+  $items = field_get_items('user', $account, 'message_subscribe_email');
+  if ($items === FALSE) {
+    $instance = field_info_instance('user', 'message_subscribe_email', 'user');
+    return !empty($instance['default_value'][0]['value']);
+  }
+  return !empty($items[0]['value']);
+}
+
+/**
+ * Implements hook_flag_access().
+ */
+function message_subscribe_email_flag_access($flag, $content_id, $action, $account) {
+  if (strpos($flag->name, 'email_') === 0) {
+
+    $entity_type = $flag->entity_type;
+
+    // Get the other flags on that same content.
+    $user_flags = flag_get_user_flags($entity_type, $content_id, $account->uid);
+
+    $name = str_replace('email_', '', $flag->name);
+    $prefix = message_subscribe_flag_prefix();
+    // Disable access to the flag when the subscribe flag is unflagged, but
+    // allow unflagging.
+    return $action == 'unflag' || !empty($user_flags[$prefix . $name]);
+  }
+}
+
+/**
+ * Implements hook_flag_flag().
+ */
+function message_subscribe_email_flag_flag($flag, $entity_id, $account, $flagging) {
+  message_subscribe_email_flag('flag', $flag, $entity_id, $account);
+}
+
+/**
+ * Implements hook_flag_unflag().
+ */
+function message_subscribe_email_flag_unflag($flag, $entity_id, $account, $flagging) {
+  message_subscribe_email_flag('unflag', $flag, $entity_id, $account);
+}
+
+/**
+ * When flagging subscription flags, check if user wants email notifications
+ * and flag the user for emails accordingly.
+ *
+ * @param $op
+ *  The operation being performed: one of 'flag' or 'unflag'.
+ * @param $flag
+ *  The flag object.
+ * @param $entity_id
+ *  The id of the entity the flag is on.
+ * @param $account
+ *  The user account performing the action.
+ * @param $flagging_id
+ *  The flagging entity.
+ */
+function message_subscribe_email_flag($action, $flag, $content_id, $account) {
+  $prefix = message_subscribe_flag_prefix();
+  if (strpos($flag->name, $prefix) === 0) {
+    // The flag is a subscription flag.
+    if (message_subscribe_email_user_wants_email($account) || $action == 'unflag') {
+      // User wants to use email for the subscription.
+      // Flag or unflag user for emailing according to action taken.
+      $name = str_replace($prefix, '', $flag->name);
+      flag($action, 'email_' . $name, $content_id, $account);
+    }
+  }
+}
+
+/**
+ * Get Email subscribe related flags ids.
+ *
+ * Return Flag ids realted to email subscriptions.
+ *
+ * The flag name should start with "email_".
+ *
+ * @param $content_type
+ *   Optional. The type of content for which to load the flags. Usually 'node'.
+ * @param $content_subtype
+ *   Optional. The node type for which to load the flags.
+ * @param $account
+ *   Optional. The user accont to filter available flags. If not set, all
+ *   flags for will this node will be returned.
+ * @param $reset
+ *   Optional. Reset the internal query cache.
+ *
+ * @return $flags
+ *   An array of the structure [flag_name] = flag_object.
+ *
+ * @see flag_get_flags()
+ */
+function message_subscribe_email_flag_get_flags($content_type = NULL, $content_subtype = NULL, $account = NULL, $reset = FALSE) {
+  if ($reset) {
+    backdrop_static_reset('flag_get_flags');
+  }
+  $flags = flag_get_flags($content_type, $content_subtype, $account);
+  $email_flags = array();
+  foreach ($flags as $flag_name => $flag) {
+    // Check that the flag is using name convention.
+    if (strpos($flag_name, 'email') === 0) {
+      $email_flags[$flag_name] = $flag;
+    }
+  }
+
+  return $email_flags;
+}
+
+/**
+ * Implements hook_message_subscribe_get_subscribers_alter().
+ *
+ * Filters out subscribes to show only email subscribers.
+ */
+function message_subscribe_email_message_subscribe_get_subscribers_alter(&$uids, $values) {
+  if (empty($uids)) {
+    // Nobody is subscribed to the content.
+    return;
+  }
+
+  if (!$flags = message_subscribe_email_flag_get_flags()) {
+    // No subscribe email related flags.
+    return;
+  }
+
+  $query = db_select('flagging', 'f');
+  $result = $query->fields('f', array('uid'))
+    ->condition('flag_name', array_keys($flags), 'IN')
+    ->condition('uid', array_keys($uids), 'IN')
+    ->groupBy('uid')
+    ->execute()
+    ->fetchAll();
+
+  foreach ($result as $row) {
+    // Add 'email' to the list of notifiers.
+    $uids[$row->uid]['notifiers']['email'] = 'email';
+  }
+}
+
+
+/**
+ * Implements hook_flag_default_flags().
+ */
+function message_subscribe_email_flag_default_flags() {
+  $flags = array();
+  // Exported flag: "Email node".
+  $flags['email_node'] = array(
+    'entity_type' => 'node',
+    'title' => 'Email content',
+    'global' => '0',
+    'types' => array(),
+    'flag_short' => 'Send Email',
+    'flag_long' => '',
+    'flag_message' => '',
+    'unflag_short' => 'Don\'t send Email',
+    'unflag_long' => '',
+    'unflag_message' => '',
+    'unflag_denied_text' => '',
+    'link_type' => 'toggle',
+    'weight' => 0,
+    'show_on_form' => 0,
+    'access_author' => '',
+    'show_in_links' => array(),
+    'show_contextual_link' => 0,
+    'i18n' => 0,
+    'module' => 'message_subscribe_email',
+    'locked' => array(
+      0 => 'name',
+    ),
+    'api_version' => 3,
+    'status' => FALSE,
+  );
+  // Exported flag: "Email term".
+  $flags['email_term'] = array(
+    'entity_type' => 'taxonomy_term',
+    'title' => 'Email term',
+    'global' => '0',
+    'types' => array(),
+    'flag_short' => 'Send Email',
+    'flag_long' => '',
+    'flag_message' => '',
+    'unflag_short' => 'Don\'t send Email',
+    'unflag_long' => '',
+    'unflag_message' => '',
+    'unflag_denied_text' => '',
+    'link_type' => 'toggle',
+    'weight' => 0,
+    'show_in_links' => array('full'),
+    'show_on_form' => 0,
+    'access_author' => '',
+    'module' => 'message_subscribe_email',
+    'locked' => array(
+      0 => 'name',
+    ),
+    'api_version' => 3,
+    'status' => FALSE,
+  );
+  // Exported flag: "Email user".
+  $flags['email_user'] = array(
+    'entity_type' => 'user',
+    'title' => 'Email user',
+    'global' => '0',
+    'types' => array(),
+    'flag_short' => 'Send Email',
+    'flag_long' => '',
+    'flag_message' => '',
+    'unflag_short' => 'Don\'t send Email',
+    'unflag_long' => '',
+    'unflag_message' => '',
+    'unflag_denied_text' => '',
+    'link_type' => 'toggle',
+    'weight' => 0,
+    'show_on_form' => 0,
+    'access_author' => '',
+    'show_on_profile' => FALSE,
+    'access_uid' => '',
+    'module' => 'message_subscribe_email',
+    'locked' => array(
+      0 => 'name',
+    ),
+    'api_version' => 3,
+    'status' => FALSE,
+  );
+
+
+  if (module_exists('og')) {
+    // Exported flag: "Email groups".
+    $flags['email_og'] = array(
+      'entity_type' => 'node',
+      'title' => 'Email groups',
+      'global' => '0',
+      'types' => array(),
+      'flag_short' => 'Send Email',
+      'flag_long' => '',
+      'flag_message' => 'You will now recieve emails about this item.',
+      'unflag_short' => 'Don\'t send Email',
+      'unflag_long' => '',
+      'unflag_message' => 'You will no longer recieve emails about this item.',
+      'unflag_denied_text' => '',
+      'link_type' => 'toggle',
+      'weight' => 0,
+      'show_on_form' => 0,
+      'access_author' => '',
+      'show_in_links' => array('full', 'teaser'),
+      'show_contextual_link' => 0,
+      'i18n' => 0,
+      'module' => 'message_subscribe_email',
+      'locked' => array(
+        0 => 'name',
+      ),
+      'api_version' => 3,
+      'status' => FALSE,
+    );
+  }
+
+  return $flags;
+
+}

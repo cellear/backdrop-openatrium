@@ -1,0 +1,11 @@
+[MessageDigestBaseTestCase]
+name = Message digest unit testing
+description = Unit tests for the Message Digest module
+group = Message digest
+file = tests/message_digest.test
+
+[MessageDigestCronTestCase]
+name = Message digest delivery
+description = Digest notifiers store messages and cron sends them as one email per user and group.
+group = Message digest
+file = tests/message_digest.test

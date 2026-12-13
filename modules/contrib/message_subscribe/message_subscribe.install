@@ -1,0 +1,46 @@
+<?php
+
+/**
+ * @file
+ * Install, update, and uninstall functions for the message_subscribe module.
+ */
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function message_subscribe_update_last_removed() {
+  return 7000;
+}
+
+/**
+ * Move Message subscribe settings from variables to config.
+ */
+function message_subscribe_update_1000() {
+  $config = config('message_subscribe.settings');
+  $map = array(
+    'message_subscribe_default_notifiers' => 'default_notifiers',
+    'message_subscribe_notify_own_actions' => 'notify_own_actions',
+    'message_subscribe_flag_prefix' => 'flag_prefix',
+    'message_subscribe_use_queue' => 'use_queue',
+  );
+  foreach ($map as $variable => $key) {
+    $value = update_variable_get($variable, NULL);
+    if (isset($value)) {
+      $config->set($key, $value);
+    }
+    update_variable_del($variable);
+  }
+
+  // Per-flag View settings were variables named "message_<flag name>".
+  $prefix = $config->get('flag_prefix');
+  $prefix = ($prefix ? $prefix : 'subscribe') . '_';
+  $flag_views = (array) $config->get('flag_views');
+  $result = db_query("SELECT name, value FROM {variable} WHERE name LIKE :name", array(':name' => db_like('message_' . $prefix) . '%'));
+  foreach ($result as $row) {
+    $flag_name = substr($row->name, strlen('message_'));
+    $flag_views[$flag_name] = unserialize($row->value);
+    update_variable_del($row->name);
+  }
+  $config->set('flag_views', $flag_views);
+  $config->save();
+}

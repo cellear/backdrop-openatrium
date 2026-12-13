@@ -1,0 +1,10 @@
+{
+    "_config_name": "message_subscribe.settings",
+    "default_notifiers": {
+        "email": "email"
+    },
+    "notify_own_actions": false,
+    "flag_prefix": "subscribe",
+    "use_queue": false,
+    "flag_views": {}
+}

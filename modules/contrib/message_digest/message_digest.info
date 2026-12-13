@@ -1,0 +1,8 @@
+name = Message Digest
+description = Daily or weekly digest emails for the Message module
+package = Message
+type = module
+backdrop = 1.x
+dependencies[] = message_notify
+
+version = 1.x-1.0
