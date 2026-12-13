@@ -1,0 +1,17 @@
+name = Open Atrium Clone
+description = Allows cloning of spaces, sections, and content in Open Atrium.
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.13.0-dev
+
+; Drupal 7 dependencies mapped to Backdrop: clone is the node_clone project
+; (modules/contrib/node_clone); features and strongarm are replaced by config/
+; and hook_install(); list is core.
+dependencies[] = clone
+dependencies[] = conditional_fields
+dependencies[] = entityreference
+dependencies[] = list
+dependencies[] = oa_core
+dependencies[] = oa_buttons
+dependencies[] = og

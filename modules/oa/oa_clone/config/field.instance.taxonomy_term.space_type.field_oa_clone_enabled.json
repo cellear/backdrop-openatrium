@@ -1,0 +1,41 @@
+{
+    "_config_name": "field.instance.taxonomy_term.space_type.field_oa_clone_enabled",
+    "bundle": "space_type",
+    "default_value": [
+        {
+            "value": 0
+        }
+    ],
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "inline",
+            "module": "list",
+            "settings": [],
+            "type": "list_default",
+            "weight": 3
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "taxonomy_term",
+    "field_name": "field_oa_clone_enabled",
+    "label": "Type",
+    "required": 1,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "options",
+        "settings": [],
+        "type": "options_buttons",
+        "weight": 3
+    },
+    "default_value_function": null
+}

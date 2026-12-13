@@ -1,0 +1,11 @@
+[oa_subspacesPermission]
+name = OA Subspace Permission test
+description = Test that can permissions are correct
+group = OA - Subspaces
+file = tests/oa_subspacesPermission.test
+
+[oa_subspacesSectionAccess]
+name = OA Subspace Section Permission test
+description = Test that can access sections correctly
+group = OA - Subspaces
+file = tests/oa_subspacesSectionAccess.test

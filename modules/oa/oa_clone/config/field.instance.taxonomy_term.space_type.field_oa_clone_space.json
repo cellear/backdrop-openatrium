@@ -1,0 +1,49 @@
+{
+    "_config_name": "field.instance.taxonomy_term.space_type.field_oa_clone_space",
+    "bundle": "space_type",
+    "default_value": null,
+    "deleted": 0,
+    "description": "Rather than specifying a layout and node types, insteady you can specify a Space to clone.",
+    "display": {
+        "default": {
+            "label": "inline",
+            "module": "entityreference",
+            "settings": {
+                "link": 1,
+                "bypass_access": false
+            },
+            "type": "entityreference_label",
+            "weight": 2
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "taxonomy_term",
+    "field_name": "field_oa_clone_space",
+    "label": "Space to clone",
+    "required": 0,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "entityreference",
+        "settings": {
+            "match_operator": "CONTAINS",
+            "path": "",
+            "references_dialog_add": 0,
+            "references_dialog_edit": 0,
+            "references_dialog_search": 0,
+            "references_dialog_search_view": "",
+            "size": 60,
+            "hide_ids": false
+        },
+        "type": "entityreference_autocomplete",
+        "weight": 3
+    },
+    "default_value_function": null
+}
