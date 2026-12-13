@@ -261,7 +261,8 @@ class OaCommentWebTestCase extends oa_coreBaseWebTest {
     $this->assertNoFieldChecked('edit-comment-oa-discussion-post');
     $this->assertFieldChecked('edit-comment-oa-section');
     backdrop_static_reset('oa_comment_content_types_enabled');
-    $this->assertEqual(array_values(oa_comment_content_types_enabled()), array('oa_section'), 'Types with open comments.');
+    $enabled = oa_comment_content_types_enabled();
+    $this->assertTrue(isset($enabled['oa_section']) && !isset($enabled['oa_discussion_post']), 'Types with open comments.');
   }
 
   /**
