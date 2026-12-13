@@ -83,7 +83,7 @@ class FeedsMapperDateTestCase extends FeedsMapperTestCase {
     $this->backdropPost('admin/structure/feeds/daterss/settings/FeedsFileFetcher', $edit, 'Save');
 
     // Import CSV file.
-    $this->importFile('daterss', $this->absolutePath() . '/tests/feeds/googlenewstz.rss2');
+    $this->importFile('daterss', $this->absolutePath() . '/tests/resources/googlenewstz.rss2');
     $this->assertText('Created 6 nodes');
 
     // Check the imported nodes.
@@ -198,7 +198,7 @@ class FeedsMapperDateTestCase extends FeedsMapperTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content_date.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content_date.csv');
     $this->assertText('Created 3 nodes');
 
     // Check the imported nodes.
@@ -319,7 +319,7 @@ class FeedsMapperDateTestCase extends FeedsMapperTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content_date.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content_date.csv');
     $this->assertText('Created 3 nodes');
 
     // Check the imported nodes.
@@ -344,7 +344,7 @@ class FeedsMapperDateTestCase extends FeedsMapperTestCase {
     }
 
     // Import CSV file with empty values.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content_empty.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content_empty.csv');
     $this->assertText('Updated 2 nodes');
 
     // Check if all values were cleared out for both nodes.
@@ -363,7 +363,7 @@ class FeedsMapperDateTestCase extends FeedsMapperTestCase {
     }
 
     // Re-import the first file again and check if the values returned.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content_date.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content_date.csv');
     $this->assertText('Updated 2 nodes');
     for ($i = 1; $i <= 2; $i++) {
       $this->backdropGet("node/$i/edit");
@@ -376,7 +376,7 @@ class FeedsMapperDateTestCase extends FeedsMapperTestCase {
     }
 
     // Import CSV file with non-existent values.
-    $this->importFile('csv', $this->absolutePath() . '/tests/feeds/content_non_existent.csv');
+    $this->importFile('csv', $this->absolutePath() . '/tests/resources/content_non_existent.csv');
     $this->assertText('Updated 2 nodes');
 
     // Check if all values were cleared out for node 1.

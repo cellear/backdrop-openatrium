@@ -46,7 +46,7 @@ class FeedsTokenTest extends FeedsWebTestCase {
   public function testFeedsTokens() {
     // Import a RSS feed.
     $edit = array(
-      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed.rss2',
+      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed.rss2',
       'title' => 'RSS Feed title',
     );
     $this->backdropPost('node/add/page', $edit, 'Save');
@@ -81,7 +81,7 @@ class FeedsTokenTest extends FeedsWebTestCase {
   public function testPerformance() {
     // Import a RSS feed.
     $edit = array(
-      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed.rss2',
+      'feeds[FeedsHTTPFetcher][source]' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed.rss2',
     );
     $this->backdropPost('node/add/page', $edit, 'Save');
 

@@ -43,7 +43,7 @@ class FeedsSourceTest extends FeedsWebTestCase {
     // First source import.
     $source->addConfig(array(
       'FeedsHTTPFetcher' => array(
-        'source' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/content.csv',
+        'source' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/content.csv',
       ),
     ));
 
@@ -56,7 +56,7 @@ class FeedsSourceTest extends FeedsWebTestCase {
     // Set second source file.
     $source->addConfig(array(
       'FeedsHTTPFetcher' => array(
-        'source' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/many_nodes_ordered.csv',
+        'source' => $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/many_nodes_ordered.csv',
       ),
     ));
 
