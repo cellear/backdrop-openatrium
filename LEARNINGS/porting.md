@@ -321,3 +321,19 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   node types may not reach `hook_node_type_insert()`), and idempotently.
 - 2026-12-13 (command_buttons): core link instances need
   `settings.attributes.configurable_class` or link.module warns on every form.
+- 2026-12-13 (oa_wiki): Backdrop's `SelectQuery::$alterMetaData` is
+  protected; D7 `hook_query_TAG_alter()` code reading
+  `$query->alterMetaData[...]` fatals. Use `$query->getMetaData('...')`
+  (oa_sections' entityreference alter, hit by any form with oa_section_ref).
+- 2026-12-13 (oa_wiki): node types shipped as `config/node.type.*.json` fire
+  neither `hook_node_type_insert()` nor `hook_node_info()`, so D7 code that
+  reacts to new types that way (oa_adminrole's member "own" OG permissions)
+  skipped them, and members got no save_draft "Publish" button. oa_adminrole
+  now also reads the module's config/ in `hook_modules_installed()`.
+- 2026-12-13 (oa_wiki): Backdrop's `entity_uri()` calls the entity class's
+  `uri()`; a per-bundle `'uri callback'` from `hook_entity_info_alter()` is
+  ignored (only entity tokens look at it).
+- 2026-12-13 (oa_wiki): Converting Features field instance exports: run
+  `field_create_instance()` with the D7 arrays on a bootstrapped Backdrop
+  site that has the node type, then dump `config('field.instance.node.<type>.<field>')`
+  with `_config_name` added. Defaults come out normalized.
