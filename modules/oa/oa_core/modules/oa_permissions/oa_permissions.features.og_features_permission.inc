@@ -5,7 +5,8 @@
  */
 
 /**
- * Implements hook_og_features_default_permissions().
+ * Exported OG permissions (D7 hook_og_features_default_permissions()).
+ * Applied by oa_permissions_apply().
  */
 function oa_permissions_og_features_default_permissions() {
   $permissions = array();

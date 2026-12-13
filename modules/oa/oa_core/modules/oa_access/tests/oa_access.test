@@ -7,45 +7,55 @@
 /**
  * Parent class for access control tests.
  *
- * For the time being, these tests only run with SimpleTestCloneTestCase,
- * however, it'd be great to get them working with DrupalWebTestCase just
- * to say we did. :-) SimpleTestCloneTestCase is much, much faster.
+ * D7 used SimpleTestCloneTestCase (simpletest_clone) to copy an installed
+ * site; Backdrop installs the openatrium profile for each test.
  */
-//abstract class OpenAtriumAccessBaseTestCase extends DrupalWebTestCase {
-abstract class OpenAtriumAccessBaseTestCase extends SimpleTestCloneTestCase {
-  // The 'standard' profile defines an 'administrator' role which conflicts
-  // with panopoly_core's 'administrator' role.
-  // TODO: This is ignored by SimpleTestCloneTestCase...
-  protected $profile = 'testing';
+abstract class OpenAtriumAccessBaseTestCase extends BackdropWebTestCase {
+  protected $profile = 'openatrium';
+
+  /**
+   * Whether oa_teams is available (it is ported by a separate task).
+   */
+  protected $teamsAvailable = FALSE;
 
   public function setUp($modules = array()) {
-    // TODO: This is how it should look for DrupalWebTestCase!
-    //
-    //parent::setUp(array_merge(array(
-    //  // Without oa_sections, we'll get a Table 'field_data_field_oa_user_ref'
-    //  // doesn't exist error. Although, we don't actually use Sections here. :-)
-    //  'oa_sections',
-    //  'oa_teams',
-    //  'oa_access',
-    //), $modules));
-
-    // However, since we're using SimpleTestCloneTestCase, we need to use this
-    // instead.
     parent::setUp();
+    // oa_teams provides the Team content type; tests that need it are skipped
+    // until it is ported.
+    $module_data = system_rebuild_module_data();
+    if (isset($module_data['oa_teams'])) {
+      $modules[] = 'oa_teams';
+      $this->teamsAvailable = TRUE;
+    }
     module_enable($modules);
+    $this->resetAll();
 
     // Since we're not enabling oa_home, we need to make sure the front page
-    // exists, or $this->drupalLogin() will fail from the 404.
-    variable_set('site_frontpage', 'user');
+    // exists, or $this->backdropLogin() will fail from the 404.
+    config_set('system.core', 'site_frontpage', 'user');
 
     // Flush all static caches.
-    drupal_static_reset();
+    backdrop_static_reset();
+  }
+
+  /**
+   * Skips the calling test when oa_teams isn't available.
+   *
+   * @return bool
+   *   TRUE if the test can run.
+   */
+  protected function requireTeams() {
+    if (!$this->teamsAvailable) {
+      $this->pass('Skipped: needs oa_teams, which is not ported yet.');
+      return FALSE;
+    }
+    return TRUE;
   }
 
   /**
    * Creates a node with an optional Space or Section.
    *
-   * Replaces $this->drupalCreateNode() inside this test class.
+   * Replaces $this->backdropCreateNode() inside this test class.
    *
    * @param array $info
    *   An associative array with information about the node which will
@@ -60,7 +70,7 @@ abstract class OpenAtriumAccessBaseTestCase extends SimpleTestCloneTestCase {
    * @return object
    *   The Drupal node object that was created.
    *
-   * @see DrupalWebTestCase::drupalCreateNode()
+   * @see DrupalWebTestCase::backdropCreateNode()
    */
   protected function oaCreateNode($info, $space = NULL, $section = NULL) {
     if ($space) {
@@ -69,13 +79,13 @@ abstract class OpenAtriumAccessBaseTestCase extends SimpleTestCloneTestCase {
     if ($section) {
       $info['oa_section_ref'][LANGUAGE_NONE][0]['target_id'] = $section->nid;
     }
-    return $this->drupalCreateNode($info);
+    return $this->backdropCreateNode($info);
   }
 
   /**
    * Create a user with an optional Space.
    *
-   * Replaces $this->drupalCreateUser() inside this test class.
+   * Replaces $this->backdropCreateUser() inside this test class.
    *
    * @param array $permissions
    *   An array containing all the permissions this user should have.
@@ -86,10 +96,10 @@ abstract class OpenAtriumAccessBaseTestCase extends SimpleTestCloneTestCase {
    * @return object
    *   The Drupal user object that was created.
    *
-   * @see DrupalWebTestCase::drupalCreateUser()
+   * @see DrupalWebTestCase::backdropCreateUser()
    */
   protected function oaCreateUser($permissions, $space = NULL) {
-    $account = $this->drupalCreateUser($permissions);
+    $account = $this->backdropCreateUser($permissions);
 
     if ($space) {
       og_group('node', $space->nid, array(
@@ -177,7 +187,7 @@ abstract class OpenAtriumAccessBaseTestCase extends SimpleTestCloneTestCase {
   /**
    * Post to a Group/Team permisisons page with a set of values.
    *
-   * You're expected to use $this->drupalGet() to load the admin page before
+   * You're expected to use $this->backdropGet() to load the admin page before
    * calling this function to submit.
    *
    * After posting to the admin form, it will verify that the permissions
@@ -195,7 +205,7 @@ abstract class OpenAtriumAccessBaseTestCase extends SimpleTestCloneTestCase {
         $edit["permissions[{$module}][{$name}][groups][]"] = $groups;
       }
     }
-    $this->drupalPost(NULL, $edit, t('Save permissions'));
+    $this->backdropPost(NULL, $edit, t('Save permissions'));
 
     // Verify that the settinsg 'stuck'.
     foreach ($values as $module => $permissions) {
@@ -314,7 +324,7 @@ class OpenAtriumAccessTestCase extends OpenAtriumAccessBaseTestCase {
     );
   }
 
-  public function setUp() {
+  public function setUp($modules = array()) {
     parent::setUp(array(
       'oa_access_test',
     ));
@@ -391,7 +401,7 @@ class OpenAtriumAccessTestCase extends OpenAtriumAccessBaseTestCase {
   public function testUserGroups() {
     // Create an admin user and login.
     $account = $this->oaCreateUser(array('create oa_space content'));
-    $this->drupalLogin($account);
+    $this->backdropLogin($account);
 
     $group_a = $this->oaCreateGroupWithUser(array('title' => 'Group A'), array('access content'));
     $group_b = $this->oaCreateGroupWithUser(array('title' => 'Group B'), array('access content'));
@@ -420,9 +430,12 @@ class OpenAtriumAccessTestCase extends OpenAtriumAccessBaseTestCase {
   }
 
   public function testUserTeams() {
+    if (!$this->requireTeams()) {
+      return;
+    }
     // Create an admin user and login.
     $account = $this->oaCreateUser(array('create oa_space content'));
-    $this->drupalLogin($account);
+    $this->backdropLogin($account);
 
     // Create a Space that all our users are going to belong to.
     $space1 = $this->oaCreateNode(array(
@@ -485,7 +498,7 @@ class OpenAtriumAccessTestCase extends OpenAtriumAccessBaseTestCase {
 
     // Now, clear the static cache on 'oa_access_get_group_permissions' and
     // try it again - this will pull from the database.
-    drupal_static_reset('oa_access_get_group_permissions');
+    backdrop_static_reset('oa_access_get_group_permissions');
     $this->assertEqual(oa_access_get_group_permissions(array_keys($group_permissions)), $group_permissions);
   }
 
@@ -543,16 +556,19 @@ class OpenAtriumAccessTestCase extends OpenAtriumAccessBaseTestCase {
         'oa_access_test' => array('permission with all option for oa_access_test'),
       ),
     ));
-    drupal_static_reset('oa_access');
+    backdrop_static_reset('oa_access');
     $this->assertTrue(oa_access(NULL, 'permission with all option for oa_access_test', $not_in_group));
     $this->assertTrue(oa_access(NULL, 'permission with all option for oa_access_test', $group_a['user']));
     $this->assertTrue(oa_access(NULL, 'permission with all option for oa_access_test', $group_b['user']));
   }
 
   public function testTeamAccess() {
+    if (!$this->requireTeams()) {
+      return;
+    }
     // Create an admin user and login.
     $account = $this->oaCreateUser(array('create oa_space content'));
-    $this->drupalLogin($account);
+    $this->backdropLogin($account);
 
     // Create a Space that all our users are going to belong to.
     $space1 = $this->oaCreateNode(array(
@@ -617,7 +633,7 @@ class OpenAtriumAccessTestCase extends OpenAtriumAccessBaseTestCase {
         'oa_access_test' => array('permission with all option for oa_access_test'),
       ),
     ));
-    drupal_static_reset('oa_access');
+    backdrop_static_reset('oa_access');
     $this->assertTrue(oa_access($space1, 'permission with all option for oa_access_test', $not_in_team));
     $this->assertFalse(oa_access($space1, 'permission with all option for oa_access_test', $not_in_group));
     $this->assertTrue(oa_access($space1, 'permission with all option for oa_access_test', $team_a['user']));
@@ -625,9 +641,12 @@ class OpenAtriumAccessTestCase extends OpenAtriumAccessBaseTestCase {
   }
 
   public function testTeamOverride() {
+    if (!$this->requireTeams()) {
+      return;
+    }
     // Create an admin user and login.
     $account = $this->oaCreateUser(array('create oa_space content'));
-    $this->drupalLogin($account);
+    $this->backdropLogin($account);
 
     // Create a Space that all our users are going to belong to.
     $space1 = $this->oaCreateNode(array(
@@ -669,13 +688,13 @@ class OpenAtriumAccessTestCase extends OpenAtriumAccessBaseTestCase {
   public function testGroupAdminPage() {
     // Create an admin user and login.
     $account = $this->oaCreateUser(array('administer oa_access permissions'));
-    $this->drupalLogin($account);
+    $this->backdropLogin($account);
 
     $group_a = $this->oaCreateGroupWithUser(array('title' => 'Group A'), array('access content'));
     $group_b = $this->oaCreateGroupWithUser(array('title' => 'Group B'), array('access content'));
 
     // Configure Group A with both permissions, but Group B only with one.
-    $this->drupalGet(OA_ACCESS_GROUP_ADMIN_PATH);
+    $this->backdropGet(OA_ACCESS_GROUP_ADMIN_PATH);
     $this->assertText(t('Used to test Group-only permissions'));
     $this->assertNoText(t('Used to test Team-only permissions'));
     $this->assertText(t('All site users'));
@@ -703,9 +722,12 @@ class OpenAtriumAccessTestCase extends OpenAtriumAccessBaseTestCase {
   }
 
   public function testTeamAdminPage() {
+    if (!$this->requireTeams()) {
+      return;
+    }
     // Create an admin user and login.
     $account = $this->oaCreateUser(array('administer oa_access permissions'));
-    $this->drupalLogin($account);
+    $this->backdropLogin($account);
 
     // Create a Space that all our users are going to belong to.
     $space1 = $this->oaCreateNode(array(
@@ -721,7 +743,7 @@ class OpenAtriumAccessTestCase extends OpenAtriumAccessBaseTestCase {
     $parts = explode('/', OA_ACCESS_TEAM_ADMIN_PATH);
     $parts[1] = 'node';
     $parts[2] = $space1->nid;
-    $this->drupalGet(implode('/', $parts));
+    $this->backdropGet(implode('/', $parts));
     $this->assertNoText(t('Used to test Group-only permissions'));
     $this->assertText(t('Used to test Team-only permissions'));
     $this->assertNoText(t('All site users'));
@@ -770,22 +792,22 @@ class OpenAtriumAccessTestCase extends OpenAtriumAccessBaseTestCase {
     oa_access_set_group_permissions($group_permissions);
 
     // Now, we remove the permission.
-    variable_set('oa_access_test_remove_permission', TRUE);
-    drupal_static_reset('oa_access_get_permissions');
+    state_set('oa_access_test_remove_permission', TRUE);
+    backdrop_static_reset('oa_access_get_permissions');
     $valid_permissions = oa_access_get_permissions();
     $this->assertFalse(isset($valid_permissions['a permission for oa_access_test that is only conditionally available']));
 
     // Before we do the clean-up, the removed permission will still be set for
     // $group_a and $group_b. Clear the static cache to make sure we're getting
     // the database version.
-    drupal_static_reset('oa_access_get_group_permissions');
+    backdrop_static_reset('oa_access_get_group_permissions');
     $this->assertEqual(oa_access_get_group_permissions(array_keys($group_permissions)), $group_permissions);
 
     // Perform the clean-up.
     oa_access_cleanup_permissions();
 
     // And now verify that the permissions have been removed.
-    drupal_static_reset('oa_access_get_group_permissions');
+    backdrop_static_reset('oa_access_get_group_permissions');
     $this->assertEqual(oa_access_get_group_permissions(array_keys($group_permissions)), array(
       $group_a['group']->nid => array(
         'oa_access_test' => array(
@@ -834,7 +856,7 @@ class OpenAtriumAccessAllTestCase extends OpenAtriumAccessBaseTestCase {
     $this->assertEqual($this->getPermissions('oa_access_test_all'), $perms);
 
     // Now, we want to add a new permission and test that it's available.
-    variable_set('oa_access_test_all_initialize_permissions', TRUE);
+    state_set('oa_access_test_all_initialize_permissions', TRUE);
     $perms['a permission for oa_access_test_all that is added after install'] = array(
       'title' => t('Some fickle permission'),
       'description' => t('A permission for oa_access_test that is only conditionally available'),
@@ -859,7 +881,7 @@ class OpenAtriumAccessAllTestCase extends OpenAtriumAccessBaseTestCase {
   public function testModuleEnableWithTeams() {
     // Create an admin user and login.
     $account = $this->oaCreateUser(array('create oa_space content'));
-    $this->drupalLogin($account);
+    $this->backdropLogin($account);
 
     // Create a Space that could hold teams some day.
     $space1 = $this->oaCreateNode(array(
@@ -886,7 +908,7 @@ class OpenAtriumAccessAllTestCase extends OpenAtriumAccessBaseTestCase {
 
     // Create an admin user and login.
     $account = $this->oaCreateUser(array('create oa_space content'));
-    $this->drupalLogin($account);
+    $this->backdropLogin($account);
 
     // Create a new Space that could hold teams some day.
     $space1 = $this->oaCreateNode(array(

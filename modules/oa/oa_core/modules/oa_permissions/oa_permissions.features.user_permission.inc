@@ -5,7 +5,8 @@
  */
 
 /**
- * Implements hook_user_default_permissions().
+ * Exported site permissions (D7 hook_user_default_permissions()). Applied by
+ * oa_permissions_apply().
  */
 function oa_permissions_user_default_permissions() {
   $permissions = array();

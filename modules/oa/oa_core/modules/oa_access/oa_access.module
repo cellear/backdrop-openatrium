@@ -103,7 +103,7 @@ function oa_access_menu() {
     'title' => 'Group permissions',
     'description' => 'Configure which Groups have which permissions.',
     'access arguments' => array('administer oa_access permissions'),
-    'page callback' => 'drupal_get_form',
+    'page callback' => 'backdrop_get_form',
     'page arguments' => array('oa_access_group_permissions_form'),
     'file' => 'oa_access.admin.inc',
     'type' => MENU_LOCAL_TASK,
@@ -114,7 +114,7 @@ function oa_access_menu() {
       'description' => 'Configure which Teams have which permissions.',
       'access callback' => 'og_ui_user_access_group',
       'access arguments' => array('administer oa_access permissions', 1, 2),
-      'page callback' => 'drupal_get_form',
+      'page callback' => 'backdrop_get_form',
       'page arguments' => array('oa_access_team_permissions_form', 1, 2),
       'file' => 'oa_access.admin.inc',
       'type' => MENU_NORMAL_ITEM,
@@ -150,18 +150,6 @@ function oa_access_og_ui_get_group_admin($group_type, $gid) {
   }
 
   return $items;
-}
-
-/**
- * Implements hook_strongarm_alter().
- */
-function oa_access_strongarm_alter(&$items) {
-  if (isset($items['contextual_tabs_extract'])) {
-    $items['contextual_tabs_extract']->value .= "\n" . implode("\n", array(
-      "groups:Group permissions,icon-user",
-      "List,icon-th-list",
-    ));
-  }
 }
 
 /**
@@ -281,9 +269,9 @@ function oa_access_modules_uninstalled($modules) {
  */
 function oa_access_get_permissions($reset = FALSE) {
   if ($reset) {
-    drupal_static_reset(__FUNCTION__);
+    backdrop_static_reset(__FUNCTION__);
   }
-  $perms =& drupal_static(__FUNCTION__, NULL);
+  $perms =& backdrop_static(__FUNCTION__, NULL);
   if (is_null($perms)) {
     $perms = array();
     foreach (module_implements('oa_access_permission') as $module) {
@@ -309,7 +297,7 @@ function oa_access_get_permissions($reset = FALSE) {
       }
     }
 
-    drupal_alter('oa_access_permission', $perms);
+    backdrop_alter('oa_access_permission', $perms);
   }
   return $perms;
 }
@@ -331,7 +319,7 @@ function oa_access_user_groups($account = NULL) {
     $account = $user;
   }
 
-  $cache =& drupal_static(__FUNCTION__, array());
+  $cache =& backdrop_static(__FUNCTION__, array());
 
   if (!isset($cache[$account->uid])) {
     // First, get all the users oa_groups.
@@ -383,7 +371,7 @@ function oa_access_user_teams($space_nid, $account = NULL) {
     $account = $user;
   }
 
-  $cache =& drupal_static(__FUNCTION__, array());
+  $cache =& backdrop_static(__FUNCTION__, array());
 
   if (!isset($cache[$space_nid][$account->uid])) {
     $teams = array();
@@ -437,7 +425,7 @@ function oa_access_user_teams($space_nid, $account = NULL) {
  * @see oa_access_user_teams()
  */
 function oa_access_get_group_permissions($groups) {
-  $cache =& drupal_static(__FUNCTION__, array());
+  $cache =& backdrop_static(__FUNCTION__, array());
 
   // First, go through the static cache and any groups we don't have data
   // for to the $missing array.
@@ -483,7 +471,7 @@ function oa_access_get_group_permissions($groups) {
  * @see oa_access_get_group_permissions()
  */
 function oa_access_set_group_permissions($group_permissions) {
-  $cache =& drupal_static('oa_access_get_group_permissions', array());
+  $cache =& backdrop_static('oa_access_get_group_permissions', array());
 
   // Delete current permissions for the given groups.
   db_delete('oa_access')
@@ -502,11 +490,12 @@ function oa_access_set_group_permissions($group_permissions) {
             ))
           ->execute();
       }
-
-      // Replace these entries in the cache, so that we don't have to pull them
-      // from the database at all!
-      $cache[$nid] = $modules;
     }
+
+    // Replace these entries in the cache, so that we don't have to pull them
+    // from the database at all! (D7 did this inside the per-module loop, so a
+    // group whose permissions were all removed kept stale cache entries.)
+    $cache[$nid] = $modules;
   }
 }
 
@@ -552,7 +541,7 @@ function oa_access_get_group_permissions_combined($groups) {
  *   if the Groups override.
  */
 function _oa_access_is_overridden($perm, $space_nid) {
-  $groups =& drupal_static(__FUNCTION__, array());
+  $groups =& backdrop_static(__FUNCTION__, array());
 
   if (!isset($groups[$space_nid])) {
     if ($space_nid == 0) {
@@ -612,7 +601,7 @@ function oa_access($space, $permission, $account = NULL) {
   // However, if oa_teams is disabled, we'll use a constant for $space_nid to
   // group everything togather for a modest performance boost.
   //
-  $cache =& drupal_static(__FUNCTION__, array());
+  $cache =& backdrop_static(__FUNCTION__, array());
 
   $space = !module_exists('oa_teams') ? 0 : ($space ? $space : 0);
   $space_nid = is_object($space) ? $space->nid : $space;
@@ -658,7 +647,7 @@ function oa_access($space, $permission, $account = NULL) {
     $cache[$space_nid][$account->uid] = $perms;
   }
 
-  return $cache[$space_nid][$account->uid][$permission];
+  return !empty($cache[$space_nid][$account->uid][$permission]);
 }
 
 /**
@@ -732,7 +721,7 @@ function oa_access_initialize_permissions($perms, array $groups = array()) {
   }
 
   if ($updated) {
-    drupal_static_reset('oa_access_get_group_permissions');
+    backdrop_static_reset('oa_access_get_group_permissions');
   }
 }
 

@@ -51,7 +51,7 @@ function oa_access_test_oa_access_permission() {
       'combine' => OA_ACCESS_COMBINE_GROUP_OVERRIDE,
     ),
   );
-  if (!variable_get('oa_access_test_remove_permission', FALSE)) {
+  if (!state_get('oa_access_test_remove_permission', FALSE)) {
     $permissions['a permission for oa_access_test that is only conditionally available'] = array(
       'title' => t('Some fickle permission'),
       'description' => t('A permission for oa_access_test that is only conditionally available'),

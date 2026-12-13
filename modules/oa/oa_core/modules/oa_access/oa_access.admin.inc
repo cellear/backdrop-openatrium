@@ -40,7 +40,7 @@ function oa_access_group_permissions_form($form, &$form_state) {
  */
 function oa_access_team_permissions_form($form, &$form_state, $group_type, $gid) {
   $message = '<p>' . t('Please select which Teams have which permissions.') . '</p>';
-  if (user_permission('administer oa_access permissions')) {
+  if (user_access('administer oa_access permissions')) {
     $message .= '<p>' . t('You can also <a href="!url">use Groups</a> to control who has which permission.', array('!url' => url('groups/oa_access'))) . '</p>';
   }
 
@@ -117,8 +117,8 @@ function _oa_access_permissions_form($form, &$form_state, $type, $group_label, $
   }
   asort($modules);
 
-  // Use the same 'Compact mode' setting as the normal user permissions page.
-  $hide_descriptions = system_admin_compact_mode();
+  // Backdrop has no admin 'Compact mode' (D7 system_admin_compact_mode()).
+  $hide_descriptions = FALSE;
 
   // Put each of the permissions on the form with a list of Groups that can
   // do them. This will be themed into a table.
@@ -176,7 +176,7 @@ function _oa_access_permissions_form($form, &$form_state, $type, $group_label, $
   );
   $form['#attached']['js'][] = array(
     'type' => 'file',
-    'data' => drupal_get_path('module', 'oa_access') . '/oa_access.js',
+    'data' => backdrop_get_path('module', 'oa_access') . '/oa_access.js',
   );
 
   return $form;
@@ -207,5 +207,5 @@ function _oa_access_permissions_form_submit($form, &$form_state) {
   // Actually save to the database.
   oa_access_set_group_permissions($group_permissions);
 
-  drupal_set_message(t('The changes have been saved.'));
+  backdrop_set_message(t('The changes have been saved.'));
 }

@@ -1,15 +1,9 @@
 name = Open Atrium Access
 description = Access control API based on Open Atrium Groups and Teams.
 package = Open Atrium
-core = 7.x
-
-files[] = tests/oa_access.test
+backdrop = 1.x
+type = module
+version = 1.x-2.92.0-dev
 
 dependencies[] = og_ui
 dependencies[] = oa_core
-
-; Information added by Drupal.org packaging script on 2020-03-13
-version = "7.x-2.92"
-core = "7.x"
-project = "oa_core"
-datestamp = "1584128649"

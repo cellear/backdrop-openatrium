@@ -3,7 +3,7 @@
  * Javascript for oa_access admin forms.
  */
 (function ($) {
-  Drupal.behaviors.oa_access = {
+  Backdrop.behaviors.oa_access = {
     attach: function (context, settings) {
       var all_nid = settings.oa_access.all_nid,
           all_selector = 'option[value=' + all_nid + ']',

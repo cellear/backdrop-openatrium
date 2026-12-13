@@ -1,12 +1,8 @@
 name = Open Atrium Access Test (default 'All' permissions)
 description = A test module to help tests permissions that default to 'All' for Open Atrium Access.
 package = Open Atrium
-core = 7.x
+backdrop = 1.x
+type = module
 hidden = TRUE
 dependencies[] = oa_access
 
-; Information added by Drupal.org packaging script on 2020-03-13
-version = "7.x-2.92"
-core = "7.x"
-project = "oa_core"
-datestamp = "1584128649"

@@ -41,11 +41,12 @@ function oa_adminrole_node_type_insert($info) {
  * Add the administrator role to all node-$type permissions.
  */
 function oa_adminrole_update_permissions($type = '') {
-  if ($role = user_role_load_by_name('administrator')) {
+  if ($role = user_role_load('administrator')) {
     // get all permissions that contain the node type
     $perms = array();
     foreach (module_implements('permission') as $module) {
-      foreach(module_invoke($module, 'permission') as $key => $perm) {
+      $module_perms = module_invoke($module, 'permission');
+      foreach ((array) $module_perms as $key => $perm) {
         if (strpos($key, ' ' . $type . ' ') !== FALSE) {
           $perms[$key] = $module;
         }
@@ -53,21 +54,12 @@ function oa_adminrole_update_permissions($type = '') {
     }
 
     if ($perms) {
-      $rid = $role->rid;
-      db_delete('role_permission')
-        ->condition('rid', $rid)
-        ->condition('permission', array_keys($perms), 'IN')
-        ->execute();
-
-      $query = db_insert('role_permission')
-        ->fields(array('rid', 'permission', 'module'));
-      foreach ($perms as $perm => $module) {
-        $query->values(array($rid, $perm, $module));
-      }
-      $query->execute();
+      // Backdrop keeps role permissions in config (user.role.*), not in the
+      // D7 {role_permission} table.
+      user_role_grant_permissions($role->name, array_keys($perms));
       // don't give messages during install
       if (!defined('MAINTENANCE_MODE')) {
-        drupal_set_message(t('The <em>@role</em> role has been added to @type content permissions.', array('@role' => $role->name, '@type' => $type)));
+        backdrop_set_message(t('The <em>@role</em> role has been added to @type content permissions.', array('@role' => $role->label, '@type' => $type)));
       }
     }
   }
@@ -91,7 +83,7 @@ function oa_adminrole_update_og_permissions($type = '') {
   if (!empty($admin_rids)) {
     $perms = array();
     foreach (module_implements('og_permission') as $module) {
-      foreach(module_invoke($module, 'og_permission') as $key => $perm) {
+      foreach ((array) module_invoke($module, 'og_permission') as $key => $perm) {
         if (strpos($key, ' ' . $type . ' ') !== FALSE) {
           $perms[$key] = $module;
         }
@@ -118,7 +110,7 @@ function oa_adminrole_update_og_permissions($type = '') {
       }
       // don't give messages during install
       if (!defined('MAINTENANCE_MODE')) {
-        drupal_set_message(t('The <em>@role</em> role has been added to @type group/space permissions.', array('@role' => OG_ADMINISTRATOR_ROLE, '@type' => $type)));
+        backdrop_set_message(t('The <em>@role</em> role has been added to @type group/space permissions.', array('@role' => OG_ADMINISTRATOR_ROLE, '@type' => $type)));
       }
     }
   }

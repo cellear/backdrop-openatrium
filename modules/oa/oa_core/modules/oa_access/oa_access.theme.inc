@@ -31,10 +31,10 @@ function theme_oa_access_permissions_form($variables) {
         // Render them into the table row.
         $child_rows[] = array(
           array(
-            'data' => drupal_render($permissions[$module][$name]['name']),
+            'data' => backdrop_render($permissions[$module][$name]['name']),
             'class' => array('permission'),
           ),
-          drupal_render($permissions[$module][$name]['groups']),
+          backdrop_render($permissions[$module][$name]['groups']),
         );
       }
     }
@@ -42,7 +42,7 @@ function theme_oa_access_permissions_form($variables) {
     if (count($child_rows) > 0) {
       // Render the parent row.
       $rows[] = array(array(
-        'data' => drupal_render($permissions[$module]),
+        'data' => backdrop_render($permissions[$module]),
         'class' => array('module'),
         'id' => 'module-' . $permissions[$module]['#id'],
         'colspan' => 2,
@@ -66,8 +66,8 @@ function theme_oa_access_permissions_form($variables) {
     $first['groups']['#title'],
   );
   // Render the table.
-  $output  = theme('system_compact_link');
-  $output .= theme('table', array(
+  // Backdrop has no 'system_compact_link' theme hook.
+  $output = theme('table', array(
     'header' => $header,
     'rows' => $rows,
     'attributes' => array(
@@ -76,6 +76,6 @@ function theme_oa_access_permissions_form($variables) {
       'id' => 'permissions',
     ),
   ));
-  $output .= drupal_render_children($permissions);
+  $output .= backdrop_render_children($permissions);
   return $output;
 }

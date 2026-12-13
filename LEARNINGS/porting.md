@@ -198,3 +198,15 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: Profiles enabling node access modules (og_access) need
   `node_access_rebuild()` at the end of install, or private group content is
   visible to everyone.
+- 2026-12-13: Backdrop OG defaults `og.settings:og_group_manager_full_access`
+  to TRUE; Open Atrium sets it FALSE (oa_permissions strongarm). With TRUE a
+  space's author passes every OG permission check regardless of roles.
+- 2026-12-13: A Features permission export ports cleanly as "apply each
+  exported permission once, the first time it exists" from hook_install() and
+  hook_modules_enabled() (oa_permissions): it handles permissions of modules
+  ported later without dependency cycles.
+- 2026-12-13: Backdrop 1.35 core already contains the D7 node access LEFT
+  JOIN fix (d.o 3176634) that Open Atrium patched into D7 core.
+- 2026-12-13: Creating a space by API needs `group_group = 1` as well as
+  `group_access`; without it og_access writes no grants and a "private"
+  space is public.
