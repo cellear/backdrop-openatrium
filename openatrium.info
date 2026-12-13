@@ -214,6 +214,13 @@ dependencies[] = oa_wiki
 dependencies[] = oa_angular
 dependencies[] = oa_files
 
+; P3 task 12: look-and-feel apps.
+dependencies[] = oa_styles
+dependencies[] = oa_brand
+dependencies[] = oa_appearance
+dependencies[] = oa_home
+dependencies[] = oa_admin
+
 ; P3 task 9: subspaces and cloning. clone is the node_clone project.
 dependencies[] = oa_subspaces
 dependencies[] = clone

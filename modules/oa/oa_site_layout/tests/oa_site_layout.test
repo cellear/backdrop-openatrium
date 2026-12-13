@@ -93,8 +93,10 @@ class OaSiteLayoutWebTestCase extends oa_coreBaseWebTest {
     $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-content ")]//h1[@id="page-title"]'), 'The space uses the Default variant it chose.');
     $this->assertFalse($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//h1[@id="page-title"]'), 'Not the Modern variant.');
 
-    // Other pages keep the Modern variant.
-    $this->backdropGet('<front>');
+    // Other pages keep the Modern variant. (Not the front page: oa_home's
+    // "home" page shows no page title.)
+    $other = $this->backdropCreateNode(array('type' => 'panopoly_page', 'title' => 'Outside the space'));
+    $this->backdropGet('node/' . $other->nid);
     $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//h1[@id="page-title"]'), 'Pages outside the space keep the Modern variant.');
   }
 
