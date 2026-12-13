@@ -4,11 +4,70 @@
  * Code for the Open Atrium Wizard feature.
  */
 
-include_once 'oa_wizard.features.inc';
 /**
- * @file
- * Code for the OpenAtrium Wizard.
+ * Implements hook_autoload_info().
  */
+function oa_wizard_autoload_info() {
+  return array(
+    'OaWizard' => 'includes/oa_wizard.entity.inc',
+    'oa_wizard_handler_field_view_entity' => 'plugins/views/oa_wizard_handler_field_view_entity.inc',
+    'oa_wizard_handler_field_edit_entity' => 'plugins/views/oa_wizard_handler_field_edit_entity.inc',
+    'oa_wizard_handler_field_delete_entity' => 'plugins/views/oa_wizard_handler_field_delete_entity.inc',
+  );
+}
+
+/**
+ * Implements hook_default_oa_wizard().
+ *
+ * The Drupal 7 Features export (oa_wizard.features.inc): the space and
+ * section wizards. Entity Plus creates them on enable.
+ */
+function oa_wizard_default_oa_wizard() {
+  $items = array();
+  $items['section_wizard'] = entity_plus_import('oa_wizard', '{
+    "bundle" : "wizard",
+    "language" : "und",
+    "name" : "section_wizard",
+    "title" : "Section Wizard",
+    "created" : "0",
+    "changed" : "0",
+    "data" : null,
+    "field_wizard_steps" : { "und" : [
+        {
+          "value" : "title: Title | fields: [title]\\r\\ntitle: Section Type | fields: [field_oa_section]\\r\\ntitle: Section Visibility | fields: [field_oa_group_ref,field_oa_team_ref,field_oa_user_ref]",
+          "format" : null
+        }
+      ]
+    },
+    "field_wizard_type" : { "und" : [ { "value" : "oa_section" } ] }
+  }');
+  $items['space_wizard'] = entity_plus_import('oa_wizard', '{
+    "bundle" : "wizard",
+    "language" : "und",
+    "name" : "space_wizard",
+    "title" : "Space Wizard",
+    "created" : "0",
+    "changed" : "0",
+    "data" : null,
+    "field_wizard_steps" : { "und" : [
+        {
+          "value" : "title: Title | fields: [title]\\r\\ntitle: Space Type | fields: [field_oa_space_type]\\r\\ntitle: Space Access | fields: [group_access]",
+          "format" : null
+        }
+      ]
+    },
+    "field_wizard_type" : { "und" : [ { "value" : "oa_space" } ] }
+  }');
+  return $items;
+}
+
+/**
+ * Implements hook_modules_enabled().
+ */
+function oa_wizard_modules_enabled($modules) {
+  // Other modules may provide wizards too.
+  entity_plus_defaults_rebuild(array('oa_wizard'));
+}
 
 /**
  * Implements hook_menu().
@@ -79,12 +138,30 @@ function oa_wizard_menu() {
     'title' => 'Delete',
     'type' => MENU_LOCAL_TASK,
     'context' => MENU_CONTEXT_PAGE | MENU_CONTEXT_INLINE,
-    'page callback' => 'drupal_get_form',
+    'page callback' => 'backdrop_get_form',
     'page arguments' => array('oa_wizard_entity_delete_form', 4),
     'weight' => -8,
   ) + $base;
 
   return $items;
+}
+
+/**
+ * Title callback: the wizard bundle admin page.
+ *
+ * Drupal 7 named this callback without defining it (D7 ignored a missing
+ * title callback; Backdrop fails).
+ */
+function oa_wizard_entities_title($type) {
+  $info = entity_get_info('oa_wizard');
+  return isset($info['bundles'][$type]['label']) ? $info['bundles'][$type]['label'] : t('Wizards');
+}
+
+/**
+ * Title callback: a wizard's admin page (also undefined in Drupal 7).
+ */
+function oa_wizard_entity_title($wizard) {
+  return $wizard->title;
 }
 
 /**
@@ -103,34 +180,35 @@ function oa_wizard_modal_callback($wizard_name) {
   global $user;
 
   // Include your ctools stuff here
-  ctools_include('node.pages', 'node', '');
+  module_load_include('inc', 'node', 'node.pages');
   ctools_include('modal');
   ctools_include('ajax');
 
   $wizard_name = str_replace('-', '_', $wizard_name);
   $wizard = oa_wizard_machine_name_load($wizard_name);
   if (!$wizard || empty($wizard->field_wizard_type[LANGUAGE_NONE][0]['value']) || !node_access('create', $wizard->field_wizard_type[LANGUAGE_NONE][0]['value'])) {
-    drupal_set_message(t('Unable to load wizard'), 'error');
-    return drupal_access_denied();
+    backdrop_set_message(t('Unable to load wizard'), 'error');
+    return MENU_ACCESS_DENIED;
   }
   $node_type = $wizard->field_wizard_type[LANGUAGE_NONE][0]['value'];
 
   $steps = oa_wizard_get_steps($wizard_name);
 
   // include the js and css for the wizards
-  $base = drupal_get_path('module', 'oa_wizard');
-  drupal_add_js($base . '/js/oa_wizard.js');
-  drupal_add_js(array('oa_wizard' => array('steps' => $steps)), 'setting');
-  drupal_add_css($base . '/css/oa_wizard.css');
+  $base = backdrop_get_path('module', 'oa_wizard');
+  backdrop_add_js($base . '/js/oa_wizard.js');
+  backdrop_add_js(array('oa_wizard' => array('steps' => $steps)), 'setting');
+  backdrop_add_css($base . '/css/oa_wizard.css');
 
   // Create a blank node object here. You can also set values for your custom fields here as well.
-  $node = (object) array(
+  $node = entity_create('node', array(
     'uid' => $user->uid,
     'name' => (isset($user->name) ? $user->name : ''),
     'type' => $node_type,
-    'language' => LANGUAGE_NONE,
+    'langcode' => LANGUAGE_NONE,
     'is_new' => TRUE,
-  );
+  ));
+  node_object_prepare($node);
 
   $form_state = array(
     'title' => t('Add New @name', array('@name' => node_type_get_name($node_type))),
@@ -148,7 +226,7 @@ function oa_wizard_modal_callback($wizard_name) {
     $output = array();
     // Close the modal
     $output[] = ctools_modal_command_dismiss();
-    if ($url = &drupal_static('oa_wizard_redirect')) {
+    if ($url = &backdrop_static('oa_wizard_redirect')) {
       $output[] = array(
         // The command will be used in our JavaScript file (see next section)
         'command' => 'oaWizardRedirect',
@@ -156,7 +234,7 @@ function oa_wizard_modal_callback($wizard_name) {
       );
     }
     else {
-      $form_state['node']->node_token = drupal_get_token('sitemap-node-' . $form_state['node']->nid);
+      $form_state['node']->node_token = backdrop_get_token('sitemap-node-' . $form_state['node']->nid);
       $output[] = array(
         // The command will be used in our JavaScript file (see next section)
         'command' => 'oaWizardNew',
@@ -167,7 +245,7 @@ function oa_wizard_modal_callback($wizard_name) {
     }
   }
   print ajax_render($output);
-  exit;
+  backdrop_exit();
 }
 
 /**
@@ -246,7 +324,10 @@ function oa_wizard_load($wizard_id) {
  * @see entity_load_multiple().
  */
 function oa_wizard_load_multiple($ids, $conditions = array(), $reset = FALSE) {
-  return entity_load('oa_wizard', $ids, $conditions, $reset);
+  if ($reset) {
+    entity_get_controller('oa_wizard')->resetCache();
+  }
+  return entity_load_multiple('oa_wizard', $ids, $conditions);
 }
 
 /**
@@ -256,8 +337,8 @@ function oa_wizard_entity_info() {
   $return = array(
     'oa_wizard' => array(
       'label' => t('Wizard'),
-      'entity class' => 'Entity',
-      'controller class' => 'EntityAPIControllerExportable',
+      'entity class' => 'OaWizard',
+      'controller class' => 'EntityPlusControllerExportable',
       'module' => 'oa_wizard',
       'base table' => 'oa_wizard',
       'fieldable' => TRUE,
@@ -268,7 +349,7 @@ function oa_wizard_entity_info() {
         'name' => 'name',
         'bundle' => 'bundle',
       ),
-      'view callback' => 'entity_metadata_view_single',
+      'view callback' => 'entity_plus_metadata_view_single',
       'creation callback' => 'oa_wizard_create',
       'access callback' => 'oa_wizard_access',
       'save callback' => 'oa_wizard_save',
@@ -366,9 +447,9 @@ function oa_wizard_create($values = array()) {
  *   The oa_wizard object.
  */
 function oa_wizard_save($wizard) {
-  $return = entity_save('oa_wizard', $wizard);
+  $return = entity_plus_save('oa_wizard', $wizard);
   cache_clear_all('oa_wizard_wizard_options', 'cache');
-  drupal_static_reset('oa_wizard_wizard_options');
+  backdrop_static_reset('oa_wizard_wizard_options');
   return $return;
 }
 
@@ -378,7 +459,7 @@ function oa_wizard_save($wizard) {
 function oa_wizard_views_api() {
   return array(
     'api' => 3,
-    'path' => drupal_get_path('module', 'oa_wizard') . '/plugins/views',
+    'path' => backdrop_get_path('module', 'oa_wizard') . '/plugins/views',
   );
 }
 
@@ -459,10 +540,6 @@ function oa_wizard_entity_edit_form($form, &$form_state) {
   );
 
   $language = NULL;
-  if (function_exists('entity_language')) {
-    // entity_language() was added in Drupal 7.15.
-    $language = entity_language('oa_wizard', $entity);
-  }
 
   field_attach_form('oa_wizard', $entity, $form, $form_state, $language);
 
@@ -497,7 +574,7 @@ function oa_wizard_entity_edit_form_submit($form, &$form_state) {
 
   $form_state['redirect'] = 'admin/structure/wizards/view/' . $entity->wizard_id;
   if (!empty($form_state['add submit'])) {
-    drupal_set_message(t('The entity has been saved.'));
+    backdrop_set_message(t('The entity has been saved.'));
   }
 }
 
@@ -533,13 +610,14 @@ function oa_wizard_machine_name_exists($value) {
  * Get all options for wizards, name => label.
  */
 function oa_wizard_wizard_options($reset = FALSE) {
-  $options = &drupal_static(__FUNCTION__);
+  $options = &backdrop_static(__FUNCTION__);
   if ($reset || !isset($options)) {
     if (!$reset && ($cache = cache_get(__FUNCTION__))) {
       $options = $cache->data;
     }
     else {
-      foreach (entity_load('oa_wizard') as $wizard) {
+      $options = array();
+      foreach (oa_wizard_load_multiple(FALSE) as $wizard) {
         $options[$wizard->name] = check_plain($wizard->title);
       }
       cache_set(__FUNCTION__, $options);

@@ -4,7 +4,35 @@
  * Code for the Open Atrium Search feature.
  */
 
-include_once 'oa_search.features.inc';
+/**
+ * Implements hook_ctools_plugin_api().
+ *
+ * Drupal 7 also declared facetapi_defaults and strongarm: Backdrop's Facet
+ * API reads facet settings only from its table (oa_search_install_facets())
+ * and strongarm is gone.
+ */
+function oa_search_ctools_plugin_api($module = NULL, $api = NULL) {
+  if ($module == "page_manager" && $api == "pages_default") {
+    return array("version" => "1");
+  }
+}
+
+/**
+ * Implements hook_views_api().
+ *
+ * The views themselves are config/ (oa_user_search, oa_user_solr_search).
+ */
+function oa_search_views_api($module = NULL, $api = NULL) {
+  return array("api" => "3.0");
+}
+
+/**
+ * Implements hook_default_search_api_index().
+ */
+function oa_search_default_search_api_index() {
+  module_load_include('inc', 'oa_search', 'oa_search.search_api_defaults');
+  return _oa_search_default_search_api_index();
+}
 
 /**
  * Implements hook_ctools_plugin_directory()
@@ -17,7 +45,7 @@ function oa_search_ctools_plugin_directory($module, $plugin) {
  * Implements hook_theme().
  */
 function oa_search_theme() {
-  $path = drupal_get_path('module', 'oa_search') . '/templates';
+  $path = backdrop_get_path('module', 'oa_search') . '/templates';
   return array(
     'oa_toolbar_search' => array(
       'template' => 'oa-toolbar-search',
@@ -107,10 +135,79 @@ function oa_search_default_search_api_index_alter(&$data) {
 }
 
 /**
+ * The node index fields Open Atrium adds, with their Search API types.
+ */
+function oa_search_node_index_fields() {
+  return array(
+    'created' => 'date',
+    'og_group_ref:title' => 'string',
+    'oa_section_ref:title' => 'string',
+  );
+}
+
+/**
+ * Adds Open Atrium's fields to the node indexes once their properties exist.
+ *
+ * In Drupal 7, hook_default_search_api_index_alter() was enough. Backdrop's
+ * Search API recalculates index fields on every cache flush and drops those
+ * whose property doesn't exist yet: oa_section_ref only appears when an app
+ * (oa_discussion, oa_wiki, ...) adds it to a content type, so the field is
+ * added back here, from hook_modules_enabled() and after new instances.
+ */
+function oa_search_ensure_index_fields() {
+  if (!module_exists('search_api') || !function_exists('entity_plus_get_all_property_info')) {
+    return;
+  }
+  entity_property_info_cache_clear();
+  $properties = entity_plus_get_all_property_info('node');
+  foreach (array('database_node_index', 'node_index') as $name) {
+    if (!($index = search_api_index_load($name, TRUE))) {
+      continue;
+    }
+    $options = $index->options;
+    $changed = FALSE;
+    foreach (oa_search_node_index_fields() as $key => $type) {
+      list($base) = explode(':', $key);
+      if (!isset($options['fields'][$key]) && isset($properties[$base])) {
+        $options['fields'][$key] = array('type' => $type);
+        $changed = TRUE;
+      }
+    }
+    if ($changed) {
+      $index->update(array('options' => $options));
+      // Facet API caches its facet list and block delta map; the new fields
+      // are facets (Space, Section).
+      cache_clear_all('facetapi:', 'cache', TRUE);
+      backdrop_static_reset('facetapi_get_delta_map');
+      backdrop_static_reset('facetapi_get_facet_info');
+      backdrop_static_reset('facetapi_get_enabled_facets');
+    }
+  }
+}
+
+/**
+ * Implements hook_modules_enabled().
+ */
+function oa_search_modules_enabled($modules) {
+  oa_search_ensure_index_fields();
+}
+
+/**
+ * Implements hook_field_create_instance().
+ */
+function oa_search_field_create_instance($instance) {
+  if ($instance['entity_type'] == 'node' && in_array($instance['field_name'], array('og_group_ref', 'oa_section_ref'))) {
+    // After the request: the property info is rebuilt by then.
+    backdrop_register_shutdown_function('oa_search_ensure_index_fields');
+  }
+}
+
+/**
  * Implements hook_preprocess_oa_toolbar_search().
  */
 function oa_search_preprocess_oa_toolbar_search(&$vars) {
-  $vars['oa_toolbar_btn_class'] = variable_get('oa_toolbar_style', 0) ? '' : 'btn-inverse';
+  // oa_toolbar's D7 variable; config once oa_toolbar is ported.
+  $vars['oa_toolbar_btn_class'] = config_get('oa_toolbar.settings', 'oa_toolbar_style') ? '' : 'btn-inverse';
   oa_search_add_js();
 }
 
@@ -134,13 +231,13 @@ function oa_search_add_js() {
     }
   }
 
-  drupal_add_js(array(
+  backdrop_add_js(array(
     'oa_search' => array(
       'space' => $space_title,
     ),
   ), 'setting');
-  global $language ;
-  $lang_prefix = $language->prefix ;
-  drupal_add_js(array('sitelang' => $lang_prefix ), 'setting');
-  drupal_add_js(drupal_get_path('module', 'oa_search') . '/js/oa_search.js');
+  global $language;
+  $lang_prefix = isset($language->prefix) ? $language->prefix : '';
+  backdrop_add_js(array('sitelang' => $lang_prefix), 'setting');
+  backdrop_add_js(backdrop_get_path('module', 'oa_search') . '/js/oa_search.js');
 }

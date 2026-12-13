@@ -51,7 +51,7 @@ function oa_wizard_add_content_render($subtype, $conf, $args, $context = NULL) {
 
   ctools_include('ajax');
 
-  drupal_add_js($custom_style, 'setting');
+  backdrop_add_js($custom_style, 'setting');
 
   $prefix = !empty($conf['title_prefix']) ? $conf['title_prefix'] : '';
   foreach ($wizards as $wizard_name) {

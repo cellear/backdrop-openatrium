@@ -15,7 +15,7 @@ class oa_wizard_handler_field_edit_entity extends oa_wizard_handler_field_view_e
     if (oa_wizard_access('update', $entity)) {
       $this->options['alter']['make_link'] = TRUE;
       $this->options['alter']['path'] = "admin/structure/wizards/view/$entity->wizard_id/edit";
-      $this->options['alter']['query'] = drupal_get_destination();
+      $this->options['alter']['query'] = backdrop_get_destination();
 
       $text = !empty($this->options['text']) ? $this->options['text'] : t('edit');
       return $text;

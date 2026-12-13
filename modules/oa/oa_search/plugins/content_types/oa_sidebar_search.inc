@@ -66,7 +66,7 @@ function oa_sidebar_search_pane_render($subtype, $conf, $args, $context) {
     );
     $element = form_process_select($element);
     $element['#attributes']['class'][] = 'form-control';
-    $spaces = drupal_render($element);
+    $spaces = backdrop_render($element);
   }
   $extra_classes = '';
   $solr_server = search_api_server_load('solr_server');

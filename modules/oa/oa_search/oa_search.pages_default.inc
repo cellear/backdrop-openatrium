@@ -64,8 +64,9 @@ function oa_search_default_page_manager_handlers() {
       ),
       'exposed' => array(
         'widget_title' => '',
-        'sort_by' => NULL,
-        'sort_order' => NULL,
+        // Backdrop: NULL sort_by/sort_order removed (CTools passes exposed
+        // values to ctools_context_keyword_substitute(), a PHP 8.1
+        // deprecation for NULL).
       ),
       'context' => array(
         0 => 'argument_string_1',
@@ -294,8 +295,9 @@ function oa_search_default_page_manager_handlers() {
       ),
       'exposed' => array(
         'widget_title' => '',
-        'sort_by' => NULL,
-        'sort_order' => NULL,
+        // Backdrop: NULL sort_by/sort_order removed (CTools passes exposed
+        // values to ctools_context_keyword_substitute(), a PHP 8.1
+        // deprecation for NULL).
       ),
       'context' => array(
         0 => 'argument_string_1',
@@ -507,8 +509,9 @@ function oa_search_default_page_manager_handlers() {
       ),
       'exposed' => array(
         'widget_title' => '',
-        'sort_by' => NULL,
-        'sort_order' => NULL,
+        // Backdrop: NULL sort_by/sort_order removed (CTools passes exposed
+        // values to ctools_context_keyword_substitute(), a PHP 8.1
+        // deprecation for NULL).
       ),
       'context' => array(
         0 => 'argument_string_1',

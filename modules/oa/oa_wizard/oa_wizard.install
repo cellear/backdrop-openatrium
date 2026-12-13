@@ -87,13 +87,28 @@ function oa_wizard_schema() {
 }
 
 /**
- * Add the machine name as the content type.
+ * Implements hook_install().
  */
-function oa_wizard_update_7101() {
-  foreach (entity_load('oa_wizard') as $wizard) {
-    if (empty($wizard-> field_wizard_type)) {
-      $wizard->field_wizard_type[LANGUAGE_NONE][0]['value'] = $wizard->name;
-      oa_wizard_save($wizard);
-    }
-  }
+function oa_wizard_install() {
+  // The default wizards (hook_default_oa_wizard()). Their fields come from
+  // config/, installed before this hook runs.
+  entity_info_cache_clear();
+  entity_plus_defaults_rebuild(array('oa_wizard'));
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function oa_wizard_uninstall() {
+  cache_clear_all('oa_wizard_wizard_options', 'cache');
+}
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * Drupal 7 update 7101 (copy the machine name into field_wizard_type) was
+ * for sites upgrading between Open Atrium releases.
+ */
+function oa_wizard_update_last_removed() {
+  return 7101;
 }
