@@ -1,0 +1,5 @@
+[PanelsCustomerrorTestCase]
+name = Panels Customerror
+description = The 403 and 404 pages are Page Manager pages with the error message blocks.
+group = Panels Customerror
+file = panels_customerror.test

@@ -1,0 +1,14 @@
+name = Panels everywhere
+description = Allow your site to use Panels instead of Layouts and blocks to lay out your pages.
+package = Panels
+type = module
+backdrop = 1.x
+configure = admin/structure/panels/settings/everywhere
+
+dependencies[] = ctools
+dependencies[] = panels
+dependencies[] = page_manager
+
+; Ported from Drupal 7 panels_everywhere 7.x-1.0 (as shipped by Open Atrium
+; 7.x-2.652, with its two patches). See PORTING.md.
+version = 1.x-1.0

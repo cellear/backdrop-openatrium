@@ -1,0 +1,7 @@
+name = Panels Everywhere test
+description = Test pages for Panels Everywhere.
+type = module
+backdrop = 1.x
+package = Testing
+hidden = TRUE
+dependencies[] = panels_everywhere

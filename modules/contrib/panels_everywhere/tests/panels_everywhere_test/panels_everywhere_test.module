@@ -1,0 +1,36 @@
+<?php
+/**
+ * @file
+ * Test pages for Panels Everywhere.
+ */
+
+/**
+ * Implements hook_menu().
+ */
+function panels_everywhere_test_menu() {
+  $items['panels-everywhere-test/%'] = array(
+    'title' => 'Panels Everywhere test page',
+    'page callback' => 'panels_everywhere_test_page',
+    'page arguments' => array(1),
+    'access callback' => TRUE,
+  );
+  return $items;
+}
+
+/**
+ * Page callback; optionally picks the site template like oa_site_layout does.
+ */
+function panels_everywhere_test_page($template) {
+  if ($template == 'none') {
+    panels_everywhere_set_site_template('-1');
+  }
+  return array('#markup' => '<p>Panels Everywhere test page</p>');
+}
+
+/**
+ * Returns theme('head_title') for a known page title.
+ */
+function panels_everywhere_test_head_title() {
+  backdrop_set_title('Test title');
+  return theme('head_title');
+}

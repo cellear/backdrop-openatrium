@@ -1,0 +1,41 @@
+<?php
+/**
+ * @file
+ * Install and uninstall hooks for Panels Customerror.
+ */
+
+/**
+ * Implements hook_install().
+ *
+ * Backdrop port: D7 set site_403/site_404 through a Strongarm export; Backdrop
+ * keeps them in system.core config.
+ */
+function panels_customerror_install() {
+  $config = config('system.core');
+  $config->set('site_403', 'access-denied');
+  $config->set('site_404', 'page-not-found');
+  $config->save();
+
+  // The pages are CTools defaults of this module; CTools may have cached the
+  // page list and plugin API implementers before this module was enabled
+  // (see backdrop-panopoly LEARNINGS/porting.md), so reset and rebuild menus.
+  ctools_include('export');
+  ctools_export_load_object_reset('page_manager_pages');
+  backdrop_static_reset('ctools_plugin_api_info');
+  cache_clear_all('ctools_plugin_api_info', 'cache');
+  state_set('menu_rebuild_needed', TRUE);
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function panels_customerror_uninstall() {
+  $config = config('system.core');
+  if ($config->get('site_403') == 'access-denied') {
+    $config->set('site_403', '');
+  }
+  if ($config->get('site_404') == 'page-not-found') {
+    $config->set('site_404', '');
+  }
+  $config->save();
+}
