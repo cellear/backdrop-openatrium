@@ -11,6 +11,17 @@
  */
 
 /**
+ * Implements hook_config_info().
+ */
+function oa_diff_config_info() {
+  $prefixes['oa_diff.settings'] = array(
+    'label' => t('Open Atrium Diff settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
  * Implements hook_token_info().
  */
 function oa_diff_token_info() {
@@ -59,17 +70,10 @@ function oa_diff_tokens($type, $tokens, array $data = array(), array $options = 
           }
 
           if ($next_vid) {
-            $state = 'raw_plain';
-            $build = diff_diffs_show($node, $vid, $next_vid, $state);
-            unset($build['diff_table']['#rows']['logs']);
-            unset($build['diff_table']['#rows']['states']);
-            unset($build['diff_table']['#rows']['navigation']);
-            unset($build['diff_table']['#header']);
-            unset($build['diff_preview']);
-
-            $output = drupal_render_children($build);
+            $build = oa_diff_build($node, $vid, $next_vid);
+            $output = backdrop_render_children($build);
             // prevent overflow of messages
-            if (strlen($output) > variable_get('oa_diff_limit', 4096)) {
+            if (strlen($output) > config_get('oa_diff.settings', 'oa_diff_limit')) {
               $output = t('Too many differences to list.  See Revisions for details.');
             }
             $replacements[$original] = $output;
@@ -84,6 +88,43 @@ function oa_diff_tokens($type, $tokens, array $data = array(), array $options = 
   return $replacements;
 }
 
+/**
+ * Builds the diff shown by the oa-diff token.
+ *
+ * D7 called diff_diffs_show($node, $vid, $next_vid, 'raw_plain') and removed
+ * the header, log, state-link, navigation and preview parts. Backdrop's diff
+ * dropped the "raw_plain" (marked down) state from diff_available_states(),
+ * so diff_diffs_show() falls back to "raw" and the body's markdown callback
+ * (oa_html_to_text) is never applied; it also sets the page title on node
+ * pages. Build the same output from diff's body rows instead.
+ */
+function oa_diff_build($node, $old_vid, $new_vid) {
+  $old_node = node_load($node->nid, $old_vid);
+  $new_node = node_load($node->nid, $new_vid);
+  if (!$old_node || !$new_node) {
+    return array();
+  }
+  return array(
+    '#attached' => diff_build_attachments(),
+    'info' => array(
+      '#markup' => '<strong>' . t('Comparing two revisions:') . '</strong>',
+    ),
+    'diff_table' => array(
+      '#theme' => 'table__diff__standard',
+      '#rows' => _diff_body_rows($old_node, $new_node, 'raw_plain'),
+      '#attributes' => array('class' => array('diff')),
+      '#colgroups' => _diff_default_cols(),
+      '#sticky' => FALSE,
+    ),
+  );
+}
+
+/**
+ * Implements hook_diff_field_settings_alter().
+ *
+ * Body diffs in notification messages use oa_html_to_text() (no line
+ * wrapping) instead of the diff module's default HTML-to-text conversion.
+ */
 function oa_diff_diff_field_settings_alter(&$settings, $context) {
   $field = $context['field'];
   if ($field['field_name'] == 'body') {
@@ -93,7 +134,7 @@ function oa_diff_diff_field_settings_alter(&$settings, $context) {
 
 /**
  * Convert HTML to text
- * same as core drupal_html_to_text but no line wrapping!
+ * same as core backdrop_html_to_text but no line wrapping!
  * and <P> is converted to a single line-break
  */
 function oa_html_to_text($string, $allowed_tags = NULL) {
@@ -138,10 +179,10 @@ function oa_html_to_text($string, $allowed_tags = NULL) {
   // Replace inline <a> tags with the text of link and a footnote.
   // 'See <a href="http://drupal.org">the Drupal site</a>' becomes
   // 'See the Drupal site [1]' with the URL included as a footnote.
-  _drupal_html_to_mail_urls(NULL, TRUE);
+  _backdrop_html_to_mail_urls(NULL, TRUE);
   $pattern = '@(<a[^>]+?href="([^"]*)"[^>]*?>(.+?)</a>)@i';
-  $string = preg_replace_callback($pattern, '_drupal_html_to_mail_urls', $string);
-  $urls = _drupal_html_to_mail_urls();
+  $string = preg_replace_callback($pattern, '_backdrop_html_to_mail_urls', $string);
+  $urls = _backdrop_html_to_mail_urls();
   $footnotes = '';
   if (count($urls)) {
     $footnotes .= "\n";
@@ -219,17 +260,17 @@ function oa_html_to_text($string, $allowed_tags = NULL) {
           // Fancy headers
         case 'h1':
           $indent[] = '======== ';
-          $casing = 'drupal_strtoupper';
+          $casing = 'backdrop_strtoupper';
           break;
         case 'h2':
           $indent[] = '-------- ';
-          $casing = 'drupal_strtoupper';
+          $casing = 'backdrop_strtoupper';
           break;
         case '/h1':
         case '/h2':
           $casing = NULL;
           // Pad the line with dashes.
-          $output = _drupal_html_to_text_pad($output, ($tagname == '/h1') ? '=' : '-', ' ');
+          $output = _backdrop_html_to_text_pad($output, ($tagname == '/h1') ? '=' : '-', ' ');
           array_pop($indent);
           $chunk = ''; // Ensure blank new-line.
           break;
@@ -237,8 +278,8 @@ function oa_html_to_text($string, $allowed_tags = NULL) {
           // Horizontal rulers
         case 'hr':
           // Insert immediately.
-          $output .= drupal_wrap_mail('', implode('', $indent)) . "\n";
-          $output = _drupal_html_to_text_pad($output, '-');
+          $output .= backdrop_wrap_mail('', implode('', $indent)) . "\n";
+          $output = _backdrop_html_to_text_pad($output, '-');
           break;
 
           // Paragraphs and definition lists
@@ -253,7 +294,7 @@ function oa_html_to_text($string, $allowed_tags = NULL) {
       // Convert inline HTML text to plain text; not removing line-breaks or
       // white-space, since that breaks newlines when sanitizing plain-text.
       $value = trim(decode_entities($value));
-      if (drupal_strlen($value)) {
+      if (backdrop_strlen($value)) {
         $chunk = $value;
       }
     }
@@ -267,7 +308,7 @@ function oa_html_to_text($string, $allowed_tags = NULL) {
       // Format it and apply the current indentation.
       $output .= $chunk . MAIL_LINE_ENDINGS;
       // Remove non-quotation markers from indentation.
-      $indent = array_map('_drupal_html_to_text_clean', $indent);
+      $indent = array_map('_backdrop_html_to_text_clean', $indent);
     }
 
     $tag = !$tag;

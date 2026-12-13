@@ -6,23 +6,16 @@
  */
 
 /**
- * Implements hook_views_handlers().
- */
-function oa_date_views_handlers() {
-  return array(
-    'info' => array('path' => drupal_get_path('module', 'oa_date') . '/views'),
-    'handlers' => array(
-      'oa_date_handler_field_date' => array('parent' => 'views_handler_field_date'),
-    ),
-  );
-}
-
-/**
- * Implementation of hook_views_data_alter().
- * Replaces default handlers with custom handlers.
+ * Implements hook_views_data_alter().
+ *
+ * Replaces default handlers with custom handlers. (D7's hook_views_handlers()
+ * registration is replaced by hook_autoload_info() in oa_date.module.)
  */
 function oa_date_views_data_alter(&$data) {
   foreach ($data as $table => $data_table) {
+    if (!is_array($data_table)) {
+      continue;
+    }
     foreach ($data_table as $field => $data_field) {
       if (!empty($data_field['field']['handler']) && $data_field['field']['handler'] === 'views_handler_field_date') {
         $data[$table][$field]['field']['handler'] = 'oa_date_handler_field_date';

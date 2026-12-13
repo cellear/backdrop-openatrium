@@ -198,3 +198,18 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: Profiles enabling node access modules (og_access) need
   `node_access_rebuild()` at the end of install, or private group content is
   visible to everyone.
+- 2026-12-13: Vendored backdrop-contrib diff 1.x-3.5.1: "plain"/marked-down
+  diff states never work (`diff_extract_state()` returns '' not NULL, so
+  `diff_markdown_state()` skips them; upstream issue #44, patched here), and
+  `raw_plain` is no longer in `diff_available_states()`, so
+  `diff_diffs_show(..., 'raw_plain')` silently renders `raw`. Use
+  `_diff_body_rows($old, $new, 'raw_plain')` directly.
+- 2026-12-13: D7 `hook_date_format_types()`/`hook_date_formats()` have no
+  Backdrop hook: save the format with `system_date_format_save()` in
+  hook_install (set `module` so the UI can't delete it) and clear
+  `formats.<name>` from system.date on uninstall.
+- 2026-12-13: Backdrop's filter_html always strips `style`, and CKEditor 5's
+  GHS follows it, so D7 wysiwyg_filter style whitelists can't be ported as
+  config. For list styles use CKEditor's ListProperties with
+  `styles: {useAttribute: true}` (stores `<ol type="a">`) via
+  hook_ckeditor5_config_alter().

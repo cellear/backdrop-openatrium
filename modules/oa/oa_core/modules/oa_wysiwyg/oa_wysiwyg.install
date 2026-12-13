@@ -1,0 +1,12 @@
+<?php
+/**
+ * @file
+ * Install functions for oa_wysiwyg.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_wysiwyg_install() {
+  oa_wysiwyg_apply_format_settings();
+}

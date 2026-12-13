@@ -6,11 +6,11 @@
  */
 
 /**
- * Implements hook_date_format_types().
+ * Implements hook_autoload_info().
  */
-function oa_date_date_format_types() {
+function oa_date_autoload_info() {
   return array(
-    'oa_date' => t('Relative Date'),
+    'oa_date_handler_field_date' => 'views/oa_date_handler_field_date.inc',
   );
 }
 
@@ -22,18 +22,19 @@ function oa_date_views_api() {
 }
 
 /**
- * Implements hook_date_formats().
+ * Saves the "Relative Date" (oa_date) date format to system.date config.
+ *
+ * Replaces D7's hook_date_format_types() and hook_date_formats(). Called at
+ * install; an existing pattern (changed by a site builder) is kept.
  */
-function oa_date_date_formats() {
-  $formats = array();
-
-  $formats[] = array(
-    'type' => 'oa_date',
-    'format' => 'l, F j',
-    'locales' => array(),
-  );
-
-  return $formats;
+function oa_date_save_format() {
+  $existing = system_date_format_load('oa_date');
+  system_date_format_save(array(
+    'name' => 'oa_date',
+    'label' => t('Relative Date'),
+    'pattern' => !empty($existing['pattern']) ? $existing['pattern'] : 'l, F j',
+    'module' => 'oa_date',
+  ));
 }
 
 /**

@@ -2,6 +2,82 @@
 /**
  * @file
  * Code for the oa WYSIWYG feature.
+ *
+ * D7 used features_override to alter Panopoly's WYSIWYG text format: it
+ * added TinyMCE's advlist and table buttons and let wysiwyg_filter keep
+ * style/class attributes. On Backdrop, Panopoly's format uses core CKEditor 5
+ * (see panopoly_wysiwyg), so this module adds the Table button and list
+ * styles to that format instead (oa_wysiwyg_apply_format_settings(), run at
+ * install).
  */
 
-include_once 'oa_wysiwyg.features.inc';
+/**
+ * The text format oa_wysiwyg changes.
+ */
+define('OA_WYSIWYG_FORMAT', 'panopoly_wysiwyg_text');
+
+/**
+ * HTML tags CKEditor 5's Table button needs ("required_html" in core).
+ */
+function oa_wysiwyg_table_tags() {
+  return array('table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption');
+}
+
+/**
+ * Adds the Table button and table tags to Panopoly's WYSIWYG format.
+ *
+ * Replaces D7's oa_wysiwyg_wysiwyg_default_profiles_alter() (TinyMCE
+ * "tablecontrols") and the table part of oa_wysiwyg_filter_default_formats_alter()
+ * (wysiwyg_filter valid_elements). Safe to run more than once.
+ *
+ * @return bool
+ *   TRUE if the format exists (and now has the settings).
+ */
+function oa_wysiwyg_apply_format_settings() {
+  $config = config('filter.format.' . OA_WYSIWYG_FORMAT);
+  if ($config->isNew()) {
+    return FALSE;
+  }
+
+  $toolbar = $config->get('editor_settings.toolbar');
+  if (is_array($toolbar) && !in_array('insertTable', $toolbar)) {
+    // D7 appended "tablecontrols" to the end of TinyMCE's buttons: put the
+    // Table button at the end of the second row.
+    $toolbar[] = '|';
+    $toolbar[] = 'insertTable';
+    $config->set('editor_settings.toolbar', $toolbar);
+  }
+
+  $allowed = (string) $config->get('filters.filter_html.settings.allowed_html');
+  if ($allowed !== '') {
+    $tags = preg_split('/\s+|<|>/', $allowed, -1, PREG_SPLIT_NO_EMPTY);
+    foreach (oa_wysiwyg_table_tags() as $tag) {
+      if (!in_array($tag, $tags)) {
+        $allowed .= ' <' . $tag . '>';
+      }
+    }
+    $config->set('filters.filter_html.settings.allowed_html', $allowed);
+  }
+
+  $config->save();
+  return TRUE;
+}
+
+/**
+ * Implements hook_ckeditor5_config_alter().
+ *
+ * D7's advlist TinyMCE plugin let editors pick a list style (circle, square,
+ * lower-alpha, upper-roman...). CKEditor 5's ListProperties does the same;
+ * core turns its style picker off. "Limit allowed HTML tags" strips style
+ * attributes, so store the style in the type attribute (<ol type="a">),
+ * which survives filtering, instead of TinyMCE's list-style-type style.
+ */
+function oa_wysiwyg_ckeditor5_config_alter(array &$config, $format) {
+  if ($format->format !== OA_WYSIWYG_FORMAT) {
+    return;
+  }
+  $toolbar = isset($config['toolbar']['items']) ? $config['toolbar']['items'] : array();
+  if (array_intersect(array('bulletedList', 'numberedList'), $toolbar)) {
+    $config['list']['properties']['styles'] = array('useAttribute' => TRUE);
+  }
+}

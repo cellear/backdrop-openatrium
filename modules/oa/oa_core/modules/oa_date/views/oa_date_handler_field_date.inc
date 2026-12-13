@@ -31,13 +31,13 @@ class oa_date_handler_field_date extends views_handler_field_date {
       '#default_value' => $this->options['oa_date'],
       '#description' => t('Use a custom format for this field. This will override any other date format settings.'),
     );
-    if (module_exists('date_api')) {
-      $time = time();
-      $custom_formats = array_diff_key(system_get_date_formats(), array_fill_keys(array('short', 'medium', 'long', 'custom'), TRUE));
-      if (!empty($custom_formats)) {
-        foreach ($custom_formats as $format => $format_options) {
-          $form['oa_date']['#options'][$format] = format_date($time, 'custom', variable_get("date_format_{$format}", key($format_options)));
-        }
+    // Other site date formats (D7 needed date_api for this list; Backdrop
+    // core keeps all formats in system.date config).
+    $time = REQUEST_TIME;
+    $custom_formats = array_diff_key(system_get_date_formats(), array_fill_keys(array('short', 'medium', 'long', 'custom', 'oa_date'), TRUE));
+    foreach ($custom_formats as $format => $format_options) {
+      if (empty($format_options['hidden'])) {
+        $form['oa_date']['#options'][$format] = format_date($time, 'custom', $format_options['pattern']);
       }
     }
   }
@@ -47,13 +47,18 @@ class oa_date_handler_field_date extends views_handler_field_date {
    */
   function render($values) {
     if (!empty($this->options['oa_date'])) {
-      $value = $values->{$this->field_alias};
+      $value = $this->get_value($values);
+      if ($value && !is_numeric($value)) {
+        $value = strtotime($value);
+      }
       if ($this->options['oa_date'] === 'oa_date') {
-        return $value ? oa_date_format_date($value) : theme('views_nodate');
+        return $value ? oa_date_format_date($value) : '';
       }
       else {
-        $format = variable_get("date_format_{$this->options['reldate']}", FALSE);
-        return $value && $format ? format_date($value, 'custom', $format) : theme('views_nodate');
+        // D7 read the misnamed option 'reldate' here (from the reldate
+        // module this came from), so other formats never rendered.
+        $format = system_date_format_load($this->options['oa_date']);
+        return $value && $format ? format_date($value, 'custom', $format['pattern']) : '';
       }
     }
     return parent::render($values);
