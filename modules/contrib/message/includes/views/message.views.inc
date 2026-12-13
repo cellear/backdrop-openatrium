@@ -7,7 +7,7 @@
 /**
  * "Message" entity Views definition.
  */
-class MessageViewsController extends EntityDefaultViewsController {
+class MessageViewsController extends EntityPlusDefaultViewsController {
 
   /**
    * Override views_data().

@@ -1,24 +1,10 @@
 <?php
 /**
  * @file
- * message_example.features.inc
+ * Default message types of the Message example module.
+ *
+ * Backdrop port: was message_example.features.inc (D7 Features export).
  */
-
-/**
- * Implements hook_ctools_plugin_api().
- */
-function message_example_ctools_plugin_api($module = NULL, $api = NULL) {
-  if ($module == "strongarm" && $api == "strongarm") {
-    return array("version" => "1");
-  }
-}
-
-/**
- * Implements hook_views_api().
- */
-function message_example_views_api($module = NULL, $api = NULL) {
-  return array("api" => "3.0");
-}
 
 /**
  * Implements hook_default_message_type().

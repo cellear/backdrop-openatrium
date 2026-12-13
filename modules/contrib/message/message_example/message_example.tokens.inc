@@ -74,6 +74,7 @@ function message_example_trim_body($entity_type, $entity) {
     'max_length' => 50,
     'html' => TRUE,
   );
+  module_load_include('inc', 'views', 'includes/utility');
   $trim_text = views_trim_text($options, $field_value);
 
   // Checking if we need to add the "Read more" link.

@@ -7,7 +7,7 @@ class message_handler_filter_message_type_category extends views_handler_filter_
       $options = array();
       $options['message_type'] = t('Default message type category');
       foreach (message_type_category_load() as $message_category) {
-        $options[$message_category->category] = !empty($message_category->description) ? $message_category->description : $message_type->category;
+        $options[$message_category->category] = !empty($message_category->description) ? $message_category->description : $message_category->category;
       }
       $this->value_options = $options;
     }

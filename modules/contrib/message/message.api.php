@@ -23,7 +23,7 @@
  *
  * The module may add elements to $message->content prior to rendering. The
  * structure of $message->content is a renderable array as expected by
- * drupal_render().
+ * backdrop_render().
  *
  * @see hook_entity_prepare_view()
  * @see hook_entity_view()
@@ -49,7 +49,7 @@ function hook_message_view($message, $view_mode, $langcode) {
  * If the module wishes to act on the rendered HTML of the message rather than
  * the structured content array, it may use this hook to add a #post_render
  * callback. Alternatively, it could also implement hook_preprocess_message().
- * See drupal_render() and theme() documentation respectively for details.
+ * See backdrop_render() and theme() documentation respectively for details.
  *
  * @see hook_entity_view_alter()
  */

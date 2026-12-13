@@ -1,20 +1,20 @@
 <?php
 /**
  * @file
- * message_example.strongarm.inc
+ * Field bundle settings of the Message example message types.
  */
 
 /**
- * Implements hook_strongarm().
+ * Field bundle settings for the example message types.
+ *
+ * Was a Strongarm export of the D7 variables
+ * field_bundle_settings_message__<type>; Backdrop keeps these in
+ * field.bundle.message.<type> config, set by message_example_install().
  */
-function message_example_strongarm() {
+function _message_example_bundle_settings() {
   $export = array();
 
-  $strongarm = new stdClass();
-  $strongarm->disabled = FALSE; /* Edit this to true to make a default strongarm disabled initially */
-  $strongarm->api_version = 1;
-  $strongarm->name = 'field_bundle_settings_message__example_create_comment';
-  $strongarm->value = array(
+  $export['example_create_comment'] = array(
     'view_modes' => array(
       'full' => array(
         'custom_settings' => TRUE,
@@ -56,13 +56,8 @@ function message_example_strongarm() {
       ),
     ),
   );
-  $export['field_bundle_settings_message__example_create_comment'] = $strongarm;
 
-  $strongarm = new stdClass();
-  $strongarm->disabled = FALSE; /* Edit this to true to make a default strongarm disabled initially */
-  $strongarm->api_version = 1;
-  $strongarm->name = 'field_bundle_settings_message__example_create_node';
-  $strongarm->value = array(
+  $export['example_create_node'] = array(
     'view_modes' => array(
       'full' => array(
         'custom_settings' => TRUE,
@@ -117,13 +112,8 @@ function message_example_strongarm() {
       ),
     ),
   );
-  $export['field_bundle_settings_message__example_create_node'] = $strongarm;
 
-  $strongarm = new stdClass();
-  $strongarm->disabled = FALSE; /* Edit this to true to make a default strongarm disabled initially */
-  $strongarm->api_version = 1;
-  $strongarm->name = 'field_bundle_settings_message__example_user_register';
-  $strongarm->value = array(
+  $export['example_user_register'] = array(
     'view_modes' => array(
       'full' => array(
         'custom_settings' => TRUE,
@@ -151,7 +141,6 @@ function message_example_strongarm() {
       ),
     ),
   );
-  $export['field_bundle_settings_message__example_user_register'] = $strongarm;
 
   return $export;
 }

@@ -40,7 +40,7 @@ class Message extends Entity {
    */
   public $data = array();
 
-  public function __construct($values = array()) {
+  public function __construct(array $values = array()) {
     if (!isset($values['uid']) && isset($values['user'])) {
       $values['uid'] = $values['user']->uid;
       unset($values['user']);
@@ -49,13 +49,73 @@ class Message extends Entity {
       $values['type'] = $values['type']->name;
     }
 
-    parent::__construct($values, 'message');
+    parent::__construct($values);
     if (!isset($this->uid)) {
       $this->uid = $GLOBALS['user']->uid;
     }
     if (!isset($this->timestamp)) {
       $this->timestamp = time();
     }
+  }
+
+  /**
+   * Implements EntityInterface::id().
+   */
+  public function id() {
+    return isset($this->mid) ? $this->mid : NULL;
+  }
+
+  /**
+   * Implements EntityInterface::entityType().
+   */
+  public function entityType() {
+    return 'message';
+  }
+
+  /**
+   * Implements EntityInterface::bundle().
+   */
+  public function bundle() {
+    return $this->type;
+  }
+
+  /**
+   * Implements EntityInterface::label().
+   *
+   * Messages have no label.
+   */
+  public function label() {
+    return NULL;
+  }
+
+  /**
+   * Implements EntityInterface::uri().
+   *
+   * Messages have no page of their own.
+   */
+  public function uri() {
+    return NULL;
+  }
+
+  /**
+   * D7 Entity API compatibility: the entity ID.
+   */
+  public function identifier() {
+    return $this->id();
+  }
+
+  /**
+   * D7 Entity API compatibility: an entity metadata wrapper for this message.
+   */
+  public function wrapper() {
+    return entity_metadata_wrapper('message', $this);
+  }
+
+  /**
+   * Implements EntityInterface::access().
+   */
+  public function access($op, $account = NULL) {
+    return message_access($op, $this, $account);
   }
 
   /**
@@ -135,7 +195,7 @@ class Message extends Entity {
         '#weight' => $value['weight'],
       );
     }
-    return entity_get_controller($this->entityType)->buildContent($this, $view_mode, $langcode, $content);
+    return entity_get_controller($this->entityType())->buildContent($this, $view_mode, $langcode, $content);
   }
 
   /**
@@ -192,7 +252,7 @@ class Message extends Entity {
           case '%':
           default:
             // Escaped and placeholder.
-            $args[$key] = drupal_placeholder($value);
+            $args[$key] = backdrop_placeholder($value);
             break;
 
           case '!':
@@ -247,8 +307,7 @@ class Message extends Entity {
     if (empty($this->is_new) || !empty($this->data['skip token hardcode'])) {
       // Message isn't new, or message explicitly doesn't want token
       // hardcoding
-      parent::save();
-      return;
+      return parent::save();
     }
 
     $context = array('message' => $this);
@@ -288,6 +347,6 @@ class Message extends Entity {
     }
 
     $this->arguments = array_merge($this->arguments, $tokens);
-    parent::save();
+    return parent::save();
   }
 }

@@ -5,7 +5,8 @@
  * Message example.
  */
 
-include_once('message_example.features.inc');
+module_load_include('inc', 'message_example', 'message_example.message_types');
+module_load_include('inc', 'message_example', 'message_example.tokens');
 
 /**
  * Implements hook_ctools_plugin_directory().
@@ -56,9 +57,9 @@ function message_example_comment_insert($comment) {
 }
 
 /**
- * Implements hook_user_insert()
+ * Implements hook_user_insert().
  */
-function message_example_user_insert(&$edit, $account, $category) {
+function message_example_user_insert($account) {
   $message = message_create('example_user_register', array(), $account);
   $wrapper = entity_metadata_wrapper('message', $message);
   $wrapper->field_published->set($account->status);
@@ -89,7 +90,7 @@ function message_example_comment_update($comment) {
  *   The entity object.
  */
 function message_example_update_message_status($entity_type, $entity) {
-  if ($entity->status == $entity->original->status) {
+  if (!isset($entity->original) || $entity->status == $entity->original->status) {
     // status didn't change.
     return;
   }

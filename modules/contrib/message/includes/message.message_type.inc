@@ -111,8 +111,78 @@ class MessageType extends Entity {
    */
   public $data = array();
 
-  public function __construct($values = array()) {
-    parent::__construct($values, 'message_type');
+  public function __construct(array $values = array()) {
+    parent::__construct($values);
+  }
+
+  /**
+   * Implements EntityInterface::id().
+   */
+  public function id() {
+    return isset($this->id) ? $this->id : NULL;
+  }
+
+  /**
+   * Implements EntityInterface::entityType().
+   */
+  public function entityType() {
+    return 'message_type';
+  }
+
+  /**
+   * Implements EntityInterface::bundle().
+   */
+  public function bundle() {
+    return $this->category;
+  }
+
+  /**
+   * Implements EntityInterface::uri().
+   */
+  public function uri() {
+    return array(
+      'path' => 'admin/structure/messages/manage/' . $this->name,
+      'options' => array(),
+    );
+  }
+
+  /**
+   * Implements EntityInterface::access().
+   */
+  public function access($op, $account = NULL) {
+    return message_type_access($op, $this, $account);
+  }
+
+  /**
+   * D7 Entity API compatibility: the machine name.
+   */
+  public function identifier() {
+    return $this->name;
+  }
+
+  /**
+   * D7 Entity API compatibility: an entity metadata wrapper.
+   */
+  public function wrapper() {
+    return entity_metadata_wrapper('message_type', $this);
+  }
+
+  /**
+   * D7 Entity API compatibility: checks the exportable status.
+   *
+   * @param int $status
+   *   ENTITY_PLUS_CUSTOM, ENTITY_PLUS_IN_CODE, ENTITY_PLUS_OVERRIDDEN or
+   *   ENTITY_PLUS_FIXED (D7: ENTITY_CUSTOM, ENTITY_IN_CODE, ...).
+   */
+  public function hasStatus($status) {
+    return entity_plus_has_status('message_type', $this, $status);
+  }
+
+  /**
+   * D7 Entity API compatibility: whether the type is defined in code only.
+   */
+  public function isLocked() {
+    return isset($this->status) && empty($this->is_new) && (($this->status & ENTITY_PLUS_IN_CODE) || ($this->status & ENTITY_PLUS_FIXED));
   }
 
   /**
@@ -161,7 +231,7 @@ class MessageType extends Entity {
     if (empty($langcode) && module_exists('locale')) {
       // Get the langcode from the current language.
       global $language;
-      $langcode = $language->language;
+      $langcode = $language->langcode;
     }
 
     // Let the metadata wrapper deal with the language.
@@ -198,13 +268,14 @@ class MessageType extends Entity {
   }
 
   public function save() {
-    parent::save();
+    $return = parent::save();
     // Clear the entity property info cache, as changed argument-keys result
     // in different entity property info.
     entity_property_info_cache_clear();
 
     // Clear the field info cache, so extra fields info is purged.
-    _field_info_collate_fields(TRUE);
+    field_info_cache_clear();
+    return $return;
   }
 
   /**

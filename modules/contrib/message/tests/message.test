@@ -1,9 +1,17 @@
 <?php
+/**
+ * @file
+ * Tests for the Message module.
+ *
+ * Backdrop port of message 7.x-1.12 tests/message.test. The Rules
+ * integration test (MessageRulesIntegrationTestCase) was dropped: Rules is
+ * not part of this port. See ../PORTING.md.
+ */
 
 /**
  * Test the Message CRUD handling.
  */
-class MessageCrud extends DrupalWebTestCase {
+class MessageCrud extends BackdropWebTestCase {
 
   public static function getInfo() {
     return array(
@@ -21,7 +29,7 @@ class MessageCrud extends DrupalWebTestCase {
    * Test CRUD of message entity.
    */
   function testMessageCrud() {
-    $web_user = $this->drupalCreateUser();
+    $web_user = $this->backdropCreateUser();
 
     $message_type = message_type_create('foo', array('message_text' => array(LANGUAGE_NONE => array(array('value' => 'Example text.')))));
     $message_type->save();
@@ -51,7 +59,7 @@ class MessageCrud extends DrupalWebTestCase {
 /**
  * Test the Message CRUD handling.
  */
-class MessageShowMessage extends DrupalWebTestCase {
+class MessageShowMessage extends BackdropWebTestCase {
 
   public static function getInfo() {
     return array(
@@ -70,11 +78,20 @@ class MessageShowMessage extends DrupalWebTestCase {
    */
   function testMessageView() {
     // Add language.
-    module_enable(array('locale'));
-    require_once DRUPAL_ROOT . '/includes/locale.inc';
+    // Backdrop: per-language field values come from the Language module
+    // (D7: Locale), and languages are added with language_save().
+    module_enable(array('language', 'locale'));
     for ($i = 0; $i < 2; ++$i) {
-      locale_add_language('l' . $i, $this->randomString(), $this->randomString());
+      $language = (object) array(
+        'langcode' => 'l' . $i,
+        'name' => $this->randomString(),
+        'native' => $this->randomString(),
+      );
+      language_save($language);
     }
+    // Entity info decides about the field translation handler, so rebuild it.
+    entity_info_cache_clear();
+    field_info_cache_clear();
 
     $property = MESSAGE_FIELD_MESSAGE_TEXT;
 
@@ -207,7 +224,7 @@ class MessageShowMessage extends DrupalWebTestCase {
 
     // Ensure partials get rendered, before changing any display settings.
     $build = $message->view();
-    $text = drupal_render($build);
+    $text = backdrop_render($build);
     $partial1_pos = strpos($text, 'first partial');
     $partial2_pos = strpos($text, 'second partial');
     $partial3_pos = strpos($text, 'third partial');
@@ -227,7 +244,7 @@ class MessageShowMessage extends DrupalWebTestCase {
 
     // Render the message text using Full view mode.
     $build = $message->view('full');
-    $text = drupal_render($build);
+    $text = backdrop_render($build);
     $partial2_pos = strpos($text, 'second partial');
     $partial3_pos = strpos($text, 'third partial');
     $partial4_pos = strpos($text, 'fourth partial');
@@ -259,7 +276,7 @@ class MessageShowMessage extends DrupalWebTestCase {
     $message_wrapper->field_bar->set('sample field text');
 
     $build = $message->view('full');
-    $text = drupal_render($build);
+    $text = backdrop_render($build);
     $partial2_pos = strpos($text, 'second partial');
     $partial3_pos = strpos($text, 'third partial');
     $partial4_pos = strpos($text, 'fourth partial');
@@ -307,7 +324,7 @@ class MessageShowMessage extends DrupalWebTestCase {
 /**
  * Test the Message and tokens integration.
  */
-class MessageTokens extends DrupalWebTestCase {
+class MessageTokens extends BackdropWebTestCase {
 
   public static function getInfo() {
     return array(
@@ -325,7 +342,7 @@ class MessageTokens extends DrupalWebTestCase {
    * Test token replacement in a message type.
    */
   function testTokens() {
-    $user1 = $this->drupalCreateUser();
+    $user1 = $this->backdropCreateUser();
     $random_text = $this->randomName();
     $token_message = '[message:user:name] ' . $random_text;
     $replaced_message = $user1->name . ' ' . $random_text;
@@ -351,7 +368,7 @@ class MessageTokens extends DrupalWebTestCase {
    * Test token hardcoding in a message type.
    */
   function testTokensHardcode() {
-    $user1 = $this->drupalCreateUser();
+    $user1 = $this->backdropCreateUser();
     $name = $user1->name;
     $random_text = $this->randomName();
 
@@ -405,53 +422,9 @@ class MessageTokens extends DrupalWebTestCase {
 }
 
 /**
- * Test the Rules integration.
- */
-class MessageRulesIntegrationTestCase extends DrupalWebTestCase {
-
-  public static function getInfo() {
-    return array(
-      'name' => 'Message Rules integration',
-      'description' => 'Tests the message module Rules integration.',
-      'group' => 'Message',
-      'dependencies' => array('rules'),
-    );
-  }
-
-  function setUp() {
-    parent::setUp('rules', 'message');
-  }
-
-  /**
-   * Tests creating a message via an action.
-   */
-  function testCRUD() {
-    $message_type = message_type_create('foo', array('message_text' => array(LANGUAGE_NONE => array(array('value' => 'Example text.')))));
-    $message_type->save();
-
-    $rule = rule();
-    $rule->action('entity_create', array(
-      'type' => 'message',
-      'param_type' => 'foo',
-      'param_user' => entity_metadata_wrapper('user', $GLOBALS['user']),
-    ));
-    $rule->integrityCheck();
-    $rule->execute();
-
-    // Checker whether a new message has been saved.
-    $messages = message_load_multiple(FALSE, array('type' => 'foo'));
-    $message = reset($messages);
-
-    $this->assertTrue(!empty($message), 'Message has been saved using Rules.');
-    $this->assertEqual($message->uid, $GLOBALS['user']->uid , 'Message has been saved for the right user.');
-    RulesLog::logger()->checkLog();
-  }
-}
-
-/**
  * Test the Message cron functionallity.
  */
-class MessageCron extends DrupalWebTestCase {
+class MessageCron extends BackdropWebTestCase {
 
   public static function getInfo() {
     return array(
@@ -470,7 +443,7 @@ class MessageCron extends DrupalWebTestCase {
    * settings.
    */
   function testPurge() {
-    $web_user = $this->drupalCreateUser();
+    $web_user = $this->backdropCreateUser();
 
     // Create a purgeable message type with max quota 2 and max days 0.
     $values = array(
@@ -544,9 +517,9 @@ class MessageCron extends DrupalWebTestCase {
    */
   function testPurgeRequestLimit() {
     // Set maximal amount of messages to delete.
-    variable_set('message_delete_cron_limit', 10);
+    config_set('message.settings', 'delete_cron_limit', 10);
 
-    $web_user = $this->drupalCreateUser();
+    $web_user = $this->backdropCreateUser();
 
     // Create a purgeable message type with max quota 2 and max days 0.
     $values = array(
@@ -590,11 +563,11 @@ class MessageCron extends DrupalWebTestCase {
    */
   function testPurgeGlobalSettings() {
     // Set global purge settings.
-    variable_set('message_purge_enable', TRUE);
-    variable_set('message_purge_quota', 1);
-    variable_set('message_purge_days', 2);
+    config_set('message.settings', 'purge_enable', TRUE);
+    config_set('message.settings', 'purge_quota', 1);
+    config_set('message.settings', 'purge_days', 2);
 
-    $web_user = $this->drupalCreateUser();
+    $web_user = $this->backdropCreateUser();
 
     $message_type = message_type_create('type1');
     $message_type->save();
@@ -638,7 +611,7 @@ class MessageCron extends DrupalWebTestCase {
 /**
  * Test the Message delete on entity delete functionallity.
  */
-class MessageEntityDelete extends DrupalWebTestCase {
+class MessageEntityDelete extends BackdropWebTestCase {
 
   public static function getInfo() {
     return array(
@@ -652,7 +625,7 @@ class MessageEntityDelete extends DrupalWebTestCase {
   function setUp() {
     parent::setUp('message', 'entityreference');
 
-    variable_set('message_delete_on_entity_delete', array('node', 'taxonomy_term', 'user'));
+    config_set('message.settings', 'delete_on_entity_delete', array('node', 'taxonomy_term', 'user'));
 
     // Create a term reference field.
     $field = array(
@@ -769,26 +742,30 @@ class MessageEntityDelete extends DrupalWebTestCase {
     field_create_instance($instance);
 
     // Create a terms vocobulary.
-    $vocabulary = new stdClass();
-    $vocabulary->name = 'Terms';
-    $vocabulary->machine_name = 'terms';
+    $vocabulary = new TaxonomyVocabulary(array(
+      'name' => 'Terms',
+      'machine_name' => 'terms',
+    ));
     taxonomy_vocabulary_save($vocabulary);
+
+    // Backdrop: the testing profile has no Article content type.
+    $this->backdropCreateContentType(array('type' => 'article', 'name' => 'Article'));
 
     $message_type = message_type_create('mt1', array());
     $message_type->save();
 
     // Create nodes and terms.
     for ($i = 1; $i <= 5; $i++) {
-      $node = new stdClass();
-      $node->type = 'article';
+      $node = entity_create('node', array('type' => 'article'));
       node_object_prepare($node);
       $node->title = "node $i";
-      $node->language = LANGUAGE_NONE;
+      $node->langcode = LANGUAGE_NONE;
       node_save($node);
 
-      $term = new stdClass();
-      $term->name = "term $i";
-      $term->vid = 1;
+      $term = entity_create('taxonomy_term', array(
+        'name' => "term $i",
+        'vocabulary' => 'terms',
+      ));
       taxonomy_term_save($term);
     }
   }
@@ -839,7 +816,7 @@ class MessageEntityDelete extends DrupalWebTestCase {
     $this->assertTrue(empty($message), 'Message deleted after deleting single referenced term while another the message still references other term in another field.');
 
     // Test user reference.
-    $account = $this->drupalCreateUser();
+    $account = $this->backdropCreateUser();
     $message = message_create('mt1', array());
     $wrapper = entity_metadata_wrapper('message', $message);
     $wrapper->field_user_ref->set($account->uid);

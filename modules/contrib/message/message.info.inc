@@ -15,7 +15,7 @@ class MessageMetadataController extends EntityDefaultMetadataController {
     $properties = &$info[$this->type]['properties'];
 
     $properties['type'] = array(
-      'setter callback' => 'entity_property_verbatim_set',
+      'setter callback' => 'entity_plus_property_verbatim_set',
       'required' => TRUE,
       'description' => t('The message type.'),
       'type' => 'message_type',
@@ -29,15 +29,15 @@ class MessageMetadataController extends EntityDefaultMetadataController {
       'label' => t("User"),
       'type' => 'user',
       'description' => t("The user for which to log the message."),
-      'getter callback' => 'entity_property_getter_method',
-      'setter callback' => 'entity_property_setter_method',
+      'getter callback' => 'entity_plus_property_getter_method',
+      'setter callback' => 'entity_plus_property_setter_method',
       'schema field' => 'uid',
       'required' => TRUE,
     );
 
     $properties['timestamp'] = array(
       'type' => 'date',
-      'setter callback' => 'entity_property_verbatim_set',
+      'setter callback' => 'entity_plus_property_verbatim_set',
       'description' => t('The time the message has been logged.'),
     ) + $properties['timestamp'];
 
@@ -63,11 +63,11 @@ class MessageMetadataController extends EntityDefaultMetadataController {
         'label' => t('Message arguments'),
         'type' => 'struct',
         'description' => t("The arguments to associate with the message."),
-        'getter callback' => 'entity_property_verbatim_get',
-        'setter callback' => 'entity_property_verbatim_set',
+        'getter callback' => 'entity_plus_property_verbatim_get',
+        'setter callback' => 'entity_plus_property_verbatim_set',
         'property info' => array(),
       );
-      $keys = array_filter(unserialize($type->argument_keys));
+      $keys = array_filter((array) unserialize((string) $type->argument_keys));
       foreach ($keys as $key) {
         // Add the argument keys so they can later be referenced by
         // entity-metadata. For example if the message is "hello @foo", then

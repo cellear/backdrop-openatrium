@@ -40,8 +40,9 @@ class MessageTypeUIController extends EntityDefaultUIController {
 /**
  * Menu callback; Admin settings form.
  */
-function message_user_admin_settings($form_state) {
-  $form = array();
+function message_user_admin_settings($form, &$form_state) {
+  $config = config('message.settings');
+  $form['#config'] = 'message.settings';
 
   $form['purge'] = array(
     '#type' => 'fieldset',
@@ -52,7 +53,7 @@ function message_user_admin_settings($form_state) {
     '#type' => 'checkbox',
     '#title' => t('Purge messages'),
     '#description' => t('When enabled, old messages will be deleted.'),
-    '#default_value' => variable_get('message_purge_enable', FALSE),
+    '#default_value' => $config->get('purge_enable'),
   );
 
   $states = array(
@@ -65,7 +66,7 @@ function message_user_admin_settings($form_state) {
     '#type' => 'textfield',
     '#title' => t('Messages quota'),
     '#description' => t('Maximal (approximate) amount of messages.'),
-    '#default_value' => variable_get('message_purge_quota', NULL),
+    '#default_value' => $config->get('purge_quota'),
     '#element_validate' => array('element_validate_integer_positive'),
     '#states' => $states,
   );
@@ -74,7 +75,7 @@ function message_user_admin_settings($form_state) {
     '#type' => 'textfield',
     '#title' => t('Purge messages older than'),
     '#description' => t('Maximal message age in days.'),
-    '#default_value' => variable_get('message_purge_days', NULL),
+    '#default_value' => $config->get('purge_days'),
     '#element_validate' => array('element_validate_integer_positive'),
     '#states' => $states,
   );
@@ -89,12 +90,12 @@ function message_user_admin_settings($form_state) {
     '#type' => 'select',
     '#multiple' => TRUE,
     '#options' => $options,
-    '#default_value' => variable_get('message_delete_on_entity_delete', array('node', 'user', 'taxonomy_term', 'comment')),
+    '#default_value' => $config->get('delete_on_entity_delete'),
     '#description' => t('Messages that reference entities of these types will be deleted when the referenced entity gets deleted.'),
   );
 
-  // Display link to the copy form if the locale module is enabled.
-  if (module_exists('locale')) {
+  // Display link to the copy form if the language module is enabled.
+  if (module_exists('language')) {
     $form['links'] = array(
       '#type' => 'fieldset',
       '#title' => t('Other settings'),
@@ -109,20 +110,43 @@ function message_user_admin_settings($form_state) {
     '#type' => 'checkbox',
     '#title' => t('Use queue'),
     '#description' => t('Delete messages without existing reference via queue.'),
-    '#default_value' => variable_get('message_use_queue', FALSE),
+    '#default_value' => $config->get('use_queue'),
   );
 
-  return system_settings_form($form);
+  $form['actions']['#type'] = 'actions';
+  $form['actions']['submit'] = array(
+    '#type' => 'submit',
+    '#value' => t('Save configuration'),
+  );
+  return $form;
+}
+
+/**
+ * Submit handler for the Message settings form.
+ *
+ * Backdrop: the D7 form used system_settings_form() and variables named
+ * message_<key>; the values now live in message.settings config.
+ */
+function message_user_admin_settings_submit($form, &$form_state) {
+  $values = $form_state['values'];
+  $config = config('message.settings');
+  $config->set('purge_enable', (bool) $values['message_purge_enable']);
+  $config->set('purge_quota', $values['message_purge_quota'] === '' ? NULL : (int) $values['message_purge_quota']);
+  $config->set('purge_days', $values['message_purge_days'] === '' ? NULL : (int) $values['message_purge_days']);
+  $config->set('delete_on_entity_delete', array_values(array_filter((array) $values['message_delete_on_entity_delete'])));
+  $config->set('use_queue', (bool) $values['message_use_queue']);
+  $config->save();
+  backdrop_set_message(t('The configuration options have been saved.'));
 }
 
 /**
  * Menu callback; Texts copying settings form.
  */
 function message_admin_text_copy($form, $form_state) {
-  // Only display the form if the locale module is enabled.
-  if (!module_exists('locale')) {
+  // Only display the form if the language module is enabled.
+  if (!module_exists('language')) {
     $form['_notice'] = array(
-      '#markup' => t('Copying messages text fields is dependent on the locale module.'),
+      '#markup' => t('Copying messages text fields is dependent on the Language module.'),
     );
     return $form;
   }
@@ -203,7 +227,7 @@ function message_type_form($form, &$form_state, $message_type, $op = 'edit') {
     $message_type->description .= ' (cloned)';
     // Save the original message type into form state so that the submit
     // handler can clone its field instances.
-    $form_state['original_message_type'] = menu_get_object('entity_object', 4);
+    $form_state['original_message_type'] = menu_get_object('entity_ui_object', 4);
   }
 
   $form['description'] = array(
@@ -218,7 +242,7 @@ function message_type_form($form, &$form_state, $message_type, $op = 'edit') {
   $form['name'] = array(
     '#type' => 'machine_name',
     '#default_value' => isset($message_type->name) ? $message_type->name : '',
-    '#disabled' => $message_type->hasStatus(ENTITY_IN_CODE),
+    '#disabled' => $message_type->hasStatus(ENTITY_PLUS_IN_CODE),
     '#machine_name' => array(
       'exists' => 'message_type_load',
       'source' => array('description'),
@@ -274,14 +298,14 @@ function message_type_form($form, &$form_state, $message_type, $op = 'edit') {
   );
 
   $field_language = NULL;
-  if (module_exists('locale')) {
+  if (module_exists('language')) {
     $options = array();
     foreach (language_list() as $key => $value) {
       if (!empty($value->enabled)) {
         $options[$key] = $value->name;
       }
     }
-    $field_language = !empty($form_state['values']['language']) ? $form_state['values']['language'] : language_default()->language;
+    $field_language = !empty($form_state['values']['language']) ? $form_state['values']['language'] : language_default()->langcode;
     $form['language'] += array(
       '#type' => 'select',
       '#options' => $options,
@@ -313,18 +337,11 @@ function message_type_form($form, &$form_state, $message_type, $op = 'edit') {
     $form['entity_token'] = array('#markup' => '<p>' . t('Optional: Enable "Entity token" module to use Message and Message-type related tokens.') . '</p>');
   }
 
-  if (module_exists('token')) {
-    $form['token_tree'] = array(
-      '#theme' => 'token_tree',
-      '#token_types' => $token_types + array('all'),
-    );
-
-  }
-  else {
-    $form['token_tree'] = array(
-      '#markup' => '<p>' . t("Optional: Install <a href='@token-url'>Token</a> module, to show a the list of available tokens.", array('@token-url' => 'http://drupal.org/project/token')) . '</p>',
-    );
-  }
+  // Backdrop core has token support.
+  $form['token_tree'] = array(
+    '#theme' => 'token_tree_link',
+    '#token_types' => $token_types,
+  );
 
   $params = array(
     '@url-rules' => 'http://drupal.org/project/rules',
@@ -409,7 +426,7 @@ function message_type_form($form, &$form_state, $message_type, $op = 'edit') {
     '#weight' => 40,
   );
 
-  if (!$message_type->hasStatus(ENTITY_IN_CODE) && $op != 'add') {
+  if (!$message_type->hasStatus(ENTITY_PLUS_IN_CODE) && $op != 'add') {
     $form['actions']['delete'] = array(
       '#type' => 'submit',
       '#value' => t('Delete message type'),

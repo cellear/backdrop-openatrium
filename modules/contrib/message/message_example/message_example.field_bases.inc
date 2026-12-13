@@ -1,13 +1,13 @@
 <?php
 /**
  * @file
- * message_example.features.field_base.inc
+ * Field bases created by message_example_install() (was a Features export).
  */
 
 /**
- * Implements hook_field_default_field_bases().
+ * Field bases created by message_example_install() (was a Features export).
  */
-function message_example_field_default_field_bases() {
+function _message_example_field_bases() {
   $field_bases = array();
 
   // Exported field_base: 'field_comment_ref'

@@ -1,13 +1,13 @@
 <?php
 /**
  * @file
- * message_example.features.field_instance.inc
+ * Field instances created by message_example_install() (was a Features export).
  */
 
 /**
- * Implements hook_field_default_field_instances().
+ * Field instances created by message_example_install() (was a Features export).
  */
-function message_example_field_default_field_instances() {
+function _message_example_field_instances() {
   $field_instances = array();
 
   // Exported field_instance: 'message-example_create_comment-field_comment_ref'

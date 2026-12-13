@@ -3,7 +3,7 @@
 /**
  * Testing the arguments handler for messages.
  */
-class MessageArgumentsTestCase extends DrupalWebTestCase {
+class MessageArgumentsTestCase extends BackdropWebTestCase {
 
   /**
    * @var \stdClass
@@ -26,7 +26,7 @@ class MessageArgumentsTestCase extends DrupalWebTestCase {
   function setUp() {
     parent::setUp('message', 'message_example');
 
-    $this->user = $this->drupalCreateUser();
+    $this->user = $this->backdropCreateUser();
   }
 
   /**
