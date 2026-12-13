@@ -5,6 +5,8 @@
  * Base class for section access tests.
  */
 
+require_once __DIR__ . '/../../../tests/oa_coreBase.test';
+
 abstract class oa_sectionsNodeAccessBase extends oa_coreBaseWebTest {
 
   /**
@@ -24,8 +26,8 @@ abstract class oa_sectionsNodeAccessBase extends oa_coreBaseWebTest {
    *   A group that space member is part of.
    */
   protected function oaTestOaSectionAccess($text, $test_space, $space_admin, $space_member, $space_member_2, $non_member, $group_for_section = NULL, $team_for_section = NULL) {
-    $this->drupalLogin($space_admin);
-    $this->drupalGet('node/' . $test_space->nid);
+    $this->backdropLogin($space_admin);
+    $this->backdropGet('node/' . $test_space->nid);
     $anon = user_load(0);
     $section_public = $this->createNodeInOaSpace($test_space, array('type' => 'oa_section'));
     $section_space_member_only = $this->createNodeInOaSpace($test_space, array(
@@ -97,14 +99,14 @@ abstract class oa_sectionsNodeAccessBase extends oa_coreBaseWebTest {
    */
   protected function oaTestOaSectionAccessToSection($space_text, $member_text, $section_text, $space, $section, $account, $has_access) {
     if ($account->uid) {
-      $this->drupalLogin($account);
+      $this->backdropLogin($account);
     }
     else {
-      $this->drupalLogout();
+      $this->backdropLogout();
     }
 
     // Test node_access directly and viewing section page.
-    $this->drupalGet('node/' . $section->nid);
+    $this->backdropGet('node/' . $section->nid);
     if ($has_access) {
       $this->assertTrue(node_access('view', $section, $account), t('@member has view access to @section section for @space',
         array('@space' => $space_text, '@member' => $member_text, '@section' => $section_text)));
@@ -120,7 +122,7 @@ abstract class oa_sectionsNodeAccessBase extends oa_coreBaseWebTest {
     }
 
     // Test listing of sections (by viewing space homepage)
-    $this->drupalGet('node/' . $space->nid);
+    $this->backdropGet('node/' . $space->nid);
     if ($has_access) {
       $this->assertText($section->title,  t('@member can view @section section on @space homepage',
         array('@space' => $space_text, '@member' => $member_text, '@section' => $section_text)));

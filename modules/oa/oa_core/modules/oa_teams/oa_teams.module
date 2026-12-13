@@ -4,12 +4,27 @@
  * Code for the Open Atrium Teams feature.
  */
 
-include_once 'oa_teams.features.inc';
+// Backdrop: the oa_team node type, fields and views are config (config/);
+// the Drupal 7 exports are kept in legacy/. See PORTING.md.
 
 /**
  * Name of default OpenAtrium Section field (for Organic Groups Fields UI).
  */
-define('OA_TEAM_USERS_FIELD', 'field_oa_team_users');
+if (!defined('OA_TEAM_USERS_FIELD')) {
+  define('OA_TEAM_USERS_FIELD', 'field_oa_team_users');
+}
+
+/**
+ * Implements hook_ctools_plugin_api().
+ */
+function oa_teams_ctools_plugin_api($module = NULL, $api = NULL) {
+  if ($module == "page_manager" && $api == "pages_default") {
+    return array("version" => "1");
+  }
+  if ($module == "panelizer" && $api == "panelizer") {
+    return array("version" => "1");
+  }
+}
 
 /**
  * Implements hook_ctools_plugin_directory().
@@ -18,9 +33,31 @@ function oa_teams_ctools_plugin_directory($owner, $plugin_type) {
   if ($owner == 'ctools' && $plugin_type == 'content_types') {
     return 'plugins/content_types';
   }
-  elseif ($owner == 'entityreference') {
-    return 'plugins/entityreference_' . $plugin_type;
-  }
+}
+
+/**
+ * Implements hook_autoload_info().
+ */
+function oa_teams_autoload_info() {
+  return array(
+    'OaTeams_SelectionHandler' => 'plugins/entityreference_selection/OaTeams_SelectionHandler.class.php',
+  );
+}
+
+/**
+ * Implements hook_entityreference_selection_plugins().
+ *
+ * Drupal 7 Entity Reference found this as a CTools plugin in
+ * plugins/entityreference_selection/oa_teams.inc.
+ */
+function oa_teams_entityreference_selection_plugins() {
+  return array(
+    'oa_teams' => array(
+      'title' => t('Open Atrium Teams (includes inherited Teams)'),
+      'class' => 'OaTeams_SelectionHandler',
+      'weight' => 100,
+    ),
+  );
 }
 
 /**
@@ -42,7 +79,7 @@ function oa_teams_menu() {
  * Implements hook_theme().
  */
 function oa_teams_theme() {
-  $path = drupal_get_path('module', 'oa_teams') . '/templates';
+  $path = backdrop_get_path('module', 'oa_teams') . '/templates';
   return array(
     'oa_teams_members' => array(
       'template'  => 'oa-teams-members',
@@ -144,47 +181,51 @@ function oa_teams_form_node_form_alter(&$form, &$form_state, $form_id) {
  * Adds a user to a team
  */
 function oa_teams_add_member($team, $uid) {
-  $account = user_load($uid);
-  $wrapper = entity_metadata_wrapper('node', $team);
-  $users = $wrapper->{OA_TEAM_USERS_FIELD}->value();
-  $users[] = $account;
-  $wrapper->{OA_TEAM_USERS_FIELD}->set($users);
-  $wrapper->save();
+  // Backdrop: plain field values instead of entity_metadata_wrapper().
+  $items = isset($team->{OA_TEAM_USERS_FIELD}[LANGUAGE_NONE]) ? $team->{OA_TEAM_USERS_FIELD}[LANGUAGE_NONE] : array();
+  $items[] = array('target_id' => $uid);
+  $team->{OA_TEAM_USERS_FIELD}[LANGUAGE_NONE] = array_values($items);
+  node_save($team);
 }
 
 /**
  * Removes a user from a team
  */
 function oa_teams_remove_member($team, $uid) {
-  $wrapper = entity_metadata_wrapper('node', $team);
-  $users = $wrapper->{OA_TEAM_USERS_FIELD}->value();
-  foreach ($users as $key => $user) {
-    if ($user->uid == $uid) {
-      unset($users[$key]);
+  $items = isset($team->{OA_TEAM_USERS_FIELD}[LANGUAGE_NONE]) ? $team->{OA_TEAM_USERS_FIELD}[LANGUAGE_NONE] : array();
+  foreach ($items as $key => $item) {
+    if ($item['target_id'] == $uid) {
+      unset($items[$key]);
     }
   }
-  $wrapper->{OA_TEAM_USERS_FIELD}->set($users);
-  $wrapper->save();
+  $team->{OA_TEAM_USERS_FIELD}[LANGUAGE_NONE] = array_values($items);
+  node_save($team);
 }
 
 /**
  * Menu callback to remove user from team
  */
 function oa_teams_remove_member_menu($tid, $uid) {
-  if (empty($_REQUEST['token']) || !drupal_valid_token($_REQUEST['token'], 'remove-team-membmer-' . $uid)) {
+  if (empty($_REQUEST['token']) || !backdrop_valid_token($_REQUEST['token'], 'remove-team-membmer-' . $uid)) {
     return MENU_ACCESS_DENIED;
   }
   $account = user_load($uid);
-  $team = current(entity_load('node', array($tid)));
+  $team = node_load($tid);
+  if (!$account || !$team || $team->type != OA_TEAM_TYPE) {
+    return MENU_NOT_FOUND;
+  }
   oa_teams_remove_member($team, $uid);
-  drupal_set_message(t('%user has been removed from the team %title.', array('%user' => format_username($account), '%title' => $team->title)));
-  drupal_goto('node/' . $team->nid);
+  backdrop_set_message(t('%user has been removed from the team %title.', array('%user' => format_username($account), '%title' => $team->title)));
+  backdrop_goto('node/' . $team->nid);
   return;
 }
 
 /**
  * Implements hook_form_FORM_ID_alter().
+ *
+ * Drupal 7 named this oa_core_form_oa_team_node_form_alter() (a hook of
+ * oa_core declared in this file).
  */
-function oa_core_form_oa_team_node_form_alter(&$form, &$form_state, &$form_id) {
+function oa_teams_form_oa_team_node_form_alter(&$form, &$form_state, $form_id) {
   _oa_core_hide_comment_settings($form);
 }

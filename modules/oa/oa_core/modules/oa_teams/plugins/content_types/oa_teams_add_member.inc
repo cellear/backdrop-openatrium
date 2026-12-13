@@ -29,7 +29,7 @@ function oa_teams_add_team_member_render($subtype, $conf, $args, $context = NULL
   if (empty($group['node'])) {
     return;
   }
-  $space = current(entity_load('node', $group['node']));
+  $space = node_load(reset($group['node']));
 
   $is_admin = ($user->uid == 1) ? TRUE : FALSE;
   $members = oa_teams_get_team_members($space->nid);
@@ -39,7 +39,7 @@ function oa_teams_add_team_member_render($subtype, $conf, $args, $context = NULL
   }
 
   if ($is_admin) {
-    $output = drupal_get_form('oa_teams_add_team_member_form', $team);
+    $output = backdrop_get_form('oa_teams_add_team_member_form', $team);
 
     $block = new stdClass();
     $block->title = t('Add Existing User');
@@ -113,7 +113,7 @@ function oa_teams_add_team_member_form_submit($form, &$form_state) {
   $team = $form['#team'];
   $account = user_load($form_state['values']['name']);
   oa_teams_add_member($team, $account->uid);
-  drupal_set_message(t('%user has been added to the team %title.', array('%user' => format_username($account), '%title' => $team->title)));
+  backdrop_set_message(t('%user has been added to the team %title.', array('%user' => format_username($account), '%title' => $team->title)));
 }
 
 

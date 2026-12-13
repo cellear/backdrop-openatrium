@@ -1,0 +1,233 @@
+{
+    "_config_name": "views.view.open_atrium_section_pages",
+    "name": "open_atrium_section_pages",
+    "description": "Show all content (nodes) of a space.",
+    "module": "oa_sections",
+    "storage": 2,
+    "tag": "OA",
+    "disabled": false,
+    "base_table": "node",
+    "human_name": "Open Atrium Section Pages",
+    "core": null,
+    "display": {
+        "default": {
+            "display_title": "Defaults",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": {
+                        "query_comment": false
+                    }
+                },
+                "title": "Sections",
+                "use_ajax": true,
+                "use_more_always": false,
+                "access": {
+                    "type": "perm"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "load_more",
+                    "options": {
+                        "items_per_page": "20",
+                        "offset": "0",
+                        "id": "0",
+                        "quantity": "9"
+                    }
+                },
+                "style_plugin": "list",
+                "style_options": {
+                    "default_row_class": false,
+                    "row_class_special": false,
+                    "wrapper_class": ""
+                },
+                "row_plugin": "fields",
+                "row_options": {
+                    "default_field_elements": false
+                },
+                "empty": {
+                    "area": {
+                        "id": "area",
+                        "table": "views",
+                        "field": "area",
+                        "content": "There is no content in this space."
+                    }
+                },
+                "relationships": {
+                    "og_membership_rel": {
+                        "id": "og_membership_rel",
+                        "table": "node",
+                        "field": "og_membership_rel"
+                    },
+                    "flag_content_rel": {
+                        "id": "flag_content_rel",
+                        "table": "node",
+                        "field": "flag_content_rel",
+                        "label": "archived",
+                        "required": 0,
+                        "flag": "trash",
+                        "user_scope": "any"
+                    }
+                },
+                "fields": {
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "label": "",
+                        "element_label_colon": false,
+                        "element_default_classes": false
+                    }
+                },
+                "sorts": {
+                    "field_oa_section_weight_value": {
+                        "id": "field_oa_section_weight_value",
+                        "table": "field_data_field_oa_section_weight",
+                        "field": "field_oa_section_weight_value"
+                    },
+                    "created": {
+                        "id": "created",
+                        "table": "node",
+                        "field": "created"
+                    }
+                },
+                "arguments": {
+                    "gid": {
+                        "id": "gid",
+                        "table": "og_membership",
+                        "field": "gid",
+                        "relationship": "og_membership_rel",
+                        "default_action": "default",
+                        "default_argument_type": "og_context",
+                        "summary": {
+                            "number_of_records": "0",
+                            "format": "default_summary"
+                        },
+                        "summary_options": {
+                            "items_per_page": "25"
+                        },
+                        "specify_validation": true,
+                        "validate": {
+                            "type": "og"
+                        }
+                    }
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "node",
+                        "field": "status",
+                        "value": "1"
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "value": {
+                            "oa_section": "oa_section"
+                        }
+                    },
+                    "flagged": {
+                        "id": "flagged",
+                        "table": "flagging",
+                        "field": "flagged",
+                        "relationship": "flag_content_rel",
+                        "value": "0",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "",
+                            "label": "Include archived content",
+                            "operator": "flagged_op",
+                            "identifier": "flagged",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "section_pages_within_spaces": {
+            "display_title": "Section Pages within Spaces",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "display_description": "Displays section pages within spaces",
+                "defaults": {
+                    "hide_admin_links": false
+                },
+                "pane_category": {
+                    "name": "Open Atrium",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": "use_pager",
+                    "items_per_page": "items_per_page",
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": "more_link",
+                    "path_override": 0,
+                    "title_override": "title_override",
+                    "exposed_form": "exposed_form",
+                    "exposed_form_configure": 0,
+                    "fields_override": "fields_override"
+                },
+                "exposed_form_overrides": {
+                    "filters": {
+                        "flagged": ""
+                    }
+                },
+                "argument_input": {
+                    "gid": {
+                        "type": "context",
+                        "context": "entity:node.nid",
+                        "context_optional": 1,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "OG membership: Group ID"
+                    }
+                }
+            }
+        },
+        "entityreference_1": {
+            "display_title": "Section Reference",
+            "display_plugin": "entityreference",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "title": false,
+                    "hide_admin_links": false,
+                    "style_plugin": false,
+                    "style_options": false,
+                    "row_plugin": false,
+                    "row_options": false
+                },
+                "pager": {
+                    "type": "some"
+                },
+                "style_plugin": "entityreference_style",
+                "style_options": {
+                    "search_fields": {
+                        "title": "title"
+                    }
+                },
+                "row_plugin": "entityreference_fields"
+            }
+        }
+    }
+}

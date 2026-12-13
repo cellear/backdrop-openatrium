@@ -195,6 +195,44 @@ function oa_core_node_access_records($node) {
 }
 
 /**
+ * Implements hook_node_access_records_alter().
+ *
+ * Backdrop: node_access_acquire_grants() no longer honours grant priority.
+ * Drupal 7 kept only the grants with the highest priority, which is how a
+ * restricted section's grant (priority 1, above) replaces og_access's grant
+ * for every member of a private space. Do the same here; this runs last
+ * (oa_core_module_implements_alter()) because og_subgroups' alter adds
+ * og_access grants too.
+ */
+function oa_core_node_access_records_alter(&$grants, $node) {
+  if (empty($grants)) {
+    return;
+  }
+  $priority = 0;
+  foreach ($grants as $grant) {
+    $priority = max($priority, isset($grant['priority']) ? (int) $grant['priority'] : 0);
+  }
+  if ($priority > 0) {
+    foreach ($grants as $key => $grant) {
+      if ((isset($grant['priority']) ? (int) $grant['priority'] : 0) < $priority) {
+        unset($grants[$key]);
+      }
+    }
+  }
+}
+
+/**
+ * Implements hook_module_implements_alter().
+ */
+function oa_core_module_implements_alter(&$implementations, $hook) {
+  if ($hook == 'node_access_records_alter' && isset($implementations['oa_core'])) {
+    $group = $implementations['oa_core'];
+    unset($implementations['oa_core']);
+    $implementations['oa_core'] = $group;
+  }
+}
+
+/**
  * Implements hook_node_access().
  *
  * Add proper 'create' access checks that OG doesn't handle

@@ -4,20 +4,28 @@
  * Code for the OpenAtrium2 Section Pages feature.
  */
 
-include_once 'oa_sections.features.inc';
+// Backdrop: node type, fields, field group, views and the section_type
+// vocabulary are config (config/ here and in oa_core); the Drupal 7 exports
+// are kept in legacy/. See PORTING.md.
 
 /**
  * Name of default OpenAtrium Group field in Section.
  */
-define('OA_GROUP_FIELD', 'field_oa_group_ref');
+if (!defined('OA_GROUP_FIELD')) {
+  define('OA_GROUP_FIELD', 'field_oa_group_ref');
+}
 /**
  * Name of default OpenAtrium Team field in Section.
  */
-define('OA_TEAM_FIELD', 'field_oa_team_ref');
+if (!defined('OA_TEAM_FIELD')) {
+  define('OA_TEAM_FIELD', 'field_oa_team_ref');
+}
 /**
  * Name of default OpenAtrium User field in Section.
  */
-define('OA_USER_FIELD', 'field_oa_user_ref');
+if (!defined('OA_USER_FIELD')) {
+  define('OA_USER_FIELD', 'field_oa_user_ref');
+}
 
 // Default sections to enabled but hidden.
 define('OA_SECTION_TYPE_MENU_DEFAULT', 0);
@@ -215,7 +223,7 @@ function _oa_sections_get_current_selected_space($entity, $set_value = NULL) {
 
 
 /**
- * Implements hook_node_prpeare().
+ * Implements hook_node_prepare().
  */
 function oa_sections_node_prepare($node) {
   // If we are on the node add form that is specific to this Section type, we
@@ -301,7 +309,7 @@ function oa_sections_views_pre_render(&$view) {
       // If there is only one Section type, then we jump to it automatically.
       $args = $_GET;
       unset($args['q']);
-      drupal_goto('node/add/oa-section/' . $view->result[0]->tid, array('query' => $args));
+      backdrop_goto('node/add/oa-section/' . $view->result[0]->tid, array('query' => $args));
     }
     elseif (user_access('administer taxonomy')) {
       $view->attachment_before = '<p>' . t('Manage existing <em>Section types</em> or add new ones by <a href="!url">administrating the taxonomy</a>.', array('!url' => url('admin/structure/taxonomy/section_type'))) . '</p>';
@@ -322,8 +330,8 @@ function oa_sections_views_pre_view(&$view) {
  * Return array of icon/images keyed by section type tid
  */
 function oa_sections_get_icons() {
-  $vid = oa_core_taxonomy_vocabulary('section_type')->vid;
-  $terms = taxonomy_get_tree($vid);
+  // Backdrop: terms store the vocabulary machine name, not a vid.
+  $vocabulary = 'section_type';
   $query = db_select('taxonomy_term_data', 't');
   $query->leftJoin('field_data_field_oa_icon_class', 'ic', "ic.entity_id = t.tid");
   $query->leftJoin('field_data_field_oa_icon_image', 'im', "im.entity_id = t.tid");
@@ -331,7 +339,7 @@ function oa_sections_get_icons() {
     ->fields('t', array('tid'))
     ->fields('ic', array('field_oa_icon_class_value'))
     ->fields('im', array('field_oa_icon_image_fid'))
-    ->condition('t.vid',$vid);
+    ->condition('t.vocabulary', $vocabulary);
 
   $result = $query->execute()->fetchAllAssoc('tid');
   return $result;
@@ -359,7 +367,8 @@ function oa_sections_get_best_section($type, $options = array(), $space_id = NUL
   // Get all possible sections in the current space that can contain this content.
   $space_id = !empty($space_id) ? $space_id : oa_core_get_space_context();
   $space = node_load($space_id);
-  $commands = oa_buttons_get_command_buttons($space, TRUE);
+  // oa_buttons (P2 task 6) is optional on Backdrop.
+  $commands = ($space && function_exists('oa_buttons_get_command_buttons')) ? oa_buttons_get_command_buttons($space, TRUE) : array();
 
   $nids = array();
   // Remove any commands that do not match the content type we are creating.

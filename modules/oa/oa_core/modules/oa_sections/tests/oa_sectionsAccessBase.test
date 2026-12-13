@@ -5,6 +5,8 @@
  * Base class for section access tests.
  */
 
+require_once __DIR__ . '/../../../tests/oa_coreBase.test';
+
 abstract class oa_sectionsAccessBase extends oa_coreBaseWebTest {
 
   /**
@@ -24,8 +26,8 @@ abstract class oa_sectionsAccessBase extends oa_coreBaseWebTest {
    *   A group that space member is part of.
    */
   protected function oaTestOaSectionAccess($text, $test_space, $space_admin, $space_member, $space_member_2, $non_member, $group_for_section = NULL, $team_for_section = NULL) {
-    $this->drupalLogin($space_admin);
-    $this->drupalGet('node/' . $test_space->nid);
+    $this->backdropLogin($space_admin);
+    $this->backdropGet('node/' . $test_space->nid);
     $anon = user_load(0);
     $section_public = $this->createNodeInOaSpace($test_space, array('type' => 'oa_section'));
     $section_space_member_only = $this->createNodeInOaSpace($test_space, array('type' => 'oa_section', 'field_oa_user_ref' => array(LANGUAGE_NONE => array(array('target_id' => $space_member->uid)))));
@@ -35,7 +37,7 @@ abstract class oa_sectionsAccessBase extends oa_coreBaseWebTest {
     if ($team_for_section) {
       $section_space_team_only = $this->createNodeInOaSpace($test_space, array('type' => 'oa_section', 'field_oa_team_ref' => array(LANGUAGE_NONE => array(array('target_id' => $team_for_section->nid)))));
     }
-    drupal_static_reset('node_access_grants');
+    backdrop_static_reset('node_access_grants');
 
     // Test access to public section.
     $this->oaTestOaSectionAccessToSection($text, 'member', 'public', $test_space, $section_public, $space_member, TRUE);

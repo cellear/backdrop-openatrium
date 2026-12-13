@@ -1,0 +1,23 @@
+[oa_sectionsAccess]
+name = OA Section Permission test (fast)
+description = Test that can access sections correctly
+group = OA - Sections
+file = tests/oa_sectionsAccess.test
+
+[oa_sectionsNodePrivateAccess]
+name = OA Section Private Node Access test (slow)
+description = Test that can access section nodes in a private space correctly
+group = OA - Sections
+file = tests/oa_sectionsNodePrivateAccess.test
+
+[oa_sectionsNodePublicAccess]
+name = OA Section Public Node Access test (slow)
+description = Test that can access section nodes in a public space correctly
+group = OA - Sections
+file = tests/oa_sectionsNodePublicAccess.test
+
+[oa_sectionsTeamsWeb]
+name = Sections and teams
+description = Team-restricted sections, the section type chooser, creating teams and managing their members.
+group = OA - Sections
+file = tests/oa_sectionsTeamsWeb.test

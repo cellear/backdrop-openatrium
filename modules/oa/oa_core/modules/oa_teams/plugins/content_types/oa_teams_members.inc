@@ -30,7 +30,7 @@ function oa_team_members_render($subtype, $conf, $args, $context = NULL) {
   if (empty($group['node'])) {
     return;
   }
-  $space = current(entity_load('node', $group['node']));
+  $space = node_load(reset($group['node']));
 
   $is_admin = ($user->uid == 1) ? TRUE : FALSE;
   $members = oa_teams_get_team_members($space->nid);
@@ -51,7 +51,7 @@ function oa_team_members_render($subtype, $conf, $args, $context = NULL) {
   foreach ($members as $id => $entity) {
     $vars['members'][$id] = oa_teams_entity_build_display($entity, $id);
     $vars['links']['remove_options'][$id] = array(
-      'query' => drupal_get_destination() + array('token' => drupal_get_token('remove-team-membmer-' . $id)),
+      'query' => backdrop_get_destination() + array('token' => backdrop_get_token('remove-team-membmer-' . $id)),
     );
   }
   $vars['links']['dashboard'] = 'user/';
@@ -75,7 +75,8 @@ function oa_teams_entity_build_display($entity, $id) {
   $display['uid'] = $id;
 
   if ($type == 'user') {
-    $display['picture'] = oa_users_picture($entity);
+    // oa_users is P2 task 5.
+    $display['picture'] = function_exists('oa_users_picture') ? oa_users_picture($entity) : '';
   }
   else {
     $display['picture'] = '';

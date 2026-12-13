@@ -10,13 +10,13 @@
  * It show the appropriate list of teams for the current Space, including
  * inherited Teams.
  */
-class OaTeams_SelectionHandler implements EntityReference_SelectionHandler {
+class OaTeams_SelectionHandler implements EntityReferenceSelectionHandlerInterface {
   /**
    * Implements EntityReferenceHandler::getInstance().
    */
   public static function getInstance($field, $instance = NULL, $entity_type = NULL, $entity = NULL) {
     if ($field['settings']['target_type'] !== 'node') {
-      return EntityReference_SelectionHandler_Broken::getInstance($field, $instance);
+      return EntityReferenceSelectionHandlerBroken::getInstance($field, $instance);
     }
 
     return new OaTeams_SelectionHandler();
@@ -60,8 +60,8 @@ class OaTeams_SelectionHandler implements EntityReference_SelectionHandler {
    * Implements EntityReferenceHandler::countReferencableEntities().
    */
   public function countReferencableEntities($match = NULL, $match_operator = 'CONTAINS') {
-    $options = $this->getReferencableEntities();
-    return count($options['node']);
+    $options = $this->getReferencableEntities($match, $match_operator);
+    return count($options[OA_TEAM_TYPE]);
   }
 
   /**

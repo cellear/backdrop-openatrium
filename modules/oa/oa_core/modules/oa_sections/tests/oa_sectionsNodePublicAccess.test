@@ -5,7 +5,13 @@
  * Tests permission inheritance for oa_subspaces
  */
 
+require_once __DIR__ . '/oa_sectionsNodeAccessBase.test';
+
 class oa_sectionsNodePublicAccess extends oa_sectionsNodeAccessBase {
+  // scripts/test-site.sh runs a class on the openatrium site only if its own
+  // file sets the profile.
+  protected $profile = 'openatrium';
+
   static function getInfo() {
     return array(
       'name' => 'OA Section Public Node Access test (slow)',
@@ -25,10 +31,10 @@ class oa_sectionsNodePublicAccess extends oa_sectionsNodeAccessBase {
       )),
     ));
     $space_member_2 = $this->createUserInOaSpace($space);
-    $non_member = $this->drupalCreateUser();
+    $non_member = $this->backdropCreateUser();
 
     // Group that just $space_member is part of.
-    $group = $this->drupalCreateNode(array('type' => 'oa_group'));
+    $group = $this->backdropCreateNode(array('type' => 'oa_group'));
     og_group('node', $group, array('entity' => $space_member));
     // Test a public space.
     $this->oaTestOaSectionAccess('a public space', $space, $space_admin, $space_member, $space_member_2, $non_member, $group, $team);
@@ -45,14 +51,14 @@ class oa_sectionsNodePublicAccess extends oa_sectionsNodeAccessBase {
       )),
     ));
     $space_member_2 = $this->createUserInOaSpace($space);
-    $non_member = $this->drupalCreateUser();
+    $non_member = $this->backdropCreateUser();
 
     // Group that just $space_member is part of.
-    $group = $this->drupalCreateNode(array('type' => 'oa_group'));
+    $group = $this->backdropCreateNode(array('type' => 'oa_group'));
     og_group('node', $group, array('entity' => $space_member));
 
     // Test a private space.
-    $space_private = $this->drupalCreateNode(array(
+    $space_private = $this->backdropCreateNode(array(
       'type' => 'oa_space',
       'uid' => $space_admin->uid,
       'group_access' => array(LANGUAGE_NONE => array(array('value' => 1))),
