@@ -9,6 +9,22 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   baseline's MariaDB container listens on 3306 (host network), so start the
   local mysqld with `mysqld_safe --port=3307` (socket clients are unaffected)
   and use `PORT_A=8090 PORT_B=8091 scripts/test-site.sh ...`.
+- 2026-12-13: Backdrop vocabularies are config with no numeric ID. D7 modules
+  that store or key by `vid` (og_vocab) should use the machine name; terms
+  carry it in `$term->vocabulary`, and `TaxonomyVocabulary` isn't an entity,
+  so use `hook_taxonomy_vocabulary_delete()`, not `hook_entity_delete()`.
+- 2026-12-13: Backdrop's taxonomy admin pages and forms check site-wide
+  permissions (`edit terms in X`, `administer taxonomy`) inside the page code,
+  so changing a menu item's access callback isn't enough for group admins.
+  og_vocab wraps the page callback and adds the permissions to
+  `backdrop_static('user_access')` for that request.
+- 2026-12-13: `og_context('node', $node)` doesn't set the context a later
+  `og_context()` returns: OG (D7 2.x and Backdrop) caches it per group ID.
+  In tests, set context with a `hook_og_context_negotiation_info()` provider
+  enabled by `og_context_negotiation_set()`.
+- 2026-12-13: Backdrop's test runner runs as user 1 in the test process (like
+  D7), so `og_user_access()`/`user_access()` calls made directly in a test
+  method pass for any permission unless you swap `$GLOBALS['user']`.
 - 2026-12-13: Backdrop's `_menu_parents_recurse()` ignores the `$indent`
   passed for deeper levels (always appends `· `); D7 code that passes its own
   indent and checks option titles needs a local copy (og_menu_single did).
@@ -53,6 +69,28 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   aren't visible through the test runner's statics: reset `colorizer_load`-style
   `backdrop_static()` caches and reload config (`backdrop_static_reset('config')`)
   before asserting.
+- 2026-12-13: A page callback that prints output and returns NULL (D7's way
+  to skip page rendering, e.g. JSON autocomplete callbacks) gets a full HTML
+  page appended on Backdrop. Call `backdrop_exit()` after printing, or use a
+  JSON delivery callback (select2widget).
+- 2026-12-13: Backdrop Flag no longer invokes the Flag 2.x `hook_flag($action, ...)`;
+  use `hook_flag_flag()` / `hook_flag_unflag()`. `hook_flag_unflag()` runs
+  *before* the flagging row is deleted, so `is_flagged()` is still TRUE there
+  (trash_flag works around it when rebuilding node grants).
+- 2026-12-13: The vendored backdrop-contrib `select2` module turns every
+  select and autocomplete textfield into Select2 by default. Elements that set
+  up Select2 themselves need class `no-select2`.
+- 2026-12-13: Field API fills in default widget/formatter settings only at the
+  top level: an instance that sets part of a nested settings array loses the
+  other nested defaults. Merge them in code.
+- 2026-12-13: jQuery 3 `.data('fooBar')` reads `data-foo-bar`, not
+  `data-fooBar` (which HTML lowercases). D7 code with camelCase data
+  attributes needs `.attr('data-fooBar')`.
+- 2026-12-13: Converting a D7 `hook_views_default_views()` export: run the
+  export's PHP (`$view = new view(); ...`) on a Backdrop site with the module
+  enabled, `$view->save()`, dump `config('views.view.NAME')->get()` to JSON,
+  then add `_config_name`, `module`, `storage: 4`, `core: 0` and ship it in
+  the module's `config/` (trash_flag).
 - 2026-12-13: Backdrop runs `hook_entity_delete()` after the entity's rows
   are deleted (D7 ran it before), so the deleted entity can't be loaded from
   the hook. D7 code that counts "still loadable references" there is off by

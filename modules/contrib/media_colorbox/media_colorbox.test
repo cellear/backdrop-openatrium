@@ -1,0 +1,185 @@
+<?php
+/**
+ * @file
+ * Tests for the Media Colorbox module.
+ *
+ * D7 media_colorbox shipped no tests; this covers its main API on Backdrop.
+ */
+
+class MediaColorboxTestCase extends BackdropWebTestCase {
+  protected $profile = 'testing';
+
+  /**
+   * @var File
+   */
+  protected $file;
+
+  function setUp() {
+    parent::setUp(array('node', 'file', 'image', 'field_ui', 'media_colorbox'));
+
+    $this->backdropCreateContentType(array('type' => 'article', 'name' => 'Article'));
+    field_create_field(array(
+      'field_name' => 'field_media',
+      'type' => 'file',
+      'cardinality' => FIELD_CARDINALITY_UNLIMITED,
+    ));
+    field_create_instance(array(
+      'field_name' => 'field_media',
+      'entity_type' => 'node',
+      'bundle' => 'article',
+      'label' => 'Attached media',
+      'settings' => array('file_extensions' => 'png jpg txt'),
+      'display' => array(
+        'default' => array(
+          'type' => 'media_colorbox',
+          'settings' => array(
+            'file_view_mode' => 'default',
+            'colorbox_view_mode' => 'preview',
+            'fixed_width' => '800',
+            'fixed_height' => '',
+            'colorbox_gallery' => 'post',
+            'colorbox_gallery_custom' => '',
+            'colorbox_caption' => 'title',
+            'audio_playlist' => FALSE,
+          ),
+        ),
+      ),
+    ));
+
+    $images = $this->backdropGetTestFiles('image');
+    $image = reset($images);
+    $file = entity_create('file', array(
+      'uri' => $image->uri,
+      'filename' => $image->filename,
+      'filemime' => file_get_mimetype($image->uri),
+      'status' => FILE_STATUS_PERMANENT,
+      'uid' => 1,
+    ));
+    $file->save();
+    $this->file = $file;
+  }
+
+  /**
+   * Field formatter, Colorbox callback and access.
+   */
+  function testFieldFormatter() {
+    $node = $this->backdropCreateNode(array(
+      'type' => 'article',
+      'title' => 'Colorbox node',
+      'field_media' => array(LANGUAGE_NONE => array(array('fid' => $this->file->fid, 'display' => 1))),
+    ));
+
+    $viewer = $this->backdropCreateUser(array('access content', 'view files'));
+    $this->backdropLogin($viewer);
+    $this->backdropGet('node/' . $node->nid);
+    $links = $this->xpath('//a[contains(@class, "media-colorbox")]');
+    $this->assertEqual(count($links), 1, 'One Media Colorbox link is rendered.');
+    $link = $links[0];
+    $langcode = LANGUAGE_NONE;
+    $this->assertTrue(strpos((string) $link['href'], 'media_colorbox/' . $this->file->fid . '/preview/' . $langcode) !== FALSE, 'Link points to the Colorbox callback with the Colorbox view mode.');
+    $this->assertEqual((string) $link['rel'], 'gallery-' . $node->nid, 'Per post gallery id.');
+    $this->assertEqual((string) $link['title'], 'Attached media', 'Caption is the field label.');
+    $this->assertEqual((string) $link['data-mediacolorboxfixedwidth'], '800', 'Fixed width is passed as a data attribute.');
+    $this->assertRaw('media_colorbox.js', 'Behavior script is on the page.');
+
+    // The callback renders just the file, without page chrome.
+    $this->backdropGet('media_colorbox/' . $this->file->fid . '/preview/' . $langcode);
+    $this->assertResponse(200, 'Colorbox callback is accessible.');
+    $this->assertNoRaw('<html', 'Callback output has no page chrome.');
+    $this->assertTrue(strpos($this->backdropGetContent(), $this->file->filename) !== FALSE || strpos($this->backdropGetContent(), '<img') !== FALSE, 'Callback renders the file.');
+
+    // Without permission to view files, the callback is denied.
+    $this->backdropLogin($this->backdropCreateUser(array('access content')));
+    $this->backdropGet('media_colorbox/' . $this->file->fid . '/preview/' . $langcode);
+    $this->assertResponse(403, 'Colorbox callback respects file access.');
+  }
+
+  /**
+   * File display bridge: file_field_media_colorbox on a file view mode.
+   */
+  function testFileDisplay() {
+    $formatters = file_info_formatter_types();
+    $this->assertTrue(isset($formatters['file_field_media_colorbox']), 'Media Colorbox is offered as a file display.');
+    $this->assertTrue(isset($formatters['file_field_colorbox_link']), 'Colorbox Link is offered as a file display.');
+
+    $type = $this->file->type;
+    // Turn on custom settings for the teaser view mode and use the formatter.
+    $bundle_settings = field_bundle_settings('file', $type);
+    $bundle_settings['view_modes']['teaser']['custom_settings'] = TRUE;
+    field_bundle_settings('file', $type, $bundle_settings);
+    file_display_save($type, 'teaser', array(
+      'formatter' => 'file_field_media_colorbox',
+      'settings' => array(
+        'file_field_media_colorbox' => array(
+          'file_view_mode' => 'default',
+          'colorbox_view_mode' => 'preview',
+          'colorbox_gallery' => 'custom',
+          'colorbox_gallery_custom' => 'mygallery',
+          'colorbox_caption' => 'none',
+          'fixed_width' => '',
+          'fixed_height' => '',
+          'audio_playlist' => FALSE,
+        ),
+      ),
+    ));
+    $this->assertTrue(_media_colorbox_view_mode_uses_formatter($type, 'teaser'), 'Teaser view mode is detected as using Media Colorbox.');
+    $this->assertFalse(_media_colorbox_view_mode_uses_formatter($type, 'default'), 'Default view mode does not use Media Colorbox.');
+
+    $build = file_view(file_load($this->file->fid, TRUE), 'teaser');
+    $output = backdrop_render($build);
+    $this->assertTrue(strpos($output, 'media-colorbox') !== FALSE, 'File rendered in the teaser view mode is wrapped in a Colorbox link.');
+    $this->assertTrue(strpos($output, 'rel="mygallery"') !== FALSE, 'Custom gallery id is used.');
+    $this->assertTrue(strpos($output, 'media_colorbox/' . $this->file->fid . '/preview') !== FALSE, 'Link points to the Colorbox callback.');
+
+    // The default file display may not use the formatter.
+    $admin = $this->backdropCreateUser(array('administer file types', 'administer fields'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/structure/file-types/manage/' . $type . '/file-display');
+    $this->assertResponse(200);
+    $this->assertNoFieldByXPath('//input[@name="display[formatter]" and @value="file_field_media_colorbox"]', NULL, 'Media Colorbox is not offered for the default file display.');
+    $this->backdropGet('admin/structure/file-types/manage/' . $type . '/file-display/teaser');
+    $this->assertFieldByXPath('//input[@name="display[formatter]" and @value="file_field_media_colorbox"]', NULL, 'Media Colorbox is offered for other file displays.');
+  }
+
+  /**
+   * Caption from a text field on the file type.
+   */
+  function testCaptionField() {
+    $type = $this->file->type;
+    field_create_field(array('field_name' => 'field_caption', 'type' => 'text'));
+    field_create_instance(array(
+      'field_name' => 'field_caption',
+      'entity_type' => 'file',
+      'bundle' => $type,
+      'label' => 'Caption',
+      'widget' => array('type' => 'text_textfield'),
+    ));
+    $file = file_load($this->file->fid, TRUE);
+    $file->field_caption[LANGUAGE_NONE][0]['value'] = 'A nice caption';
+    $file->save();
+
+    // Mark the field as the Colorbox caption through the field edit form.
+    $admin = $this->backdropCreateUser(array('administer file types', 'administer fields', 'administer content types'));
+    $this->backdropLogin($admin);
+    $path = 'admin/structure/file-types/manage/' . $type . '/fields/field_caption';
+    $this->backdropGet($path);
+    $this->assertText('Colorbox Caption Field', 'Caption field option is on the file field edit form.');
+    $this->backdropPost(NULL, array('media_colorbox[caption_field]' => TRUE), t('Save settings'));
+    $this->assertEqual(media_colorbox_caption_field_name($type), 'field_caption', 'Caption field is stored in config.');
+
+    // Use the caption on the node field formatter.
+    $instance = field_read_instance('node', 'field_media', 'article');
+    $instance['display']['default']['settings']['colorbox_caption'] = 'mediafield';
+    field_update_instance($instance);
+
+    $node = $this->backdropCreateNode(array(
+      'type' => 'article',
+      'field_media' => array(LANGUAGE_NONE => array(array('fid' => $this->file->fid, 'display' => 1))),
+    ));
+    $this->backdropLogin($this->backdropCreateUser(array('access content', 'view files')));
+    $this->backdropGet('node/' . $node->nid);
+    $links = $this->xpath('//a[contains(@class, "media-colorbox")]');
+    $this->assertEqual((string) $links[0]['title'], 'A nice caption', 'Caption comes from the file text field.');
+  }
+
+}

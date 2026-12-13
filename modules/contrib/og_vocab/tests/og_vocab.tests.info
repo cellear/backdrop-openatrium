@@ -1,0 +1,23 @@
+[OgVocabMenuAccessTestCase]
+name = OG vocabulary access
+description = Check access to vocabulary related menu items.
+group = Organic groups vocabulary
+file = og_vocab.test
+
+[OgVocabComplexWidgetTestCase]
+name = OG vocabulary widget
+description = Test the complex widget behavior.
+group = Organic groups vocabulary
+file = og_vocab.test
+
+[OgVocabApiTestCase]
+name = OG vocabulary API
+description = Check various API functions.
+group = Organic groups vocabulary
+file = og_vocab.test
+
+[OgVocabUnbindFromContentType]
+name = OG vocabulary removing vocabulary from content type.
+description = Check the removing of the vocabulary delete the OG vocabulary term reference from nodes.
+group = Organic groups vocabulary
+file = og_vocab.test
