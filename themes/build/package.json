@@ -1,0 +1,11 @@
+{
+  "name": "oa-themes-css-build",
+  "private": true,
+  "description": "Pinned Sass toolchain for rebuilding oa_basetheme/oa_theme CSS (see build/README.md). Not needed to run the themes.",
+  "dependencies": {
+    "bootstrap-sass": "3.4.1",
+    "compass-mixins": "0.12.12",
+    "font-awesome": "4.4.0",
+    "sass": "^1"
+  }
+}
