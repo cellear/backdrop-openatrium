@@ -1,7 +1,9 @@
 # oa_related: Backdrop port notes
 
 Port of Drupal 7 **oa_related 7.x-2.15** (Open Atrium 7.x-2.652). P3 task 13.
-The first commit in git is the unmodified D7 source.
+The first commit in git is the unmodified D7 source. The D7 Features
+exports (field bases/instances, views) are kept in `legacy/` for reference;
+nothing loads them.
 
 oa_related adds a `field_oa_related` paragraphs field to OA content types,
 with four paragraph bundles (Related Content, Media Gallery, Snippet, Text),
