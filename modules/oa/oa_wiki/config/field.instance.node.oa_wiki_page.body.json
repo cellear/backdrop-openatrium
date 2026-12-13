@@ -1,0 +1,53 @@
+{
+    "_config_name": "field.instance.node.oa_wiki_page.body",
+    "bundle": "oa_wiki_page",
+    "default_value": null,
+    "deleted": 0,
+    "description": "Enter the content of the document or wiki here.",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 0
+        },
+        "featured": {
+            "label": "hidden",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "hidden",
+            "module": "text",
+            "settings": {
+                "trim_length": 600
+            },
+            "type": "text_summary_or_trimmed",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "body",
+    "label": "Body",
+    "required": 0,
+    "settings": {
+        "display_summary": 1,
+        "text_processing": 1,
+        "user_register_form": false,
+        "allowed_formats": []
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "rows": 20,
+            "summary_rows": 5
+        },
+        "type": "text_textarea_with_summary",
+        "weight": 2
+    },
+    "default_value_function": null
+}
