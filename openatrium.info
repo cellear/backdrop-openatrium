@@ -199,3 +199,6 @@ dependencies[] = oa_news
 dependencies[] = oa_notifications
 dependencies[] = oa_messages_digest
 dependencies[] = oa_htmlmail
+
+; P3 task 5: media.
+dependencies[] = oa_media

@@ -311,7 +311,7 @@ function feeds_tests_nodes() {
   backdrop_add_http_header('Content-Type', 'text/plain; charset=utf-8');
 
   // Read actual feed from file.
-  $csv = file_get_contents(backdrop_get_path('module', 'feeds') . '/tests/feeds/' . $file);
+  $csv = file_get_contents(backdrop_get_path('module', 'feeds') . '/tests/resources/' . $file);
 
   print $csv;
 }
