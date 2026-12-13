@@ -136,4 +136,33 @@ class oa_wikiWeb extends oa_coreBaseWebTest {
     $this->assertEqual(og_variables_get('oa_wiki_vocab', NULL, $this->space->nid, 'node'), 0, 'oa_wiki_vocab defaults to none.');
   }
 
+  /**
+   * oa_coreSmoke's Document part: a Document Section in a space shows in
+   * the space and its river, and the space offers "Create Document Page".
+   *
+   * The "Create ..." buttons are rendered by oa_toolbar's mini panel (P3
+   * task 11), so the button is checked through oa_buttons' API here.
+   */
+  public function testDocumentSection() {
+    extract($this->createOaSpaceAndUsers());
+    $this->backdropLogin($space_admin);
+    $terms = taxonomy_get_term_by_name('Document Section');
+    $document_section = $this->createNodeInOaSpace($space, array(
+      'type' => 'oa_section',
+      'field_oa_section' => array(LANGUAGE_NONE => array(array('tid' => current($terms)->tid))),
+    ));
+    oa_messages_shutdown_send_messages();
+
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertText($document_section->title, 'Document section visible on space');
+    $this->assertText($space_admin->name . ' ' . t('created') . ' ' . $document_section->title, 'Document section appears in recent activity');
+
+    $this->assertTrue(command_buttons_machine_name_exists('oa_wiki_page'), 'The "Create Document Page" command button exists.');
+    $buttons = oa_buttons_get_command_buttons(node_load($space->nid, NULL, TRUE), TRUE);
+    $this->assertTrue(isset($buttons['oa_wiki_page:' . $document_section->nid]), 'The space offers "Create Document Page" from its Document Section.');
+
+    $this->backdropGet('node/' . $document_section->nid);
+    $this->assertResponse(200, 'The Document Section page renders.');
+  }
+
 }
