@@ -51,7 +51,7 @@ class Feedsi18nTaxonomyTestCase extends Feedsi18nTestCase {
       'name' => $this->vocabulary,
       'machine_name' => $this->vocabulary,
     );
-    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save'));
+    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save vocabulary'));
 
     // Configure importer.
     $this->setSettings('i18n', $this->processorName, array(
@@ -97,7 +97,7 @@ class Feedsi18nTaxonomyTestCase extends Feedsi18nTestCase {
     backdrop_static_reset();
 
     // Import content.
-    $this->importFile('i18n', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('i18n', $this->absolutePath() . '/tests/resources/content.csv');
 
     // Assert that the terms have no language assigned.
     $entities = entity_load_multiple($this->entityType, array(1, 2));
@@ -118,7 +118,7 @@ class Feedsi18nTaxonomyTestCase extends Feedsi18nTestCase {
     backdrop_static_reset();
 
     // Import content.
-    $this->importFile('i18n', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('i18n', $this->absolutePath() . '/tests/resources/content.csv');
 
     // Assert that the terms have no language assigned.
     $entities = entity_load_multiple($this->entityType, array(1, 2));

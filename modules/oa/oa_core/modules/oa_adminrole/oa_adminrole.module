@@ -122,11 +122,19 @@ function oa_adminrole_update_og_permissions($type = '') {
  */
 function oa_adminrole_modules_installed($modules) {
   foreach ($modules as $module) {
+    $types = array();
     if ($info_array = module_invoke($module, 'node_info')) {
-      foreach ($info_array as $type => $info) {
-        oa_adminrole_update_permissions($type);
-        oa_adminrole_update_og_permissions($type);
-      }
+      $types = array_keys($info_array);
+    }
+    // Backdrop: node types a module ships as config/node.type.*.json don't
+    // reach hook_node_type_insert() or hook_node_info().
+    $config_dir = backdrop_get_path('module', $module) . '/config';
+    foreach (glob($config_dir . '/node.type.*.json') ?: array() as $file) {
+      $types[] = substr(basename($file, '.json'), strlen('node.type.'));
+    }
+    foreach (array_unique($types) as $type) {
+      oa_adminrole_update_permissions($type);
+      oa_adminrole_update_og_permissions($type);
     }
   }
 }

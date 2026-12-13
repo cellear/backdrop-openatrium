@@ -24,6 +24,7 @@ dependencies[] = message
 dependencies[] = node
 dependencies[] = oa_core
 dependencies[] = oa_layouts
+dependencies[] = oa_media
 dependencies[] = oa_messages
 dependencies[] = oa_panopoly_users
 dependencies[] = oa_sections

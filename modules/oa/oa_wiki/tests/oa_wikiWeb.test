@@ -1,0 +1,168 @@
+<?php
+
+/**
+ * @file
+ * Backdrop port: covers the acceptance feature wiki.feature (oa_wiki has no
+ * Drupal 7 tests) plus the module's install-time setup.
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+/**
+ * Tests document pages.
+ */
+class oa_wikiWeb extends oa_coreBaseWebTest {
+  // scripts/test-site.sh runs a class on the openatrium site only if its own
+  // file sets the profile.
+  protected $profile = 'openatrium';
+
+  protected $space;
+  protected $writer;
+
+  protected function setUp() {
+    parent::setUp();
+    // wiki.feature: users oa_writer, a public space "Docs Hub" with
+    // oa_writer as a member.
+    $this->writer = $this->backdropCreateUser(array(), 'oa_writer');
+    $this->space = $this->createOaSpace(array('title' => 'Docs Hub', 'uid' => 1));
+    og_group('node', $this->space, array('entity' => $this->writer));
+  }
+
+  /**
+   * Returns the newest node with a title and type.
+   */
+  protected function oaNodeByTitle($title, $type) {
+    $nid = db_query('SELECT nid FROM {node} WHERE title = :title AND type = :type ORDER BY nid DESC', array(':title' => $title, ':type' => $type))->fetchField();
+    return $nid ? node_load($nid, NULL, TRUE) : FALSE;
+  }
+
+  /**
+   * Creates "Onboarding guide" as the feature does: visit the space, then
+   * node/add/oa-wiki-page, fill in Title and Body, press "Publish".
+   */
+  protected function writeOnboardingGuide() {
+    $this->backdropGet('node/' . $this->space->nid);
+    $this->backdropGet('node/add/oa-wiki-page');
+    $this->assertResponse(200, 'A space member can open the document page form.');
+    $this->assertFieldByName('title', '', 'The form has a Title field.');
+    $this->assertFieldByName('body[' . LANGUAGE_NONE . '][0][value]', '', 'The form has a Body field.');
+    $edit = array(
+      'title' => 'Onboarding guide',
+      'body[' . LANGUAGE_NONE . '][0][value]' => 'Step one: get a laptop.',
+    );
+    $this->backdropPost(NULL, $edit, t('Publish'));
+  }
+
+  /**
+   * wiki.feature, scenario 1: a member writes a document page.
+   */
+  public function testWriteDocumentPage() {
+    $this->backdropLogin($this->writer);
+    $this->writeOnboardingGuide();
+    $this->assertText('Document Page Onboarding guide has been created.');
+    $this->assertText('Step one: get a laptop.');
+
+    $node = $this->oaNodeByTitle('Onboarding guide', 'oa_wiki_page');
+    $this->assertTrue($node, 'The document page was saved.');
+    $this->assertEqual($node->status, 1, 'The document page is published.');
+    $this->assertEqual($node->{OA_SPACE_FIELD}[LANGUAGE_NONE][0]['target_id'], $this->space->nid, 'The document page is in the space from the context.');
+
+    // Without oa_files the page is its own URI and nothing redirects.
+    $this->assertEqual(oa_wiki_node_uri($node), $node->uri(), 'oa_wiki_node_uri() returns the node path for a page without attachments.');
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertResponse(200);
+    $this->assertEqual($this->getUrl(), url('node/' . $node->nid, array('absolute' => TRUE)), 'Viewing the page does not redirect.');
+  }
+
+  /**
+   * wiki.feature, scenario 2: editing a document page keeps revisions.
+   */
+  public function testEditKeepsRevisions() {
+    $this->backdropLogin($this->writer);
+    $this->writeOnboardingGuide();
+    $node = $this->oaNodeByTitle('Onboarding guide', 'oa_wiki_page');
+
+    $this->backdropGet('node/' . $node->nid . '/edit');
+    $this->assertResponse(200, 'The author can edit the document page.');
+    $this->assertFieldByName('log', '', 'The edit form has the "Revision log message" field.');
+    $edit = array(
+      'body[' . LANGUAGE_NONE . '][0][value]' => 'Step one: get a laptop. Step two: get a badge.',
+      'log' => 'Added badge step',
+    );
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $this->assertText('Step two: get a badge.');
+
+    $count = db_query('SELECT COUNT(*) FROM {node_revision} WHERE nid = :nid', array(':nid' => $node->nid))->fetchField();
+    $this->assertEqual($count, 2, 'The node "Onboarding guide" has 2 revisions.');
+    $log = db_query('SELECT log FROM {node_revision} WHERE nid = :nid ORDER BY vid DESC', array(':nid' => $node->nid))->fetchField();
+    $this->assertEqual($log, 'Added badge step', 'The new revision has the log message.');
+  }
+
+  /**
+   * Install-time setup: node type settings, Document Section, permissions.
+   */
+  public function testInstallSetup() {
+    $type = node_type_get_type('oa_wiki_page');
+    $this->assertEqual($type->name, 'Document Page', 'The Document Page type exists.');
+    $this->assertTrue($type->settings['revision_default'], 'New revisions are on by default (D7 node_options revision).');
+    $this->assertTrue(og_is_group_content_type('node', 'oa_wiki_page'), 'Document pages are group content.');
+    foreach (array('body', 'field_oa_media', 'field_oa_wiki_page_no_redirect', 'oa_section_ref', 'oa_other_spaces_ref', 'og_vocabulary') as $field_name) {
+      $this->assertTrue(field_info_instance('node', $field_name, 'oa_wiki_page'), format_string('Field @field is on oa_wiki_page.', array('@field' => $field_name)));
+    }
+
+    $terms = taxonomy_term_load_multiple_by_name('Document Section', 'section_type');
+    $this->assertEqual(count($terms), 1, 'The Document Section type exists.');
+    $term = reset($terms);
+    $this->assertEqual($term->field_oa_section_layout[LANGUAGE_NONE][0]['value'], 'node:oa_section:oa_section_news', 'Document Section uses the news layout.');
+    $this->assertEqual($term->field_oa_node_types[LANGUAGE_NONE][0]['value'], 'oa_wiki_page', 'Document Section allows document pages.');
+
+    foreach (array('oa_space', 'oa_group') as $bundle) {
+      $permissions = og_role_permissions(og_roles('node', $bundle));
+      foreach (og_roles('node', $bundle) as $rid => $role_name) {
+        $expected = in_array($role_name, array(OG_AUTHENTICATED_ROLE, OG_ADMINISTRATOR_ROLE));
+        $this->assertEqual(!empty($permissions[$rid]['create oa_wiki_page content']), $expected, format_string('@bundle role @role @has "create oa_wiki_page content".', array('@bundle' => $bundle, '@role' => $role_name, '@has' => $expected ? 'has' : 'lacks')));
+      }
+    }
+
+    $settings = dhtml_menu_settings();
+    $this->assertEqual($settings['filter']['type'], 'whitelist', 'dhtml_menu settings were saved.');
+    $this->assertEqual($settings['filter']['list']['og-menu-single'], 'og-menu-single', 'dhtml_menu acts on the space menus only.');
+
+    // The no-redirect checkbox is only for oa_files (P3 task 4: the profile
+    // enables it).
+    $this->assertEqual(field_access('edit', field_info_field('field_oa_wiki_page_no_redirect'), 'node'), module_exists('oa_files'), 'The "Show page instead of file?" field is shown only with oa_files.');
+
+    // Site-wide default and per-space override of the document vocabulary.
+    $this->assertEqual(og_variables_get('oa_wiki_vocab', NULL, $this->space->nid, 'node'), 0, 'oa_wiki_vocab defaults to none.');
+  }
+
+  /**
+   * oa_coreSmoke's Document part: a Document Section in a space shows in
+   * the space and its river, and the space offers "Create Document Page".
+   *
+   * The "Create ..." buttons are rendered by oa_toolbar's mini panel (P3
+   * task 11), so the button is checked through oa_buttons' API here.
+   */
+  public function testDocumentSection() {
+    extract($this->createOaSpaceAndUsers());
+    $this->backdropLogin($space_admin);
+    $terms = taxonomy_get_term_by_name('Document Section');
+    $document_section = $this->createNodeInOaSpace($space, array(
+      'type' => 'oa_section',
+      'field_oa_section' => array(LANGUAGE_NONE => array(array('tid' => current($terms)->tid))),
+    ));
+    oa_messages_shutdown_send_messages();
+
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertText($document_section->title, 'Document section visible on space');
+    $this->assertText($space_admin->name . ' ' . t('created') . ' ' . $document_section->title, 'Document section appears in recent activity');
+
+    $this->assertTrue(command_buttons_machine_name_exists('oa_wiki_page'), 'The "Create Document Page" command button exists.');
+    $buttons = oa_buttons_get_command_buttons(node_load($space->nid, NULL, TRUE), TRUE);
+    $this->assertTrue(isset($buttons['oa_wiki_page:' . $document_section->nid]), 'The space offers "Create Document Page" from its Document Section.');
+
+    $this->backdropGet('node/' . $document_section->nid);
+    $this->assertResponse(200, 'The Document Section page renders.');
+  }
+
+}

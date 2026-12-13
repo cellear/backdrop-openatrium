@@ -85,28 +85,27 @@ class oa_sectionsTeamsWeb extends oa_coreBaseWebTest {
     $this->oaMakeManager($this->insider);
     $this->backdropLogin($this->insider);
 
-    // With one Section Type, node/add/oa-section jumps to it. Apps add their
-    // own types (oa_worktracker: "Tasks Section"); keep only the profile's,
-    // the first one created.
-    $tids = db_query("SELECT tid FROM {taxonomy_term_data} WHERE vocabulary = 'section_type' ORDER BY tid")->fetchCol();
-    $this->assertTrue($tids, 'The profile creates a Section Type.');
-    array_shift($tids);
-    foreach ($tids as $tid) {
-      taxonomy_term_delete($tid);
+    // With one Section Type, node/add/oa-section jumps to it. P3 apps
+    // (oa_wiki, oa_discussion, ...) add their own types: keep only the
+    // first one for this check.
+    $tree = taxonomy_get_tree('section_type');
+    $this->assertTrue(count($tree) >= 1, 'The profile creates a Section Type.');
+    foreach (array_slice($tree, 1) as $extra) {
+      taxonomy_term_delete($extra->tid);
     }
-    $this->assertEqual(count(taxonomy_get_tree('section_type', 0, NULL, TRUE)), 1, 'One Section Type is left.');
+    $this->assertEqual(db_query("SELECT COUNT(*) FROM {taxonomy_term_data} WHERE vocabulary = 'section_type'")->fetchField(), 1, 'One Section Type is left.');
     $this->backdropGet('node/' . $this->space->nid);
     $this->backdropGet('node/add/oa-section');
     $this->assertTrue(preg_match('@/node/add/oa-section/\d+$@', $this->getUrl()), 'With one section type the chooser goes straight to its form.');
     $this->assertFieldByName('title');
 
     // With several, it lists them.
-    $term = entity_create('taxonomy_term', array('name' => 'Discussion Section', 'vocabulary' => 'section_type'));
+    $term = entity_create('taxonomy_term', array('name' => 'Test Section', 'vocabulary' => 'section_type'));
     taxonomy_term_save($term);
     $this->backdropGet('node/' . $this->space->nid);
     $this->backdropGet('node/add/oa-section');
     $this->assertText('Please select the type of Section you would like to create.');
-    $this->clickLink('Discussion Section');
+    $this->clickLink('Test Section');
     $this->assertTrue(strpos($this->getUrl(), 'node/add/oa-section/' . $term->tid) !== FALSE, 'The chooser links to the type\'s form.');
     $this->assertNoFieldByName('field_oa_section[' . LANGUAGE_NONE . ']', NULL, 'The section type field is hidden when the type comes from the URL.');
     $this->backdropPost(NULL, array('title' => 'Handbook'), t('Publish'));
