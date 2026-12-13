@@ -321,3 +321,23 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   node types may not reach `hook_node_type_insert()`), and idempotently.
 - 2026-12-13 (command_buttons): core link instances need
   `settings.attributes.configurable_class` or link.module warns on every form.
+- 2026-12-13 (oa_toolbar): Backdrop's `menu_get_item('user/1/bookmarks')`
+  falls back to the ancestor router item (user/%), so D7 code that builds
+  links from configured paths with `drupal_valid_path()` + `menu_get_item()`
+  lists pages of missing apps under the ancestor's title. Check
+  `$item['href'] == $path`.
+- 2026-12-13 (oa_toolbar): oa_responsive_regions renders each tray twice
+  (desktop and hidden mobile copy), so ids like `#contextual-tabs` appear
+  twice; tests should not assert a count of 1.
+- 2026-12-13 (oa_contextual_tabs): `og_ui_get_group_admin()` checks
+  `ctype_digit($etid)`, which is FALSE for integers on PHP 8.1+; pass the id
+  as a string.
+- 2026-12-13 (oa_toolbar): D7 `theme_get_setting('logo')` is NULL on
+  Backdrop; use `backdrop_get_logo()` (URL) / `backdrop_get_logo_info()`.
+- 2026-12-13 (oa_toolbar): panes that cache their output by context only
+  (oa_buttons' add_space_content) collide when the same pane type appears
+  twice on a page with different settings (toolbar mini panels): include the
+  settings in the cache key.
+- 2026-12-13 (oa_toolbar): CTools role access rules in D7 exports use
+  numeric rids (2 = authenticated); Backdrop's ported role plugin compares
+  role machine names, so change them to `authenticated`.
