@@ -198,7 +198,6 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: Profiles enabling node access modules (og_access) need
   `node_access_rebuild()` at the end of install, or private group content is
   visible to everyone.
-<<<<<<< HEAD
 - 2026-12-13 (oa_users): Backdrop field tokens use the field machine name
   with underscores (`[user:field_user_display_name]`), not D7's hyphens.
 - 2026-12-13 (oa_users): Backdrop has no user edit categories
@@ -215,7 +214,6 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   `hook_default_page_manager_pages_alter()` (oa_core does both).
 - 2026-12-13 (D7 baseline): Docker Hub can answer 429 for `mariadb:10.6`;
   `docker pull mirror.gcr.io/library/mariadb:10.6` and tag it.
-=======
 - 2026-12-13: Vendored backdrop-contrib test suites are often stale against
   their own Backdrop port. Usual causes: content types created in tests have
   comments disabled/closed (`settings` comment_enabled / comment_default) and
@@ -262,4 +260,3 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   config. For list styles use CKEditor's ListProperties with
   `styles: {useAttribute: true}` (stores `<ol type="a">`) via
   hook_ckeditor5_config_alter().
->>>>>>> origin/main
