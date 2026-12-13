@@ -2,24 +2,28 @@
 
 /**
  * @file
- * Uninstall function for the Media Colorbox module.
+ * Install, update and uninstall functions for the Media Colorbox module.
  */
 
 /**
- * Implements hook_uninstall().
+ * Implements hook_update_last_removed().
  */
-function media_colorbox_uninstall() {
-  //Remove all colorbox_file varialbes
-  db_delete('variable')->condition('name', 'media_colorbox_%', 'LIKE')->execute();
+function media_colorbox_update_last_removed() {
+  return 7101;
 }
 
 /**
- * Updates all _default file displays to remove Media Colorbox as a file display formatter.
- *
+ * Move Media Colorbox caption field variables to config.
  */
-function media_colorbox_update_7101() {
-  db_update('file_display')
-    ->expression('settings', "'N;'")
-    ->condition('name', '%default__file_field_media_colorbox', 'LIKE')
-    ->execute();
+function media_colorbox_update_1000() {
+  $config = config('media_colorbox.settings');
+  $fields = array();
+  $result = db_query("SELECT name FROM {variable} WHERE name LIKE 'media\_colorbox\_%\_caption\_field\_name'");
+  foreach ($result as $row) {
+    $type = substr($row->name, strlen('media_colorbox_'), -strlen('_caption_field_name'));
+    $fields[$type] = update_variable_get($row->name);
+    update_variable_del($row->name);
+  }
+  $config->set('caption_fields', $fields);
+  $config->save();
 }

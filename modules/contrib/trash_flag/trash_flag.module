@@ -4,15 +4,77 @@
  * Code for the Trash Flag feature.
  */
 
-include_once 'trash_flag.features.inc';
-
+/**
+ * Implements hook_flag_default_flags().
+ *
+ * Flag saves code-defined flags into flag.flag.* config on first use, and keeps
+ * the "locked" properties in sync with this definition.
+ */
+function trash_flag_flag_default_flags() {
+  $flags = array();
+  $flags['trash'] = array(
+    'entity_type' => 'node',
+    'title' => 'Trash',
+    'global' => 1,
+    'types' => array(),
+    'flag_short' => 'Move to Trash',
+    'flag_long' => 'Move item to the site trash bin.',
+    'flag_message' => 'Item has been trashed',
+    'unflag_short' => 'Remove from Trash',
+    'unflag_long' => 'Remove from trash item and restore previous access settings.',
+    'unflag_message' => 'Item removed from Trash',
+    'unflag_denied_text' => 'trashed',
+    'link_type' => 'confirm',
+    'weight' => 0,
+    'show_in_links' => array(),
+    'show_as_field' => FALSE,
+    'show_on_form' => 0,
+    'access_author' => '',
+    'show_contextual_link' => FALSE,
+    'i18n' => 0,
+    'flag_confirmation' => 'Are you sure you want to trash this item? You may be unable to access it after trashing.',
+    'unflag_confirmation' => 'Are you sure you want to remove this item from trash?',
+    'module' => 'trash_flag',
+    'locked' => array(
+      0 => 'name',
+    ),
+    'api_version' => 3,
+  );
+  return $flags;
+}
 
 /**
- * Implements hook_flag(). Trigger actions if any are available.
+ * Implements hook_flag_flag().
+ *
+ * D7 implemented the Flag 2.x hook_flag($action, ...), which Backdrop's Flag no
+ * longer invokes; hook_flag_flag() and hook_flag_unflag() replace it.
  */
-function trash_flag_flag($action, $flag, $content_id, $account) {
+function trash_flag_flag_flag($flag, $entity_id, $account, $flagging) {
+  _trash_flag_acquire_grants($flag, $entity_id);
+}
+
+/**
+ * Implements hook_flag_unflag().
+ *
+ * Flag invokes this before it deletes the flagging record (D7's hook_flag()
+ * ran after), so mark the node as being untrashed for
+ * trash_flag_node_access_records().
+ */
+function trash_flag_flag_unflag($flag, $entity_id, $account, $flagging) {
   if ($flag->name == 'trash') {
-    node_access_acquire_grants(node_load($content_id));
+    $untrashing = &backdrop_static('trash_flag_untrashing', array());
+    $untrashing[$entity_id] = TRUE;
+    _trash_flag_acquire_grants($flag, $entity_id);
+    unset($untrashing[$entity_id]);
+  }
+}
+
+/**
+ * Rebuilds a node's access records after it was (un)trashed.
+ */
+function _trash_flag_acquire_grants($flag, $entity_id) {
+  if ($flag->name == 'trash' && ($node = node_load($entity_id, NULL, TRUE))) {
+    node_access_acquire_grants($node);
   }
 }
 
@@ -59,10 +121,13 @@ function trash_flag_flag_access_multiple($flag, $content_ids, $account) {
   $access = array();
 
   // Do nothing if there is no restriction by authorship.
+  // D7 compares against 'trash_flag', which is not the flag's name, so this
+  // hook never runs for the trash flag and hook_flag_access() decides alone.
+  // Kept as shipped (see PORTING.md).
   if ($flag->name != 'trash_flag') {
     return $access;
   }
-  $op = $action == 'flag' ? 'trash' : 'untrash';
+  $op = 'trash';
 
   // Only bother with global permissions for now.
   // @todo og level permissions.
@@ -82,7 +147,7 @@ function trash_flag_flag_access_multiple($flag, $content_ids, $account) {
       $trash_any[] = $type;
     }
     elseif (user_access("$op own $type content", $account)) {
-      $trash_own = $type;
+      $trash_own[] = $type;
     }
   }
   $fetched_nids = array();
@@ -122,9 +187,9 @@ function trash_flag_flag_access_multiple($flag, $content_ids, $account) {
  */
 function trash_flag_permission() {
   if ($flag = flag_get_flag('trash')) {
-    $trash_action = drupal_strtolower($flag->title);
-    $trashed = drupal_strtolower($flag->unflag_denied_text);
-    $untrash_action = drupal_strtolower($flag->unflag_short);
+    $trash_action = backdrop_strtolower($flag->title);
+    $trashed = backdrop_strtolower($flag->unflag_denied_text);
+    $untrash_action = backdrop_strtolower($flag->unflag_short);
   }
   else {
     $trash_action = 'trash';
@@ -161,7 +226,7 @@ function trash_flag_permission() {
     );
     $perms["untrash any $type content"] = array(
       'title' => t('%type_name: @untrash any content', $t_args + array('%type_name' => $name)),
-      'description' => t('Must be able to view @trashed content to r@untrash.', $t_args),
+      'description' => t('Must be able to view @trashed content to @untrash.', $t_args),
     );
     $perms["untrash own $type content"] = array(
       'title' => t('%type_name: @untrash own content', $t_args + array('%type_name' => $name)),
@@ -177,9 +242,9 @@ function trash_flag_permission() {
  */
 function trash_flag_og_permission() {
   if ($flag = flag_get_flag('trash')) {
-    $trash_action = drupal_strtolower($flag->title);
-    $trashed = drupal_strtolower($flag->unflag_denied_text);
-    $untrash_action = drupal_strtolower($flag->unflag_short);
+    $trash_action = backdrop_strtolower($flag->title);
+    $trashed = backdrop_strtolower($flag->unflag_denied_text);
+    $untrash_action = backdrop_strtolower($flag->unflag_short);
   }
   else {
     $trash_action = 'trash';
@@ -252,7 +317,8 @@ function trash_flag_og_permission() {
  * Allows users to view content if 'view trash content' as normal.
  */
 function trash_flag_node_access_records($node) {
-  if (($flag = flag_load('trash')) && $flag->is_flagged($node->nid)) {
+  $untrashing = backdrop_static('trash_flag_untrashing', array());
+  if (empty($untrashing[$node->nid]) && ($flag = flag_load('trash')) && $flag->is_flagged($node->nid)) {
     return array(array(
       'realm' => 'trash_flag',
       'gid' => 1,

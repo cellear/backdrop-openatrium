@@ -23,10 +23,75 @@ function media_colorbox_theme() {
         'title' => NULL,
         'media_colorbox_caption' => NULL, //for file entity field based caption
       ),
-      'path' => drupal_get_path('module', 'media_colorbox'),
+      'path' => backdrop_get_path('module', 'media_colorbox'),
       'file' => 'media_colorbox.theme.inc',
     ),
   );
+}
+
+/**
+ * Implements hook_config_info().
+ */
+function media_colorbox_config_info() {
+  $prefixes['media_colorbox.settings'] = array(
+    'label' => t('Media Colorbox settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Returns the caption field name configured for a file type, if any.
+ *
+ * D7 stored this in the media_colorbox_<file type>_caption_field_name
+ * variable; Backdrop keeps it in media_colorbox.settings:caption_fields.
+ */
+function media_colorbox_caption_field_name($file_type) {
+  $fields = config_get('media_colorbox.settings', 'caption_fields');
+  return isset($fields[$file_type]) ? $fields[$file_type] : '';
+}
+
+/**
+ * Returns the caption value of a file item for the configured caption field.
+ *
+ * @param array $item
+ *   A file field item, or a file entity cast to an array.
+ */
+function _media_colorbox_item_caption(array $item) {
+  if (empty($item['type'])) {
+    return NULL;
+  }
+  $field_name = media_colorbox_caption_field_name($item['type']);
+  if ($field_name && isset($item[$field_name]) && is_array($item[$field_name])) {
+    foreach ($item[$field_name] as $values) {
+      if (isset($values[0]['value'])) {
+        return $values[0]['value'];
+      }
+    }
+  }
+  return NULL;
+}
+
+/**
+ * Tells whether a file view mode displays files with a Media Colorbox formatter.
+ *
+ * Replaces D7's lookup of {file_display} exportables named
+ * TYPE__VIEWMODE__file_field_media_colorbox. Understands core's single file
+ * display and file_entity's display chains.
+ */
+function _media_colorbox_view_mode_uses_formatter($file_type, $view_mode) {
+  $display = file_display_load($file_type, $view_mode);
+  if (empty($display['formatter'])) {
+    return FALSE;
+  }
+  if ($display['formatter'] == 'file_field_media_colorbox') {
+    return TRUE;
+  }
+  if ($display['formatter'] == 'file_entity_chain' && !empty($display['settings']['file_entity_chain']['displays'])) {
+    $chain = $display['settings']['file_entity_chain']['displays'];
+    return !empty($chain['file_field_media_colorbox']['status']);
+  }
+  return FALSE;
 }
 
 /**
@@ -37,7 +102,7 @@ function media_colorbox_menu() {
     'title' => 'Colorbox',
     'page callback' => 'media_colorbox_callback',
     'page arguments' => array(1, 2, 3),
-    'access callback' => 'file_entity_access',
+    'access callback' => 'file_access',
     'access arguments' => array('view', 1),
     'type' => MENU_CALLBACK,
     'file' => 'media_colorbox.pages.inc',
@@ -102,7 +167,6 @@ function media_colorbox_field_formatter_settings_form($field, $instance, $view_m
   $file_entity_manage = FALSE;
 
   if ($display['type'] == 'media_colorbox' || $display['type'] == 'colorbox_link') {
-    ctools_include('export');
     $entity_info = entity_get_info('file');
     $options = array('default' => t('Default'));
     foreach ($entity_info['view modes'] as $file_view_mode => $file_view_mode_info) {
@@ -119,12 +183,7 @@ function media_colorbox_field_formatter_settings_form($field, $instance, $view_m
     //also need to unset any view mode for any entity type already using the media_colorbox formatter
     foreach ($entity_info['view modes'] as $file_view_mode => $file_view_mode_info) {
       foreach ($entity_info['bundles'] as $file_bundle => $file_bundle_info) {
-        $display_name = $file_bundle . '__' . $file_view_mode . '__file_field_media_colorbox';
-        $result = ctools_export_load_object('file_display', 'names', array($display_name));
-
-        //there will be a record in the file_display table if this view_mode has been configured to use Media Colorbox
-        //the status will be 1 if the media_colorbox formatter is active for this view_mode
-        if (isset($result[$display_name]) && $result[$display_name]->status == 1) {
+        if (_media_colorbox_view_mode_uses_formatter($file_bundle, $file_view_mode)) {
           unset($options[$file_view_mode]);
         }
       }
@@ -140,7 +199,7 @@ function media_colorbox_field_formatter_settings_form($field, $instance, $view_m
       );      
     }
     
-    if($display['type'] == 'colorbox_link'){
+    if($display['type'] == 'colorbox_link' && isset($field)){
       //had an issue when using this formatter in a View, results in a Fatal error: undefined function field_ui_formatter_options()
       if (!function_exists('field_ui_formatter_options')) {
         module_load_include('inc', 'field_ui', 'field_ui.admin');
@@ -331,29 +390,19 @@ function media_colorbox_field_formatter_settings_summary($field, $instance, $vie
  */
 function media_colorbox_field_formatter_view($entity_type, $entity, $field, $instances = NULL, $langcode = NULL, $items = NULL, $display = NULL) {
   $element = array();
-  GLOBAL $nid;
-  $nid=1;
-  if(isset($entity->nid)) {//file embedded in node
-    $nid = $entity->nid;
-  }elseif(isset($entity->fid) && $nid != 1){
-    $nid = $entity->fid;
-  }
+  // D7 kept this in a global $nid that was always reset to 1 first; only a
+  // node's nid was ever used for the gallery id.
+  $nid = isset($entity->nid) ? $entity->nid : 1;
   
-  if($display['type'] == 'colorbox_link'){
+  // Without $field (file display bridge) the branch below handles the file.
+  if($display['type'] == 'colorbox_link' && isset($field)){
 
     foreach ($items as $delta => $item) {
       $file_id = NULL;
       $colorbox_field_caption_value = '';
       if($entity_type == 'file'){
         $file_id = $entity->fid;
-        $colorbox_caption_var_name = 'media_colorbox_' . $entity->type . '_caption_field_name';
-        $colorbox_caption_field_name = variable_get($colorbox_caption_var_name);
-        $colorbox_field_caption_value = NULL;
-
-        if (isset($items[0]{$colorbox_caption_field_name})){
-          $colorbox_field_caption_value = isset($items[0]{$colorbox_caption_field_name}['und'][0]) ?
-          $items[0]{$colorbox_caption_field_name}['und'][0]['value'] : NULL;
-        }
+        $colorbox_field_caption_value = _media_colorbox_item_caption(array('type' => $entity->type) + (array) $entity);
       }
       $render_array = array();
       $display['type'] = 'default_formatter';
@@ -380,14 +429,7 @@ function media_colorbox_field_formatter_view($entity_type, $entity, $field, $ins
   
   //the $field won't be set if being formatted by file_entity_file_formatter_file_field_view
   if(!isset($field) && ($display['type'] == 'media_colorbox' || $display['type'] == 'colorbox_link')) {//standalone entity
-    $colorbox_caption_var_name = 'media_colorbox_' . $items[0]['type'] . '_caption_field_name';
-    $colorbox_caption_field_name = variable_get($colorbox_caption_var_name);
-    $colorbox_field_caption_value = NULL;
-
-    if (isset($items[0]{$colorbox_caption_field_name})){
-      $colorbox_field_caption_value = isset($items[0]{$colorbox_caption_field_name}['und'][0]) ?
-      $items[0]{$colorbox_caption_field_name}['und'][0]['value'] : NULL;
-    }
+    $colorbox_field_caption_value = _media_colorbox_item_caption($items[0]);
     //get attributes for item to use on item and wrapping link
     $class = isset($items[0]['override']['class']) ? $items[0]['override']['class'] : NULL;
     $style = isset($items[0]['override']['style']) ? $items[0]['override']['style'] : NULL;
@@ -410,15 +452,8 @@ function media_colorbox_field_formatter_view($entity_type, $entity, $field, $ins
   elseif ($display['type'] == 'media_colorbox') {//file field on another entity, $field is set
 
     foreach ($items as $delta => $item) {
-      $colorbox_caption_var_name = 'media_colorbox_' . $item['type'] . '_caption_field_name';
-      $colorbox_caption_field_name = variable_get($colorbox_caption_var_name);
-      $colorbox_field_caption_value = NULL;
-      
-      if (isset($item{$colorbox_caption_field_name})){
-        $colorbox_field_caption_value = isset($item{$colorbox_caption_field_name}['und'][0]) ?
-        $item{$colorbox_caption_field_name}['und'][0]['value'] : NULL;
-      }
-      $element[$item['fid']] = array(
+      $colorbox_field_caption_value = _media_colorbox_item_caption($item);
+      $element[$delta] = array(
         '#theme' => 'media_colorbox',
         '#entity_id' => $nid,
         '#file_id' => $item['fid'],
@@ -436,29 +471,36 @@ function media_colorbox_field_formatter_view($entity_type, $entity, $field, $ins
 }
 
 /**
- * Implements hook_form_FORM_ID_alter().
- * Disables the media_colorbox formatter for the default file display
+ * Implements hook_form_FORM_ID_alter() for file_display_form().
+ *
+ * Disables the media_colorbox formatter for the default file display (it
+ * would render the file in the default view mode inside itself). D7's form
+ * was file_entity_file_display_form; core's is file_display_form.
  */
-function media_colorbox_form_file_entity_file_display_form_alter(&$form, &$form_state) {
+function media_colorbox_form_file_display_form_alter(&$form, &$form_state) {
   //disable the colorbox formatter for the default file display view mode
   if($form['#view_mode'] == 'default') {
-    $form['displays']['status']['file_field_media_colorbox'] = NULL;
+    unset($form['display']['formatter']['#options']['file_field_media_colorbox']);
+    unset($form['display']['formatter']['file_field_media_colorbox']);
+    unset($form['display']['settings']['file_field_media_colorbox']);
   }
-}  
+}
 
 /**
- * Implements hook_form_FORM_ID_alter().
+ * Implements hook_form_FORM_ID_alter() for field_ui_display_form().
+ *
  * Removes the Colorbox Link formatter from all entities except file type.
+ * D7's form was field_ui_display_overview_form.
  */
-function media_colorbox_form_field_ui_display_overview_form_alter(&$form, &$form_state) {
+function media_colorbox_form_field_ui_display_form_alter(&$form, &$form_state) {
   if($form['#entity_type'] != 'file'){
     foreach($form['#fields'] as $field_name){
-      if(isset($form['fields']{$field_name}['format']) && isset($form['fields']{$field_name}['format']['type']['#options']['colorbox_link'])){
-        unset($form['fields']{$field_name}['format']['type']['#options']['colorbox_link']);
+      if(isset($form['fields'][$field_name]['format']) && isset($form['fields'][$field_name]['format']['type']['#options']['colorbox_link'])){
+        unset($form['fields'][$field_name]['format']['type']['#options']['colorbox_link']);
       }
     }
   }
-}  
+}
 
 /**
  * Implements hook_form_FORM_ID_alter().
@@ -482,7 +524,7 @@ function media_colorbox_form_field_ui_field_edit_form_alter(&$form, &$form_state
     );
     
     //get current caption_field variable if set, use to set default value below
-    $current_media_colorbox_caption_field_name = variable_get('media_colorbox_' . $bundle . '_caption_field_name', $default = '');
+    $current_media_colorbox_caption_field_name = media_colorbox_caption_field_name($bundle);
     $form['media_colorbox']['caption_field'] = array(
       '#type' => 'checkbox',
       '#title' => t('Use field as Colorbox caption'),
@@ -491,7 +533,7 @@ function media_colorbox_form_field_ui_field_edit_form_alter(&$form, &$form_state
 
     //check to see if the colorbox file caption field is already set,
     //and if it is set to a different field than the current one
-    if (isset($current_media_colorbox_caption_field_name)
+    if (!empty($current_media_colorbox_caption_field_name)
       && $current_media_colorbox_caption_field_name !== $form['#instance']['field_name']) {
       $form['media_colorbox']['override_text'] = array(
         '#markup' => t('The @bundle file type is currently using the @field field as the Colorbox caption field,
@@ -509,8 +551,14 @@ function media_colorbox_form_field_ui_field_edit_form_alter(&$form, &$form_state
  * Custom submit handler for the field_ui_field_edit_form altered form.
  */
 function media_colorbox_form_field_ui_field_edit_form_submit($form, &$form_state) {
-  if ($form['media_colorbox']['caption_field']) {
+  // D7 tested the form element (always truthy) instead of the submitted value.
+  if (!empty($form_state['values']['media_colorbox']['caption_field'])) {
     $bundle = $form['instance']['bundle']['#value'];
-    variable_set('media_colorbox_' . $bundle . '_caption_field_name', $form['#field']['field_name']);
+    $config = config('media_colorbox.settings');
+    $fields = $config->get('caption_fields');
+    $fields = is_array($fields) ? $fields : array();
+    $fields[$bundle] = $form['#field']['field_name'];
+    $config->set('caption_fields', $fields);
+    $config->save();
   }
 }

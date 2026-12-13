@@ -1,15 +1,15 @@
 name = Media Colorbox
 description = Provides integration between the Media module (file entities) and the Colorbox module.
-core = 7.x
+backdrop = 1.x
+type = module
+package = Media
 
-files[] = media_colorbox.module
-
-dependencies[] = file_entity
+dependencies[] = file
 dependencies[] = colorbox
 
 scripts[] = media_colorbox.js
 
-; Information added by drush on 2013-08-15
-version = "7.x-1.0-rc4+1-dev"
-project = "media_colorbox"
-datestamp = "1376581416"
+; Ported from Drupal 7 media_colorbox 7.x-1.0-rc4+1-dev (as shipped with Open
+; Atrium 7.x-2.652, which applies media_colorbox_private-file-permission-2087565-1.patch).
+version = 1.x-1.0
+project = media_colorbox

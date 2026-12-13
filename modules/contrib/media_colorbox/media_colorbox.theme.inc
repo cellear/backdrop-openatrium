@@ -39,10 +39,11 @@ function theme_media_colorbox($variables) {
   }
 
   // Shorten the caption for the example styles or when caption shortening is active.
-  $colorbox_style = variable_get('colorbox_style', 'default');
-  $trim_length = variable_get('colorbox_caption_trim_length', 75);
-  if ((variable_get('colorbox_caption_trim', 0)) && (drupal_strlen($caption) > $trim_length)) {
-    $caption = drupal_substr($caption, 0, $trim_length - 5) . '...';
+  $colorbox = config('colorbox.settings');
+  $trim_length = $colorbox->get('colorbox_caption_trim_length');
+  $trim_length = $trim_length ? $trim_length : 75;
+  if ($colorbox->get('colorbox_caption_trim') && (backdrop_strlen($caption) > $trim_length)) {
+    $caption = backdrop_substr($caption, 0, $trim_length - 5) . '...';
   }
 
   // Build the gallery id.
@@ -67,12 +68,13 @@ function theme_media_colorbox($variables) {
   }
 
   //load file and render for select view mode
+  $text = '';
   if($file_id!=NULL){
    $file = file_load($file_id);
    $fview = file_view($file, $settings['file_view_mode'], $variables['langcode']);
-   $text = drupal_render($fview);
+   $text = backdrop_render($fview);
   }elseif(isset($variables['item'])) {
-   $text=drupal_render($variables['item']);
+   $text=backdrop_render($variables['item']);
   }
   //strip anchor tags as rendered output will be wrapped by another anchor tag
   //fix for issue #1477662

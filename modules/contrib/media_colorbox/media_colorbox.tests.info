@@ -1,0 +1,5 @@
+[MediaColorboxTestCase]
+name = Media Colorbox
+description = Field and file display formatters, the Colorbox callback, captions and access.
+group = Media Colorbox
+file = media_colorbox.test
