@@ -19,7 +19,7 @@ $plugin = array(
  */
 function oa_notifications_pane_render($subtype, $conf, $args, $context) {
   global $user;
-  if (!isset($context->data) || !variable_get('oa_messages_notifications', TRUE)) {
+  if (!isset($context->data) || !config_get('oa_messages.settings', 'oa_messages_notifications')) {
     return FALSE;
   }
 
@@ -28,7 +28,7 @@ function oa_notifications_pane_render($subtype, $conf, $args, $context) {
     return FALSE;
   }
 
-  $form = drupal_get_form('oa_notifications_edit_form', $node);
+  $form = backdrop_get_form('oa_notifications_edit_form', $node);
 
   if (!isset($form[OA_NOTIFY_FORM]['source_id']) && !isset($form[OA_NOTIFY_FORM]['notify_list'])) {
     return FALSE;
@@ -53,7 +53,7 @@ function oa_notifications_pane_render($subtype, $conf, $args, $context) {
  */
 function oa_notifications_edit_form($form, &$form_state, $node) {
   // Since this form functions via AJAX we need to tell the form handlers to include it when processing the form
-  ctools_form_include_file($form_state, drupal_get_path('module', 'oa_notifications') . '/plugins/content_types/oa_notifications_pane.inc');
+  ctools_form_include_file($form_state, backdrop_get_path('module', 'oa_notifications') . '/plugins/content_types/oa_notifications_pane.inc');
 
   $form['#node'] = $node;
   $form[OA_NOTIFY_FORM] = array(

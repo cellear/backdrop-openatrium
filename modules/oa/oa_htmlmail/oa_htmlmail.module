@@ -20,7 +20,7 @@ function oa_htmlmail_htmlmail($vars) {
   // add custom css, specifically for formatting oa-diff tables
   // most css copied from oa-diff.css
   $css = '';
-  $css_file = drupal_get_path('module', 'oa_htmlmail') . '/oa_htmlmail.css';
+  $css_file = backdrop_get_path('module', 'oa_htmlmail') . '/oa_htmlmail.css';
   if (!empty($css_file) && file_exists($css_file)) {
     $css = file_get_contents($css_file);
     // convert css styles into inline for email
@@ -33,12 +33,13 @@ function oa_htmlmail_htmlmail($vars) {
 
   $space_id = (!empty($vars['params']['gid'])) ? $vars['params']['gid'] : 0;
   $header = '';
-  if (module_exists('oa_appearance')) {
+  $space = NULL;
+  if ($space_id && ($space_id = oa_core_get_group_from_node($space_id))) {
+    $space = node_load($space_id);
+  }
+  if ($space && module_exists('oa_appearance') && defined('OA_SPACE_BANNER_POSITION')) {
     // render a custom header for the space if defined
-    if (($space_id = oa_core_get_group_from_node($space_id))
-      && ($space = node_load($space_id))) {
-      $field = field_get_items('node', $space, OA_SPACE_BANNER_POSITION);
-    }
+    $field = field_get_items('node', $space, OA_SPACE_BANNER_POSITION);
     if (!empty($field[0]['value'])) {
       $space_picture = field_get_items('node', $space, 'field_oa_banner');
       if (!empty($space_picture)) {
@@ -48,17 +49,17 @@ function oa_htmlmail_htmlmail($vars) {
           'path' => $space_picture['uri'],
           'width' => $space_picture['width'],
           'height' => $space_picture['height'],
-          'alt' => $space_picture['alt'],
+          'alt' => isset($space_picture['alt']) ? $space_picture['alt'] : '',
           'attributes' => array(
             'class' => array('oa-banner-img'),
           ),
         ));
-        $header .= "<br \>\n";
+        $header .= "<br />\n";
       }
     }
   }
   if (!empty($space)) {
-    $header .= '<h2>' . t('Digest for: ') . $space->title . '</h2><hr \>';
+    $header .= '<h2>' . t('Digest for: ') . check_plain($space->title) . '</h2><hr />';
   }
 
   // create final HTML output for email

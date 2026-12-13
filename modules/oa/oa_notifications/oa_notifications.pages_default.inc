@@ -41,7 +41,7 @@ function oa_notifications_default_page_manager_pages() {
         'name' => 'role',
         'settings' => array(
           'rids' => array(
-            0 => 2,
+            0 => 'authenticated',
           ),
         ),
         'context' => 'argument_entity_id:user_1',

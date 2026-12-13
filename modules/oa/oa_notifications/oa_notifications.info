@@ -1,27 +1,16 @@
 name = Open Atrium Notifications
 description = Adds notification functionality to Open Atrium
-core = 7.x
+backdrop = 1.x
+type = module
 package = Open Atrium
+version = 1.x-2.35.0-dev
+
+; D7 deps were ctools, flag (3.x), oa_core, page_manager. realname: the
+; recipient autocomplete queries {realname} (D7 got it from the profile).
 dependencies[] = ctools
-dependencies[] = flag (3.x)
+dependencies[] = flag
 dependencies[] = oa_core
 dependencies[] = page_manager
+dependencies[] = panels
+dependencies[] = realname
 stylesheets[all][] = oa_notifications.css
-apps[screenshots][] = app/screenshot.png
-apps[logo] = app/logo.png
-apps[author] = Phase2 Technology
-apps[author_url] = http://www.phase2technology.com/
-apps[server] = openatrium
-apps[package] = Core addons
-features[ctools][] = page_manager:pages_default:1
-features[features_api][] = api:2
-features[flag][] = subscribe_section_content
-features[page_manager_pages][] = user_subscribed_content
-project path = sites/all/modules/contrib
-
-; Information added by Drupal.org packaging script on 2018-01-10
-version = "7.x-2.35"
-core = "7.x"
-project = "oa_notifications"
-datestamp = "1515595687"
-

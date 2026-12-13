@@ -59,7 +59,7 @@ function oa_notifications_menu() {
  */
 function oa_notifications_contextual_tabs_alter(&$data) {
   if ($node = menu_get_object()) {
-    drupal_add_js(drupal_get_path('module', 'oa_notifications') . '/oa_notifications.js');
+    backdrop_add_js(backdrop_get_path('module', 'oa_notifications') . '/oa_notifications.js');
     array_push($data['links'], array('data' => flag_create_link('subscribe_section_content', $node->nid)));
   }
 }
@@ -75,7 +75,7 @@ function oa_notifications_theme() {
         'node' => NULL,
         'notifications' => array(),
       ),
-      'path' => drupal_get_path('module', 'oa_notifications') . '/templates',
+      'path' => backdrop_get_path('module', 'oa_notifications') . '/templates',
     ),
   );
 }
@@ -91,7 +91,7 @@ function oa_notifications_theme() {
  *   An array of users keyed by uid.
  */
 function oa_notifications_get_notifications($node, $notifications = NULL) {
-  $cache = &drupal_static(__FUNCTION__);
+  $cache = &backdrop_static(__FUNCTION__);
 
   // See if notifications should be skipped.
   if (oa_notification_skip()) {
@@ -113,7 +113,7 @@ function oa_notifications_get_notifications($node, $notifications = NULL) {
       }
     }
 
-    if (isset($notifications['team'])) {
+    if (isset($notifications['team']) && module_exists('oa_teams')) {
       foreach (array_keys($notifications['team']) as $team_id) {
         $results = oa_teams_get_team_members($team_id);
         $users = user_load_multiple(array_keys($results));
@@ -157,7 +157,7 @@ function oa_notifications_get_notifications($node, $notifications = NULL) {
       }
 
       // Allow modules to alter users.
-      drupal_alter('notifications_users', $bucket, $node);
+      backdrop_alter('notifications_users', $bucket, $node);
     }
     $cache[$nid] = $bucket;
   }
@@ -220,8 +220,7 @@ function oa_notifications_get_users_for_node($node, $gid = NULL) {
  */
 function oa_notifications_load_multiple($source_entity, $source_type = 'node', $target_type = NULL) {
   if (is_numeric($source_entity)) {
-    $source_entity = entity_load($source_type, array($source_entity));
-    $source_entity = current($source_entity);
+    $source_entity = entity_load($source_type, $source_entity);
   }
   $source_id = current(entity_extract_ids($source_type, $source_entity));
 
@@ -241,7 +240,7 @@ function oa_notifications_load_multiple($source_entity, $source_type = 'node', $
     $notifications[$row->target_type][$row->target_id] = $row;
   }
 
-  drupal_alter('oa_notifications_load', $notifications, $source_entity, $source_type, $target_type);
+  backdrop_alter('oa_notifications_load', $notifications, $source_entity, $source_type, $target_type);
 
   return $notifications;
 }
@@ -289,7 +288,7 @@ function oa_notification_parse($value, $source_type, $source_id, &$notifications
             $n = oa_notifications_make($type, $id, $source_type, $source_id);
             if ($do_save && !isset($notifications[$type][$id])) {
               // only save if its a new notification
-              drupal_write_record('oa_notifications', $n);
+              backdrop_write_record('oa_notifications', $n);
             }
             $notifications[$type][$id] = $n;
           }
@@ -310,7 +309,7 @@ function oa_notifications_save_notifications(&$values, $notifications = NULL) {
     oa_notification_skip($values['skip_notify']);
   }
   if (isset($values['source_id']) && isset($values['source_type'])) {
-    drupal_alter('oa_notifications_save', $values);
+    backdrop_alter('oa_notifications_save', $values);
     $source_type = $values['source_type'];
     $source_id = $values['source_id'];
 
@@ -370,13 +369,13 @@ function oa_notifications_save_for_source($source_id, $source_type, $notificatio
       if (is_numeric($key)) {
         // Support a flat list of notification records
         unset($value->notification_id);
-        drupal_write_record('oa_notifications', $value);
+        backdrop_write_record('oa_notifications', $value);
       }
       else {
         foreach ($value as $id => $n) {
           // Also support list keyed by notification type.
           unset($n->notification_id);
-          drupal_write_record('oa_notifications', $n);
+          backdrop_write_record('oa_notifications', $n);
         }
       }
     }
@@ -401,7 +400,7 @@ function oa_notifications_add($nid, $type, $id) {
   if (empty($results)) {
     // Add new notification record
     $n = oa_notifications_make($type, $id, 'node', $nid);
-    drupal_write_record('oa_notifications', $n);
+    backdrop_write_record('oa_notifications', $n);
   }
 }
 
@@ -455,7 +454,7 @@ function oa_notifications_is_notification_type($node) {
   // No notifications on teams.
   unset($types[OA_TEAM_TYPE]);
 
-  drupal_alter('is_notification_type', $types);
+  backdrop_alter('is_notification_type', $types);
 
   return (array_key_exists($node->type, $types));
 }
@@ -712,8 +711,13 @@ function _oa_notifications_allow_edit($node) {
 function _oa_notifications_can_comment($node) {
   $result = FALSE;
   if (oa_notifications_is_notification_type($node)) {
-    $comment_type = variable_get('comment_' . $node->type, COMMENT_NODE_OPEN);
-    $result = user_access('post comments') && ($comment_type == COMMENT_NODE_OPEN) && isset($node->comment) && ($node->comment == COMMENT_NODE_OPEN);
+    // D7 read the comment_<type> variable; Backdrop keeps the default in
+    // the node type's settings.
+    $comment_type = COMMENT_NODE_OPEN;
+    if (($type = node_type_get_type($node->type)) && isset($type->settings['comment_default'])) {
+      $comment_type = $type->settings['comment_default'];
+    }
+    $result = module_exists('comment') && user_access('post comments') && ($comment_type == COMMENT_NODE_OPEN) && isset($node->comment) && ($node->comment == COMMENT_NODE_OPEN);
   }
   return $result;
 }
@@ -752,7 +756,7 @@ function oa_notifications_select2widget_entity_validate_field(&$element, &$form_
   foreach ($target_entities as &$target_entity) {
     if (is_numeric($target_entity)) {
       $value[$target_entity] = $target_entity;
-      $entity = entity_load_single($field['settings']['target_type'], $target_entity);
+      $entity = entity_load($field['settings']['target_type'], $target_entity);
 
       if($entity !== FALSE) {
         $label = entity_label($field['settings']['target_type'], $entity);
@@ -912,7 +916,7 @@ function oa_notification_render_details(&$form, $form_state) {
   $node = isset($form['#node']) ? $form['#node'] : NULL;
   $show_detail = _oa_notifications_session_detail();
   $data = oa_notifications_render_view($node, FALSE, $notifications, !$show_detail);
-  return drupal_render($data);
+  return backdrop_render($data);
 }
 
 /**
@@ -925,19 +929,24 @@ function oa_notifications_details_callback($form, $form_state) {
 /**
  * Remove notification callback.
  */
-function oa_notifications_remove_callback($js = FALSE, $node, $type, $id) {
+function oa_notifications_remove_callback($js, $node, $type, $id) {
+  // D7 put a token on the remove links but never checked it.
+  $token_id = ($type == 'group' ? 'remove_group' : 'remove_user') . $id;
+  if (!isset($_GET['tok']) || !backdrop_valid_token($_GET['tok'], $token_id)) {
+    return MENU_ACCESS_DENIED;
+  }
   oa_notifications_delete_specific($node->nid, $id, $type);
   if ($js) {
     $commands = array();
 
     $data = oa_notifications_render_view($node, true);
-    $commands[] = ajax_command_replace('#notify-data', drupal_render($data));
+    $commands[] = ajax_command_replace('#notify-data', backdrop_render($data));
 
     ajax_deliver(array('#type' => 'ajax', '#commands' => $commands));
   }
   else {
-    drupal_set_message(t('Removed notification'));
-    drupal_goto();
+    backdrop_set_message(t('Removed notification'));
+    backdrop_goto();
   }
 }
 
@@ -1046,8 +1055,10 @@ function oa_notifications_autocomplete_callback($nid, $string) {
     }
   }
 
-  // Return the result to the form in json
-  drupal_json_output($matches);
+  // Return the result to the form in json. Backdrop would otherwise append
+  // a full page to the printed JSON.
+  backdrop_json_output($matches);
+  backdrop_exit();
 }
 
 /**
@@ -1140,10 +1151,10 @@ function oa_notifications_reset() {
  *  FALSE if notifications are enabled.
  */
 function oa_notification_skip($value = NULL) {
-  $skip = &drupal_static(__FUNCTION__, FALSE);
+  $skip = &backdrop_static(__FUNCTION__, FALSE);
   if (isset($value)) {
     $skip = $value;
-    if (drupal_session_started()) {
+    if (backdrop_session_started()) {
       if ($value) {
         $_SESSION[SKIP_FLAG] = $value;
       }
@@ -1204,8 +1215,8 @@ function oa_notifications_render_view($node, $editmode = FALSE, $notifications =
     foreach ($groups as $group) {
       $name = $group->title;
       $token = array(
-          'tok' => drupal_get_token('remove_group' . $group->nid),
-        ) + drupal_get_destination();
+          'tok' => backdrop_get_token('remove_group' . $group->nid),
+        ) + backdrop_get_destination();
       $remove_link = l($remove_icon, 'oa_notifications/nojs/remove/' . $nid . '/group/' . $group->nid,
         array('attributes' => array(
           'class' => $remove_class,
@@ -1240,13 +1251,13 @@ function oa_notifications_render_view($node, $editmode = FALSE, $notifications =
     }
   }
 
-  if (array_key_exists('team', $notifications)) {
+  if (array_key_exists('team', $notifications) && module_exists('oa_teams')) {
     $teams = node_load_multiple(array_keys($notifications['team']));
     foreach ($teams as $team) {
       $name = $team->title;
       $token = array(
-          'tok' => drupal_get_token('remove_user' . $team->nid),
-        ) + drupal_get_destination();
+          'tok' => backdrop_get_token('remove_user' . $team->nid),
+        ) + backdrop_get_destination();
       $remove_link = l($remove_icon, 'oa_notifications/nojs/remove/' . $nid . '/team/' . $team->nid,
         array('attributes' => array(
           'class' => $remove_class,
@@ -1283,8 +1294,8 @@ function oa_notifications_render_view($node, $editmode = FALSE, $notifications =
     foreach ($users as $user) {
       $name = oa_core_realname($user);
       $token = array(
-          'tok' => drupal_get_token('remove_user' . $user->uid),
-        ) + drupal_get_destination();
+          'tok' => backdrop_get_token('remove_user' . $user->uid),
+        ) + backdrop_get_destination();
       $remove_link = l($remove_icon, 'oa_notifications/nojs/remove/' . $nid . '/user/' . $user->uid,
         array('attributes' => array(
           'class' => $remove_class,
@@ -1308,9 +1319,12 @@ function oa_notifications_render_view($node, $editmode = FALSE, $notifications =
     $render['#prefix'] = '<div id="notify-data" class="has-details">';
   }
 
-  // Attach the bootstrap tooltip in case there is an access denied user.
-  drupal_add_js('jQuery(document).ready(function () {
-    jQuery("span.label-important").tooltip();
+  // Attach the bootstrap tooltip in case there is an access denied user
+  // (only themes that load Bootstrap's JS have it).
+  backdrop_add_js('jQuery(document).ready(function () {
+    if (jQuery.fn.tooltip) {
+      jQuery("span.label-important").tooltip();
+    }
   });', 'inline');
 
   return $render;

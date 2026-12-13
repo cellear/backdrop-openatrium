@@ -12,19 +12,33 @@ function oa_htmlmail_install() {
 }
 
 /**
- * Set the default settings for mail system.
+ * Implements hook_uninstall().
  *
- * Not using strongarm since it's a multipart variable.
+ * D7 left HTMLMailSystem as the site default after uninstalling, which breaks
+ * all mail once htmlmail is gone too; restore core's default instead.
  */
-function oa_htmlmail_set_default() {
-  $values = mailsystem_get();
-  $values[mailsystem_default_id()] = 'HTMLMailSystem';
-  variable_set('mail_system', $values);
+function oa_htmlmail_uninstall() {
+  if (function_exists('mailsystem_set')) {
+    $settings = mailsystem_get();
+    if (isset($settings[mailsystem_default_id()]) && $settings[mailsystem_default_id()] == 'HTMLMailSystem') {
+      mailsystem_set(mailsystem_defaults());
+    }
+  }
 }
 
 /**
- * Set the deault variables.
+ * Set the default settings for mail system.
+ *
+ * Mail System stores the default class in config system.mail
+ * (D7: the mail_system variable).
  */
-function oa_htmlmail_update_7101() {
-  oa_htmlmail_set_default();
+function oa_htmlmail_set_default() {
+  mailsystem_set(array(mailsystem_default_id() => 'HTMLMailSystem'));
+}
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function oa_htmlmail_update_last_removed() {
+  return 7101;
 }

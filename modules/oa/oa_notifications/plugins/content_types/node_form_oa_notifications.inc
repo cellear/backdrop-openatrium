@@ -20,7 +20,7 @@ $plugin = array(
 );
 
 function oa_notifications_node_form_notifications_render($subtype, $conf, $panel_args, &$context) {
-  if (!variable_get('oa_messages_notifications', TRUE)) {
+  if (!config_get('oa_messages.settings', 'oa_messages_notifications')) {
     // Set access to false on the original rather than removing so that
     // vertical tabs doesn't clone it. I think this is due to references.
     if (isset($context->form)) {
@@ -39,7 +39,7 @@ function oa_notifications_node_form_notifications_render($subtype, $conf, $panel
   $block->module = t('oa_notifications');
   $block->delta = 'oa-notifications';
 
-  drupal_add_js(drupal_get_path('module', 'oa_notifications') . '/oa_notifications.js');
+  backdrop_add_js(backdrop_get_path('module', 'oa_notifications') . '/oa_notifications.js');
   if (isset($context->form)) {
     if (isset($context->form['oa_notifications'])) {
       $form = $context->form['oa_notifications'];
