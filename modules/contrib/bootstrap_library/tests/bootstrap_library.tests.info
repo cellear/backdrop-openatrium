@@ -1,0 +1,5 @@
+[BootstrapLibraryTestCase]
+name = Bootstrap Library
+description = Tests library registration, page/theme visibility and file variants.
+group = Bootstrap Library
+file = bootstrap_library.test

@@ -1,0 +1,20 @@
+{
+    "_config_name": "bootstrap_library.settings",
+    "visibility": {
+        "visibility": 0,
+        "pages": "admin/*"
+    },
+    "theme": {
+        "visibility": 1,
+        "themes": []
+    },
+    "minimized": {
+        "options": 1
+    },
+    "files": {
+        "types": {
+            "css": "css",
+            "js": "js"
+        }
+    }
+}

@@ -1,0 +1,10 @@
+name = Colors
+description = API for coloring selectors.
+type = module
+backdrop = 1.x
+package = Theme helpers
+configure = admin/config/user-interface/colors
+
+; Ported from Drupal 7 colors 7.x-1.0-rc1 (as shipped in Open Atrium
+; 7.x-2.652). See PORTING.md.
+version = 1.x-1.0.0-rc1

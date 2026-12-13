@@ -1,0 +1,12 @@
+<?php
+/**
+ * @file
+ * Install functions for conditional_styles.
+ */
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function conditional_styles_update_last_removed() {
+  return 7201;
+}

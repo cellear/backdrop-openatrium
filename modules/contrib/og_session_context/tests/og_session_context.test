@@ -1,0 +1,71 @@
+<?php
+
+/**
+ * @file
+ * Tests for og_session_context (none upstream; added for the Backdrop port).
+ */
+
+/**
+ * Tests the Sessions group context provider.
+ */
+class OgSessionContextTestCase extends BackdropWebTestCase {
+
+  protected $group;
+  protected $post;
+  protected $other;
+
+  function setUp() {
+    parent::setUp('og_session_context', 'og_session_context_test');
+
+    $this->backdropCreateContentType(array('type' => 'group'));
+    og_create_field(OG_GROUP_FIELD, 'node', 'group');
+    $this->backdropCreateContentType(array('type' => 'post'));
+    og_create_field(OG_AUDIENCE_FIELD, 'node', 'post');
+    $this->backdropCreateContentType(array('type' => 'page'));
+
+    // Only the Sessions provider, as Open Atrium does with url/node too; this
+    // way the test sees the provider alone.
+    og_context_negotiation_set(array('sessions' => array()));
+  }
+
+  function testSessionContext() {
+    $providers = og_context_negotiation_info();
+    $this->assertTrue(isset($providers['sessions']), 'Sessions provider is registered.');
+
+    $account = $this->backdropCreateUser(array('access content'));
+    $group = $this->backdropCreateNode(array('type' => 'group', 'uid' => $account->uid));
+    $group2 = $this->backdropCreateNode(array('type' => 'group', 'uid' => $account->uid));
+    $post = $this->backdropCreateNode(array('type' => 'post', 'uid' => $account->uid));
+    og_group('node', $group2->nid, array('entity_type' => 'node', 'entity' => $post));
+    $page = $this->backdropCreateNode(array('type' => 'page', 'uid' => $account->uid));
+
+    // Anonymous: no context from the session, and no session started.
+    $this->backdropGet('og-session-context-test');
+    $this->assertText('context: none', 'No context before visiting a group.');
+    $this->backdropGet('node/' . $group->nid);
+    $this->backdropGet('og-session-context-test');
+    $this->assertText('context: none', 'Anonymous users get no remembered context.');
+
+    $this->backdropLogin($account);
+    $this->backdropGet('og-session-context-test');
+    $this->assertText('context: none', 'No context before visiting a group.');
+
+    // A group page sets the context, and it sticks on other pages.
+    $this->backdropGet('node/' . $group->nid);
+    $this->assertText('og_session_context_test: ' . $group->nid, 'Group page has its group as context.');
+    $this->backdropGet('og-session-context-test');
+    $this->assertText('context: ' . $group->nid, 'Visited group is remembered.');
+    $this->assertText('session: ' . $group->nid, 'Group ID stored in the session.');
+    $this->backdropGet('node/' . $page->nid);
+    $this->assertText('og_session_context_test: ' . $group->nid, 'Non-group node page uses the remembered group.');
+
+    // Group content switches to its own group.
+    $this->backdropGet('node/' . $post->nid);
+    $this->assertText('og_session_context_test: ' . $group2->nid, 'Group content page has its group as context.');
+    $this->backdropGet('og-session-context-test');
+    $this->assertText('context: ' . $group2->nid, 'Group of visited content is remembered.');
+
+    // API helpers.
+    $this->assertEqual(OG_SESSION_CONTEXT_ID, 'oa_space_id', 'Session key is unchanged from D7.');
+  }
+}

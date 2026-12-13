@@ -1,0 +1,4 @@
+/* Colorizer template: each palette variable (at-sign + name) is replaced. */
+body { background-color: @bg; color: @text; }
+a { color: @link; }
+a:hover { color: @linkhover; }
