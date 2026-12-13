@@ -1,0 +1,32 @@
+<?php
+/**
+ * @file
+ * Install and uninstall functions for oa_subspaces.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_subspaces_install() {
+  // Drupal 7 strongarm (legacy/oa_subspaces.strongarm.inc): og_subgroups
+  // follows only the Parents field for node hierarchies.
+  config_set('og_subgroups.settings', 'og_subgroups_default_fields_node', array(OA_PARENT_SPACE));
+
+  field_info_cache_clear();
+  // oa_parent_space is an OG audience field installed from config: OG's
+  // per-bundle "<field>__og_membership" properties are missing from Entity
+  // Plus's cached property info until it is cleared (see oa_teams).
+  entity_property_info_cache_clear();
+  if (function_exists('og_subgroups_clear_caches_for_group')) {
+    cache_clear_all('og_subgroups_', 'cache', TRUE);
+  }
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function oa_subspaces_uninstall() {
+  $config = config('og_subgroups.settings');
+  $config->clear('og_subgroups_default_fields_node');
+  $config->save();
+}

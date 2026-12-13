@@ -248,3 +248,18 @@ dependencies[] = job_scheduler
 dependencies[] = feeds
 dependencies[] = oa_events
 dependencies[] = oa_events_import
+
+; P3 task 13: small apps B (favorites, archive, related content, markdown).
+; paragraphs is enabled here, not by oa_core (see oa_core.info).
+dependencies[] = paragraphs
+dependencies[] = references_dialog
+dependencies[] = markdown
+dependencies[] = oa_favorites
+dependencies[] = oa_archive
+dependencies[] = oa_related
+dependencies[] = oa_markdown
+
+; P3 task 9: subspaces and cloning. clone is the node_clone project.
+dependencies[] = oa_subspaces
+dependencies[] = clone
+dependencies[] = oa_clone

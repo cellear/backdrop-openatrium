@@ -1,0 +1,7 @@
+name = OG Subgroups entity test
+description = Stand-in for Drupal 7 Entity API's entity_feature test module: a fieldable "entity_test" entity type (id pid, bundle name) for og_subgroups' tests.
+package = Testing
+backdrop = 1.x
+type = module
+hidden = TRUE
+dependencies[] = entity_plus

@@ -1,0 +1,17 @@
+<?php
+/**
+ * @file
+ * Install hooks for Open Atrium Markdown.
+ */
+
+/**
+ * Implements hook_install().
+ *
+ * Drupal 7 granted the format to administrators through the Apps module's
+ * hook_apps_app_info() permissions.
+ */
+function oa_markdown_install() {
+  if (user_role_load('administrator')) {
+    user_role_grant_permissions('administrator', array('use text format markdown'));
+  }
+}

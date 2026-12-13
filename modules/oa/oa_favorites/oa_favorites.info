@@ -1,0 +1,10 @@
+name = Open Atrium Favorites
+description = Favorite Space
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.5.0-dev
+stylesheets[all][] = oa_favorites.css
+dependencies[] = ctools
+dependencies[] = flag
+dependencies[] = oa_core

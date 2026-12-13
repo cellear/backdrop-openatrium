@@ -1,0 +1,9 @@
+{
+    "_config_name": "paragraphs.type.paragraph_media",
+    "bundle": "paragraph_media",
+    "name": "Media Gallery",
+    "label": "Media Gallery",
+    "description": "",
+    "locked": 1,
+    "allow_unpublish": 0
+}

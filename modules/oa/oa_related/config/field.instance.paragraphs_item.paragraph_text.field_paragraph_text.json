@@ -1,0 +1,46 @@
+{
+    "_config_name": "field.instance.paragraphs_item.paragraph_text.field_paragraph_text",
+    "bundle": "paragraph_text",
+    "default_value": null,
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 0
+        },
+        "paragraphs_editor_preview": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "paragraphs_item",
+    "field_name": "field_paragraph_text",
+    "label": "Text",
+    "required": 0,
+    "settings": {
+        "linkit": {
+            "button_text": "Search",
+            "enable": 0,
+            "profile": ""
+        },
+        "text_processing": 1,
+        "user_register_form": false,
+        "allowed_formats": []
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "rows": 5
+        },
+        "type": "text_textarea",
+        "weight": 1
+    },
+    "default_value_function": null
+}

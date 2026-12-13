@@ -1,0 +1,9 @@
+{
+    "_config_name": "paragraphs.type.paragraph_snippet",
+    "bundle": "paragraph_snippet",
+    "name": "Snippet",
+    "label": "Snippet",
+    "description": "",
+    "locked": 1,
+    "allow_unpublish": 0
+}

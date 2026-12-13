@@ -1,0 +1,46 @@
+{
+    "_config_name": "field.instance.node.oa_space.og_user_permission_inheritance",
+    "bundle": "oa_space",
+    "default_value": [
+        {
+            "value": 0
+        }
+    ],
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "list",
+            "settings": [],
+            "type": "list_default",
+            "weight": 13
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "og_user_permission_inheritance",
+    "label": "Group user permission inheritance",
+    "required": true,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "module": "options",
+        "settings": [],
+        "type": "options_buttons",
+        "weight": 9
+    },
+    "default_value_function": null
+}

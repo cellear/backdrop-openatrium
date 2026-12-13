@@ -1,0 +1,27 @@
+{
+    "_config_name": "field_group.field_group.node.oa_space.form.group_oa_space_inheritence",
+    "identifier": "group_oa_space_inheritence|node|oa_space|form",
+    "group_name": "group_oa_space_inheritence",
+    "entity_type": "node",
+    "bundle": "oa_space",
+    "mode": "form",
+    "parent_name": "",
+    "label": "Inheritance",
+    "weight": "6",
+    "children": [
+        "og_roles_permissions",
+        "oa_parent_space",
+        "og_user_inheritance",
+        "og_user_permission_inheritance"
+    ],
+    "format_type": "fieldset",
+    "format_settings": {
+        "label": "Inheritance",
+        "formatter": "collapsed",
+        "instance_settings": {
+            "required_fields": 1,
+            "classes": "group-oa-space-inheritence field-group-fieldset",
+            "description": ""
+        }
+    }
+}

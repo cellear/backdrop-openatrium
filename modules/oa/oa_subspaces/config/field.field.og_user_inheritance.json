@@ -1,0 +1,25 @@
+{
+    "_config_name": "field.field.og_user_inheritance",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "og_user_inheritance",
+    "locked": 0,
+    "module": "list",
+    "settings": {
+        "allowed_values": [
+            "No - subgroups of this group won't inherit its users.",
+            "Yes - subgroups of this group will inherit its users."
+        ],
+        "allowed_values_function": ""
+    },
+    "translatable": 0,
+    "type": "list_boolean",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}
