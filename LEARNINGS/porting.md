@@ -321,3 +321,21 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   node types may not reach `hook_node_type_insert()`), and idempotently.
 - 2026-12-13 (command_buttons): core link instances need
   `settings.attributes.configurable_class` or link.module warns on every form.
+- 2026-12-13 (oa_comment): Backdrop's `comment_form()` always takes a Comment
+  entity argument; D7 code that passes NULL and sets `$form_state['comment']`
+  (CTools modal reply callbacks) must build one with
+  `entity_create('comment', array('nid' => ..., 'pid' => ..., 'node_type' => 'comment_node_TYPE'))`.
+  `vancode2int()` is `comment_alphadecimal_to_int()`; the `comment_TYPE` and
+  `comment_default_mode_TYPE` variables are node type settings
+  (`comment_enabled` + `comment_default`, `comment_mode`).
+- 2026-12-13 (oa_comment): Nodes saved with `entity_create()` + `save()`
+  outside a form get no `comment` value (`comment_node_prepare()` only runs
+  for forms), so comments are hidden. Set `'comment' => COMMENT_NODE_OPEN`
+  explicitly in scripts and tests.
+- 2026-12-13 (oa_comment): D7 Open Atrium gave authenticated users the comment
+  permissions only through oa_worktracker's permission export; on Backdrop
+  oa_comment and oa_discussion grant them on install.
+- 2026-12-13 (oa_comment): A `hook_oa_settings_form()` value that belongs
+  somewhere else (node type settings) still gets saved to oa_core.settings by
+  `system_settings_form_submit()`. Save it in the module's submit handler and
+  `unset($form_state['values'][...])` there: child submit handlers run first.
