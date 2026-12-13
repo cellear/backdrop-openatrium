@@ -32,8 +32,8 @@ function oa_users_add_external_user_render($subtype, $conf, $args, $context = NU
   ctools_modal_add_js();
 
   // A simple form with a button.
-  $form = drupal_get_form('oa_users_add_external_user_button', $context->data);
-  $output = drupal_render($form);
+  $form = backdrop_get_form('oa_users_add_external_user_button', $context->data);
+  $output = backdrop_render($form);
 
   $block = new stdClass();
   $block->title = t('Add External User');
@@ -80,8 +80,10 @@ function oa_users_add_external_user_button($form, &$form_state, $group) {
 function oa_users_register_external_user_modal($js = FALSE, $group = NULL) {
   $group = !empty($group) ? $group : node_load(oa_core_get_space_context());
 
-  if (empty($group) && !node_access('view', $group) || !og_user_access('node', $group->nid, 'add external user')) {
-    return;
+  // Backdrop port: Drupal 7's condition ("empty($group) && ...") let an
+  // empty group through to og_user_access().
+  if (empty($group) || !node_access('view', $group) || !og_user_access('node', $group->nid, 'add external user')) {
+    return MENU_ACCESS_DENIED;
   }
 
   // This is kind of hacky but there really isn't a good way to get the underlying page url.
@@ -116,18 +118,25 @@ function oa_users_register_external_user_modal($js = FALSE, $group = NULL) {
     }
     // Render the output and exit.
     print ajax_render($output);
-    drupal_exit();
+    backdrop_exit();
   }
   else {
-    return drupal_get_form('oa_users_external_user_form');
+    // Backdrop port: Drupal 7 didn't pass the group here, so the form had no
+    // group without JavaScript.
+    return backdrop_get_form('oa_users_external_user_form', $group, $url);
   }
 }
 
-function oa_users_external_user_form($form, &$form_state) {
-  $form['#user'] = drupal_anonymous_user();
+function oa_users_external_user_form($form, &$form_state, $group = NULL, $redirect = NULL) {
+  // Backdrop port: user_register_submit() saves $form['#user'], so it must be
+  // a User entity (backdrop_anonymous_user() is not).
+  $form['#user'] = entity_create('user', array());
   $form['#user_category'] = 'register';
 
-  $form['#group'] = $form_state['#group'];
+  $form['#group'] = isset($form_state['#group']) ? $form_state['#group'] : $group;
+  if ($redirect) {
+    $form['#oa_users_redirect'] = $redirect;
+  }
   $form['#validate'][] = 'user_account_form_validate';
   $form['#submit'][] = 'oa_users_pre_user_register_submit';
   $form['#submit'][] = 'user_register_submit';
@@ -194,7 +203,9 @@ function oa_users_external_user_form($form, &$form_state) {
 }
 
 function oa_users_pre_user_register_submit($form, &$form_state) {
-  $form_state['values']['field_user_display_name'][LANGUAGE_NONE][0]['value'] = $form_state['values']['name'];
+  // Backdrop port: Drupal 7's user_save() copied this from $edit; Backdrop's
+  // user_register_submit() only takes field values from widgets on the form.
+  $form['#user']->field_user_display_name[LANGUAGE_NONE][0]['value'] = $form_state['values']['name'];
   $form_state['values']['administer_users'] = TRUE;
   $form_state['values']['pass'] = user_password();
 }
@@ -225,15 +236,18 @@ function oa_users_external_user_form_submit($form, &$form_state) {
       oa_teams_add_member($group, $account->uid);
       // A message gets set for the space. We need to add one for the team as well. Use the 'Display name' so we match
       // the message added when adding a user to a space.
-      $wrapper = entity_metadata_wrapper('user', $account);
       // Get the 'Display Name' instead of using the actual name.
-      $name = $wrapper->field_user_display_name->value();
-      drupal_set_message(t('@name has been added to the team @team.', array('@name' => $name, '@team' => $group->title)));
+      $items = field_get_items('user', $account, 'field_user_display_name');
+      $name = !empty($items[0]['value']) ? $items[0]['value'] : format_username($account);
+      backdrop_set_message(t('@name has been added to the team @team.', array('@name' => $name, '@team' => $group->title)));
+    }
+    if (!empty($form['#oa_users_redirect'])) {
+      $form_state['redirect'] = $form['#oa_users_redirect'];
     }
   }
   else {
     // Something went wrong with creating the user.
-    drupal_set_message(t('There was an error creating the user. Please contact your group administrator.'), 'error');
+    backdrop_set_message(t('There was an error creating the user. Please contact your group administrator.'), 'error');
   }
 }
 

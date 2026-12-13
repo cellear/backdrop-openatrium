@@ -2146,6 +2146,26 @@ function oa_core_default_page_manager_handlers_alter(&$data) {
 }
 
 /**
+ * Implements hook_default_page_manager_pages_alter().
+ *
+ * Backdrop port: page manager pages (e.g. node/%/members, oa_users' user
+ * activity page) carry their handlers inside the page export, so
+ * hook_default_page_manager_handlers_alter() doesn't see them; drop their
+ * missing styles here too.
+ */
+function oa_core_default_page_manager_pages_alter(&$pages) {
+  foreach ($pages as $page) {
+    if (!empty($page->default_handlers)) {
+      foreach ($page->default_handlers as $handler) {
+        if (isset($handler->conf['display']) && is_object($handler->conf['display'])) {
+          _oa_core_panels_drop_missing_styles($handler->conf['display']);
+        }
+      }
+    }
+  }
+}
+
+/**
  * Removes region and pane styles whose plugin doesn't exist.
  *
  * Backdrop port: the Open Atrium exports use the oa_styles app's styles

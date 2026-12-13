@@ -6,6 +6,19 @@
  */
 
 /**
+ * Implements hook_install().
+ *
+ * Backdrop port: Drupal 7's strongarm variables (oa_users.strongarm.inc, in
+ * legacy/) become config here.
+ */
+function oa_users_install() {
+  // realname_pattern.
+  config_set('realname.settings', 'realname_pattern', '[user:field_user_display_name]');
+  // user_picture_style.
+  config_set('system.core', 'user_picture_style', 'oa_small_thumbnail');
+}
+
+/**
  * Implements hook_enable().
  */
 function oa_users_enable() {
@@ -38,8 +51,8 @@ function oa_users_enable_pages() {
 }
 
 /**
- * Ensure user dashboard is panelized.
+ * Implements hook_update_last_removed().
  */
-function oa_users_update_7001() {
-  oa_users_enable_pages();
+function oa_users_update_last_removed() {
+  return 7001;
 }

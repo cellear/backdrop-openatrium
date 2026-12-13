@@ -4,7 +4,14 @@
  * Code for the Open Atrium Users feature.
  */
 
-include_once 'oa_users.features.inc';
+/**
+ * Implements hook_ctools_plugin_api().
+ */
+function oa_users_ctools_plugin_api($module = NULL, $api = NULL) {
+  if ($module == "page_manager" && $api == "pages_default") {
+    return array("version" => "1");
+  }
+}
 
 /**
  * Implements hook_menu().
@@ -13,7 +20,7 @@ function oa_users_menu() {
   $items['user/%user/settings'] = array(
     'title' => 'Settings',
     'type' => MENU_LOCAL_TASK,
-    'page callback' => 'drupal_get_form',
+    'page callback' => 'backdrop_get_form',
     'page arguments' => array('oa_users_settings_form', 1),
     'access callback' => 'user_edit_access',
     'access arguments' => array(1),
@@ -22,13 +29,27 @@ function oa_users_menu() {
     'title' => t('Add New User'),
     'page callback' => 'oa_users_register_external_user_modal',
     'page arguments' => array(2, 3),
-    'access callback' => TRUE,
+    // Backdrop port: Drupal 7 used TRUE; the page callback checks the OG
+    // permission itself.
+    'access callback' => 'user_is_logged_in',
     'file' => 'plugins/content_types/oa_users_add_external_user.inc',
-    'file path' => drupal_get_path('module', 'oa_users'),
+    'file path' => backdrop_get_path('module', 'oa_users'),
     'type' => MENU_CALLBACK,
   );
 
   return $items;
+}
+
+/**
+ * Implements hook_modules_enabled().
+ */
+function oa_users_modules_enabled($modules) {
+  // panopoly_users switches the user picture style to panopoly_images'
+  // thumbnail when panopoly_images is enabled, which during the profile
+  // install happens after oa_users_install(); Open Atrium's style wins.
+  if (array_intersect(array('panopoly_users', 'panopoly_images', 'oa_users'), $modules)) {
+    config_set('system.core', 'user_picture_style', 'oa_small_thumbnail');
+  }
 }
 
 /**
@@ -83,11 +104,18 @@ function oa_users_og_permission() {
  * Provide a settings form, and hooks for modules to add their own settings.
  */
 function oa_users_settings_form($form, &$form_state, $user) {
+  backdrop_alter('oa_user_settings_form', $form, $form_state, $user);
+
+  // Backdrop port: Drupal 7 wrapped this in system_settings_form(), which also
+  // saved every value as a site variable. The settings are per user, so only
+  // the submit handler below stores them.
+  $form['actions']['#type'] = 'actions';
+  $form['actions']['submit'] = array(
+    '#type' => 'submit',
+    '#value' => t('Save configuration'),
+  );
   $form['#submit'][] = 'oa_users_settings_form_submit';
-
-  drupal_alter('oa_user_settings_form', $form, $form_state, $user);
-
-  return system_settings_form($form);
+  return $form;
 }
 
 /**
@@ -97,10 +125,13 @@ function oa_users_settings_form($form, &$form_state, $user) {
  * user's data column.
  */
 function oa_users_settings_form_submit($form, &$form_state) {
-  $user = $form_state['build_info']['args'][0];
-  $settings['data'] = module_invoke_all('oa_user_settings_form_submit', $form_state, $user);
-
-  user_save($user, $settings);
+  $account = user_load($form_state['build_info']['args'][0]->uid, TRUE);
+  $data = module_invoke_all('oa_user_settings_form_submit', $form_state, $account);
+  // Drupal 7 user_save($account, array('data' => ...)) merged into the
+  // existing data.
+  $account->data = array_merge(is_array($account->data) ? $account->data : array(), $data);
+  user_save($account);
+  backdrop_set_message(t('The configuration options have been saved.'));
 }
 
 /**
@@ -128,8 +159,9 @@ function oa_users_oa_users_picture($account = NULL, $image_style = 'oa_small_thu
     // Ensure full user is loaded if needed.
     $account = user_load($account->uid);
   }
-  if (isset($account) && !empty($account->field_user_picture)) {
-    $picture = $account->field_user_picture[LANGUAGE_NONE][0];
+  if (isset($account) && field_get_items('user', $account, 'field_user_picture')) {
+    $items = field_get_items('user', $account, 'field_user_picture');
+    $picture = $items[0];
     $image = array(
       'style_name' => $image_style,
       'path' => $picture['uri'],
@@ -146,9 +178,9 @@ function oa_users_oa_users_picture($account = NULL, $image_style = 'oa_small_thu
   }
   else {
     $width = ($image_style == 'panopoly_image_thumbnail') ? 90 : 30;
-    $path = variable_get('user_picture_default', '');
+    $path = config_get('system.core', 'user_picture_default');
     if (empty($path)) {
-      $path = drupal_get_path('module', 'oa_users') . '/oa-user.png';
+      $path = backdrop_get_path('module', 'oa_users') . '/oa-user.png';
     }
     $image = array(
       'style_name' => $image_style,
@@ -169,44 +201,44 @@ function oa_users_oa_users_picture($account = NULL, $image_style = 'oa_small_thu
 }
 
 /**
- * Implements hook_form_alter().
+ * Implements hook_form_FORM_ID_alter() for user_profile_form.
+ *
+ * Backdrop port: Backdrop has no user edit categories (hook_user_categories()),
+ * so Drupal 7's "Account Info" and "User Info" tabs are one form here. The
+ * display name sits under the username, as on Drupal 7's account tab.
  */
-function oa_users_form_alter(&$form, &$form_state, $form_id) {
-  if ($form_id === 'user_profile_form') {
-    if ($form['#user_category'] === 'user-info') {
-      field_attach_form('user', $form['#user'], $form, $form_state);
-
-      $form['og_user_node']['#access'] = FALSE;
-      $form['links']['#weight'] = -2;
-      $form['field_user_display_name']['#weight'] = -1;
-      $form['field_user_picture']['#weight'] = 0;
-      $form['field_user_about']['#weight'] = 1;
-
-      drupal_set_title(t('User Info'));
-    }
-    elseif ($form['#user_category'] === 'account') {
-      // move required display name after username
-      $form['field_user_display_name']['#weight'] = -9;
-      $form['account']['field_user_display_name'] = $form['field_user_display_name'];
-      unset($form['field_user_display_name']);
-      // disable fields from user-info category
-      $form['field_user_picture']['#access'] = FALSE;
-      $form['field_user_about']['#access'] = FALSE;
-
-      drupal_set_title(t('Account Info'));
-    }
+function oa_users_form_user_profile_form_alter(&$form, &$form_state) {
+  if (isset($form['og_user_node'])) {
+    $form['og_user_node']['#access'] = FALSE;
   }
+  if (isset($form['field_user_display_name']) && isset($form['account'])) {
+    $form['account']['field_user_display_name'] = $form['field_user_display_name'];
+    $form['account']['field_user_display_name']['#weight'] = -9;
+    unset($form['field_user_display_name']);
+  }
+  _oa_users_d7_mail_label($form);
+  // Drupal 7 titled the account form "Account Info". Without a title Backdrop
+  // would show the parent tab's ("Activity", see oa_users_menu_alter()).
+  backdrop_set_title(t('Account Info'));
 }
 
 /**
- * Implements hook_user_categories().
+ * Implements hook_form_FORM_ID_alter() for user_register_form.
  */
-function oa_users_user_categories() {
-  return array(array(
-    'name' => 'user-info',
-    'title' => t('User Info'),
-    'weight' => 1,
-  ));
+function oa_users_form_user_register_form_alter(&$form, &$form_state) {
+  _oa_users_d7_mail_label($form);
+}
+
+/**
+ * Uses Drupal 7's "E-mail address" label for the account e-mail field.
+ *
+ * Backdrop core says "Email address"; Open Atrium's acceptance features (the
+ * spec for this port) check for Drupal 7's label.
+ */
+function _oa_users_d7_mail_label(&$form) {
+  if (isset($form['account']['mail']['#title'])) {
+    $form['account']['mail']['#title'] = t('E-mail address');
+  }
 }
 
 /**
@@ -283,11 +315,16 @@ function oa_users_oa_core_add_panes() {
  * Implements hook_theme()
  */
 function oa_users_theme() {
-  $path = drupal_get_path('module', 'oa_users') . '/templates';
+  $path = backdrop_get_path('module', 'oa_users') . '/templates';
   return array(
     'oa_users_submitted' => array(
       'template'  => 'oa-users-submitted',
-      'arguments' => array(
+      // Backdrop port: Drupal 7 used 'arguments' (a Drupal 6 key, ignored).
+      'variables' => array(
+        'show_title' => FALSE,
+        'title' => '',
+        'show_author' => TRUE,
+        'align' => 'left',
         'userlink'  => '',
         'date' => '',
         'picture' => '',
@@ -299,6 +336,17 @@ function oa_users_theme() {
     ),
     'oa_members_toolbar' => array(
       'template'  => 'oa-members-toolbar',
+      'variables' => array(
+        'title' => '',
+        'member_url' => '',
+        'space_title' => '',
+        'links' => '',
+        'admins' => '',
+        'members' => '',
+        'btn_class' => 'btn',
+        'direction' => '',
+        'icon' => 'icon-user',
+      ),
       'path' => $path,
     ),
   );

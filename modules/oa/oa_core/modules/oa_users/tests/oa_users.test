@@ -1,0 +1,188 @@
+<?php
+
+/**
+ * @file
+ * Backdrop port: tests for oa_users and oa_panopoly_users. Drupal 7 shipped
+ * none; these cover the user pages that dashboard.feature uses.
+ */
+
+require_once __DIR__ . '/../../../tests/oa_coreBase.test';
+
+/**
+ * Tests the user dashboard, activity page and profile form.
+ */
+class oa_usersWebTest extends oa_coreBaseWebTest {
+  // Also set in the base class; repeated so scripts/test-site.sh runs this
+  // class on the openatrium test site.
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Users',
+      'description' => 'User dashboard, activity page, profile form, settings page, add external user.',
+      'group' => 'OA',
+    );
+  }
+
+  protected function setUp() {
+    parent::setUp();
+    // Drupal 7 Open Atrium grants this to authenticated users in
+    // oa_permissions (P2 task 2); the user pages check it.
+    user_role_grant_permissions(BACKDROP_AUTHENTICATED_ROLE, array('access user profiles'));
+  }
+
+  /**
+   * Creates a space owned by user 1.
+   */
+  protected function createSpace($title, $private = TRUE) {
+    return $this->createOaSpace(array(
+      'title' => $title,
+      'uid' => 1,
+      'group_access' => array(LANGUAGE_NONE => array(array('value' => $private ? 1 : 0))),
+    ));
+  }
+
+  /**
+   * dashboard.feature: the dashboard lists my spaces only.
+   */
+  function testDashboard() {
+    $mine = $this->createSpace('My Workspace');
+    $this->createSpace('Not Mine');
+    $account = $this->backdropCreateUser();
+    og_group('node', $mine->nid, array('entity' => $account, 'field_name' => 'og_user_node'));
+
+    $this->backdropLogin($account);
+
+    // "user" opens the account's activity page (Drupal 7: user/%user is the
+    // activity page, the dashboard is the user/%user/view tab).
+    $this->backdropGet('user');
+    $this->assertResponse(200);
+    $this->assertText($account->name);
+    $this->assertLink('Dashboard');
+    $this->assertLink('Activity');
+    $this->assertLinkByHref('user/' . $account->uid . '/edit');
+
+    $this->backdropGet('user/' . $account->uid . '/activity');
+    $this->assertResponse(200);
+    $this->assertTitle($account->name . ' | ' . config_get('system.core', 'site_name'), 'Activity page title is the user name.');
+
+    $this->clickLink('Dashboard');
+    $this->assertResponse(200);
+    $this->assertUrl('user/' . $account->uid . '/view');
+    $this->assertText('My Workspace', 'Dashboard lists my space.');
+    $this->assertNoText('Not Mine', 'Dashboard does not list a space I am not in.');
+    $this->assertRaw('radix-selby', 'Dashboard uses the radix_selby layout.');
+
+    // The dashboard tab is only for the account itself.
+    $other = $this->backdropCreateUser();
+    $this->backdropLogin($other);
+    $this->backdropGet('user/' . $account->uid . '/view');
+    $this->assertResponse(403, 'Another user\'s dashboard is not accessible.');
+    $this->backdropGet('user/' . $account->uid);
+    $this->assertResponse(200, 'Another user\'s activity page is accessible.');
+    $this->assertNoLink('Dashboard');
+  }
+
+  /**
+   * dashboard.feature: I can edit my profile; display name and realname.
+   */
+  function testEditProfile() {
+    $account = $this->backdropCreateUser();
+    $this->backdropLogin($account);
+    $this->backdropGet('user/' . $account->uid . '/edit');
+    $this->assertResponse(200);
+    $this->assertText('E-mail address', 'Drupal 7 e-mail label.');
+    $this->assertFieldByName('field_user_display_name[und][0][value]');
+    $this->assertNoFieldByName('og_user_node[und][0][default][]', NULL, 'Group membership field hidden.');
+    $this->assertTitle(t('Account Info') . ' | ' . config_get('system.core', 'site_name'));
+
+    $edit = array('field_user_display_name[und][0][value]' => 'Dana Example');
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $this->assertText(t('The changes have been saved.'));
+
+    // realname uses the display name.
+    backdrop_static_reset('realname_load_multiple');
+    $account = user_load($account->uid, TRUE);
+    $this->assertEqual(user_format_name($account), 'Dana Example', 'realname uses the Display Name field.');
+    $this->assertEqual(config_get('system.core', 'user_picture_style'), 'oa_small_thumbnail');
+
+    // The display name is required, as on Drupal 7.
+    $this->backdropGet('user/' . $account->uid . '/edit');
+    $this->backdropPost(NULL, array('field_user_display_name[und][0][value]' => ''), t('Save'));
+    $this->assertText('Display Name field is required.');
+  }
+
+  /**
+   * user/%user/settings saves what hook_oa_user_settings_form_submit returns.
+   */
+  function testSettingsForm() {
+    $account = $this->backdropCreateUser();
+    $this->backdropLogin($account);
+    $this->backdropGet('user/' . $account->uid . '/settings');
+    $this->assertResponse(200);
+    $this->backdropPost(NULL, array(), t('Save configuration'));
+    $this->assertText(t('The configuration options have been saved.'));
+
+    $other = $this->backdropCreateUser();
+    $this->backdropGet('user/' . $other->uid . '/settings');
+    $this->assertResponse(403, 'Settings of another user are not accessible.');
+  }
+
+  /**
+   * The default user picture and user details helpers.
+   */
+  function testUserHelpers() {
+    $account = $this->backdropCreateUser();
+    $picture = oa_users_picture($account);
+    $this->assertTrue(strpos($picture, 'oa-user.png') !== FALSE, 'Default picture is oa-user.png.');
+    $details = oa_users_build_user_details($account);
+    $this->assertEqual($details['links']['dashboard'], 'user/' . $account->uid . '/view');
+    $this->assertEqual($details['links']['edit_profile'], 'user/' . $account->uid . '/edit');
+  }
+
+  /**
+   * oa_panopoly_users: the login page panel.
+   */
+  function testLoginPage() {
+    $this->backdropGet('user/login');
+    $this->assertResponse(200);
+    $this->assertRaw('radix-boxton', 'Login page uses the radix_boxton layout.');
+    $this->assertRaw('oa-login', 'Login page has the oa-login body class.');
+    $this->assertText('Log In', 'Login pane title.');
+    $this->assertNoRaw('user-simplified-page', 'Not Backdrop\'s simplified login page.');
+    $account = $this->backdropCreateUser();
+    $this->backdropLogin($account);
+  }
+
+  /**
+   * Add External User: a space manager creates an account and adds it.
+   */
+  function testAddExternalUser() {
+    $space = $this->createSpace('Club House');
+    $manager = $this->backdropCreateUser();
+    og_group('node', $space->nid, array('entity' => $manager, 'field_name' => 'og_user_node'));
+    $roles = array_flip(og_roles('node', 'oa_space', $space->nid));
+    og_role_grant('node', $space->nid, $manager->uid, $roles[OG_ADMINISTRATOR_ROLE]);
+
+    $member = $this->backdropCreateUser();
+    og_group('node', $space->nid, array('entity' => $member, 'field_name' => 'og_user_node'));
+
+    $this->backdropLogin($member);
+    $this->backdropGet('oa_users/add/nojs/' . $space->nid);
+    $this->assertResponse(403, 'A plain member may not add external users.');
+
+    $this->backdropLogin($manager);
+    $this->backdropGet('oa_users/add/nojs/' . $space->nid);
+    $this->assertResponse(200);
+    $this->assertFieldByName('mail');
+    $this->backdropPost(NULL, array('name' => 'newcomer', 'mail' => 'newcomer@example.com'), t('Add'));
+    $new = user_load_by_name('newcomer');
+    $this->assertTrue($new && $new->uid, 'Account created.');
+    if ($new) {
+      $this->assertTrue(og_is_member('node', $space->nid, 'user', $new), 'New account is a member of the space.');
+      $items = field_get_items('user', $new, 'field_user_display_name');
+      $this->assertEqual($items[0]['value'], 'newcomer', 'Display name set from the username.');
+    }
+  }
+
+}

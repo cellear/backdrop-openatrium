@@ -57,7 +57,9 @@ function oa_user_submitted_render($subtype, $conf, $args, $context = NULL) {
   $date = !empty($conf['date']) ? $node->changed : $node->created;
   $vars['label'] = !empty($conf['label']) ? (!empty($conf['date']) ? t('Updated') : t('Posted')) : '';
   $vars['bylabel'] = !empty($conf['label']) ? ' ' . t('by') . ' ' : '';
-  $vars['date'] = oa_date_format_date($date) . ' - ' . format_date($date, 'custom', 'G:ia');
+  // Backdrop port: oa_date (P2 task 7) provides oa_date_format_date().
+  $day = function_exists('oa_date_format_date') ? oa_date_format_date($date) : format_date($date, 'medium');
+  $vars['date'] = $day . ' - ' . format_date($date, 'custom', 'G:ia');
 
   $block->content = theme('oa_users_submitted', $vars);
   return $block;

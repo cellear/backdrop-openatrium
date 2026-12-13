@@ -198,3 +198,19 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: Profiles enabling node access modules (og_access) need
   `node_access_rebuild()` at the end of install, or private group content is
   visible to everyone.
+- 2026-12-13 (oa_users): Backdrop field tokens use the field machine name
+  with underscores (`[user:field_user_display_name]`), not D7's hyphens.
+- 2026-12-13 (oa_users): Backdrop has no user edit categories
+  (`hook_user_categories()`); merge D7 category forms into user_profile_form.
+  Its account e-mail label is "Email address" (D7: "E-mail address").
+- 2026-12-13 (oa_users): In a SimpleTest, realname keeps a static cache in
+  the test process: `backdrop_static_reset('realname_load_multiple')` before
+  checking `user_format_name()` after a form save in the child site.
+- 2026-12-13 (oa_panopoly_users): Backdrop's `system.core:user_login_appearance`
+  "simplified" wraps a Page Manager login panel in Backdrop's own bare box;
+  set it to `default` to get D7's themed login page.
+- 2026-12-13: Panels styles missing from Page Manager *pages* (not handlers)
+  aren't seen by `hook_default_page_manager_handlers_alter()`; use
+  `hook_default_page_manager_pages_alter()` (oa_core does both).
+- 2026-12-13 (D7 baseline): Docker Hub can answer 429 for `mariadb:10.6`;
+  `docker pull mirror.gcr.io/library/mariadb:10.6` and tag it.
