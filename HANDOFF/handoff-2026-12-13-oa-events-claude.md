@@ -13,8 +13,19 @@ geophp, geofield, geofield_map, geocoder, job_scheduler, feeds). Notes:
 | oa_eventsWeb (events.feature, 3 scenarios) | 90 passes, 0 fails |
 | oa_events_importWeb (new) | 35 passes, 0 fails |
 
-`scripts/test-site.sh setup` installs the profile; the oa_* classes on main
-and the touched contrib classes were re-run (see the PR).
+`scripts/test-site.sh setup` installs the profile. Re-run after merging
+main: all modules/oa classes 0 fails (exceptions only in oa_usersWebTest,
+OpenAtriumAccess*: same counts on main); FullcalendarCreate 147/0,
+DateFacets 63/0, DateRepeat 33/0, Geofield ×3 0 fails, FeedsMapperDate
+780/0, FeedsScheduler 6 fails (pre-existing, feeds/PORTING.md).
+
+Two existing tests assumed no app in the profile and were adjusted:
+oa_sectionsTeamsWeb (one section type) and OaMediaWebTestCase (no
+field_oa_media instances; oa_event has one, as in D7).
+
+Vendored date_repeat's own DateRepeatFormTestCase has 46 fails (upstream
+1.x-2.9.0 as-is: date popup value format '2026-10-07 10:30' and a field
+overview check); not used by OA's scenarios, left as is.
 
 ## Worth knowing
 
