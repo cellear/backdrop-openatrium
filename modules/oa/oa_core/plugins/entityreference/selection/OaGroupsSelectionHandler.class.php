@@ -10,6 +10,9 @@
  * It show the appropriate list of groups including the current space.
  */
 class OaGroupsSelectionHandler implements EntityReferenceSelectionHandlerInterface {
+  protected $field;
+  protected $instance;
+
   /**
    * Implements EntityReferenceHandler::getInstance().
    */

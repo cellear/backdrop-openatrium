@@ -1,0 +1,116 @@
+{
+    "_config_name": "views.view.oa_sections_section_types",
+    "name": "oa_sections_section_types",
+    "description": "",
+    "module": "oa_sections",
+    "storage": 2,
+    "tag": "default",
+    "disabled": false,
+    "base_table": "taxonomy_term_data",
+    "human_name": "Section types",
+    "core": null,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "title": "Create Section",
+                "use_more_always": false,
+                "access": {
+                    "type": "menu"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "none"
+                },
+                "style_plugin": "default",
+                "row_plugin": "fields",
+                "header": {
+                    "area": {
+                        "id": "area",
+                        "table": "views",
+                        "field": "area",
+                        "content": "Please select the type of Section you would like to create.",
+                        "format": "panopoly_wysiwyg_text"
+                    }
+                },
+                "fields": {
+                    "tid": {
+                        "id": "tid",
+                        "table": "taxonomy_term_data",
+                        "field": "tid",
+                        "label": "",
+                        "exclude": true,
+                        "element_label_colon": false,
+                        "separator": ""
+                    },
+                    "name": {
+                        "id": "name",
+                        "table": "taxonomy_term_data",
+                        "field": "name",
+                        "label": "",
+                        "alter": {
+                            "make_link": true,
+                            "path": "node/add/oa-section/[tid]",
+                            "word_boundary": false,
+                            "ellipsis": false
+                        },
+                        "element_label_colon": false
+                    },
+                    "description": {
+                        "id": "description",
+                        "table": "taxonomy_term_data",
+                        "field": "description",
+                        "label": "",
+                        "element_label_colon": false
+                    }
+                },
+                "sorts": {
+                    "weight": {
+                        "id": "weight",
+                        "table": "taxonomy_term_data",
+                        "field": "weight"
+                    },
+                    "name": {
+                        "id": "name",
+                        "table": "taxonomy_term_data",
+                        "field": "name"
+                    }
+                },
+                "filters": {
+                    "vocabulary": {
+                        "id": "vocabulary",
+                        "table": "taxonomy_term_data",
+                        "field": "vocabulary",
+                        "value": {
+                            "section_type": "section_type"
+                        }
+                    }
+                }
+            }
+        },
+        "page": {
+            "display_title": "Page",
+            "display_plugin": "system",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "access": false
+                },
+                "path": "node/add/oa-section"
+            }
+        }
+    }
+}

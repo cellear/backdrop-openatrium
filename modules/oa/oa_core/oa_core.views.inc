@@ -27,6 +27,11 @@ function oa_core_views_data() {
  * Implements hook_views_data_alter
  */
 function oa_core_views_data_alter(&$data) {
+  // Backdrop: core's node access filter leaves gid/realm unqualified (see the
+  // class); OA's views join og_membership, which also has a gid column.
+  if (isset($data['node_access']['nid']['filter']['handler'])) {
+    $data['node_access']['nid']['filter']['handler'] = 'oa_core_views_handler_filter_node_access';
+  }
   if (isset($data['og_membership']['og_group_ref_target_id']['filter']['handler'])) {
     $data['og_membership']['og_group_ref_target_id']['filter']['handler'] = 'oa_core_og_group_ref_views_handler_filter_entityreference_autocomplete';
   }

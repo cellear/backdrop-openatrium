@@ -1,0 +1,38 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.command_buttons.field_dropdown_label",
+    "bundle": "command_buttons",
+    "default_value": null,
+    "description": "The text to use on the dropdown label.",
+    "display": {
+        "default": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 6
+        }
+    },
+    "entity_type": "fieldable_panels_pane",
+    "field_name": "field_dropdown_label",
+    "label": "Dropdown Label",
+    "required": 0,
+    "settings": {
+        "linkit": {
+            "enable": 0,
+            "insert_plugin": ""
+        },
+        "text_processing": 0,
+        "user_register_form": false,
+        "allowed_formats": []
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "size": 60
+        },
+        "type": "text_textfield",
+        "weight": 7
+    },
+    "deleted": 0,
+    "default_value_function": null
+}

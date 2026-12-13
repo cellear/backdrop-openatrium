@@ -1,0 +1,37 @@
+{
+    "_config_name": "field.instance.taxonomy_term.section_type.field_oa_node_types",
+    "bundle": "section_type",
+    "default_value": null,
+    "description": "Select node types which can be created in this section by default",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "list",
+            "settings": [],
+            "type": "list_default",
+            "weight": 1
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "taxonomy_term",
+    "field_name": "field_oa_node_types",
+    "label": "Node Types",
+    "required": 0,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "options",
+        "settings": [],
+        "type": "options_buttons",
+        "weight": 32
+    },
+    "deleted": 0,
+    "default_value_function": null
+}

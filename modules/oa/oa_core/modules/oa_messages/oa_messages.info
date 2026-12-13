@@ -1,0 +1,26 @@
+name = Open Atrium Messages
+description = Message types for Open Atrium
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.92.0-dev
+
+; Drupal 7 dependencies, mapped to Backdrop: entity → entity_plus +
+; entity_compat; features/strongarm replaced by config/ and hook_install().
+; mailsystem/mimemail: hook_install() sets message_notify's mail class.
+dependencies[] = ctools
+dependencies[] = entity_plus
+dependencies[] = entity_compat
+dependencies[] = entityreference
+dependencies[] = list
+dependencies[] = mailsystem
+dependencies[] = message
+dependencies[] = message_notify
+dependencies[] = message_subscribe
+dependencies[] = mimemail
+dependencies[] = number
+dependencies[] = oa_core
+dependencies[] = og
+dependencies[] = og_ui
+dependencies[] = options
+dependencies[] = text

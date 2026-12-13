@@ -525,10 +525,12 @@ function diff_markdown_state(&$diff, $state) {
     }
   }
 
-  if (!isset($plain_old) && isset($old)) {
+  // Patched (see PORTING.md): diff_extract_state() returns '' for a missing
+  // state, not NULL as in Drupal 7, so check the state itself.
+  if (!isset($diff['#states'][$state . '_plain']['#old']) && isset($diff['#states'][$state]['#old'])) {
     $diff['#states'][$state . '_plain']['#old'] = _diff_apply_markdown($markdown, $old);
   }
-  if (!isset($plain_new) && isset($new)) {
+  if (!isset($diff['#states'][$state . '_plain']['#new']) && isset($diff['#states'][$state]['#new'])) {
     $diff['#states'][$state . '_plain']['#new'] = _diff_apply_markdown($markdown, $new);
   }
 }

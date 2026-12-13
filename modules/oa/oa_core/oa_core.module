@@ -89,6 +89,7 @@ function oa_core_autoload_info() {
     'OaGroupsSelectionHandler' => 'plugins/entityreference/selection/OaGroupsSelectionHandler.class.php',
     'views_handler_filter_entityreference_autocomplete' => 'plugins/views/views_handler_filter_entityreference_autocomplete.inc',
     'oa_views_plugin_exposed_form' => 'plugins/views/oa_views_plugin_exposed_form.inc',
+    'oa_core_views_handler_filter_node_access' => 'plugins/views/oa_core_views_handler_filter_node_access.inc',
     'oa_core_og_group_ref_views_handler_filter_in_operator' => 'plugins/views/oa_core_og_group_ref_views_handler_filter_in_operator.inc',
     'oa_core_oa_section_ref_views_handler_filter_in_operator' => 'plugins/views/oa_core_oa_section_ref_views_handler_filter_in_operator.inc',
     'oa_core_og_group_ref_views_handler_filter_entityreference_autocomplete' => 'plugins/views/oa_core_og_group_ref_views_handler_filter_entityreference_autocomplete.inc',
@@ -319,6 +320,9 @@ function oa_core_select2widget_ajax_callback($add_current_option, $field_name, $
   $matches = array_merge($matches, select2widget_render_modes($entity_labels, $settings['view_mode'], $field['settings']['target_type']));
 
   backdrop_json_output($matches);
+  // Backdrop port: stop here, or the page delivery callback appends a page
+  // to the JSON.
+  backdrop_exit();
 }
 
 /**
@@ -462,6 +466,9 @@ function oa_core_configure_form($form, &$form_state) {
     }
   }
 
+  // Backdrop port: settings from hook_oa_settings_form() are saved to
+  // oa_core.settings unless an element sets its own '#config'.
+  $form['#config'] = 'oa_core.settings';
   return system_settings_form($form);
 }
 
@@ -509,6 +516,10 @@ function oa_core_app_configure_form($form, &$form_state) {
     }
   }
 
+  if ($form) {
+    // Backdrop port: see oa_core_configure_form().
+    $form['#config'] = 'oa_core.settings';
+  }
   return $form ? system_settings_form($form) : array(
     '#markup' => t('Unable to generate form'),
   );
@@ -842,7 +853,9 @@ function oa_core_preprocess_views_view_fields(&$vars) {
       case 'field_user_picture':
       case 'picture':
         // Check for a missing user image in the view.
-        if (!strip_tags($field->content, '<img>')) {
+        // Backdrop (PHP 8.1+): content is NULL when the field is missing
+        // (field_user_picture comes with oa_users, P2 task 5).
+        if (!strip_tags((string) $field->content, '<img>')) {
           // Add the user placeholder image.
           $vars[$id] = oa_core_get_user_picture_for_views_fields($field);
           // Also provide image to default views templates
@@ -1651,7 +1664,8 @@ function oa_core_oa_core_space_type_options($term, $vocab_name) {
   $layout = field_get_items('taxonomy_term', $term, 'field_oa_section_layout', LANGUAGE_NONE);
 
   return array(
-    'layout' => $layout[0]['value'],
+    // A term created without a layout has none (PHP 8 warns on FALSE[0]).
+    'layout' => !empty($layout[0]['value']) ? $layout[0]['value'] : NULL,
   );
 }
 
@@ -2141,6 +2155,26 @@ function oa_core_default_page_manager_handlers_alter(&$data) {
   foreach ($data as $item) {
     if (isset($item->conf['display']) && is_object($item->conf['display'])) {
       _oa_core_panels_drop_missing_styles($item->conf['display']);
+    }
+  }
+}
+
+/**
+ * Implements hook_default_page_manager_pages_alter().
+ *
+ * Backdrop port: page manager pages (e.g. node/%/members, oa_users' user
+ * activity page) carry their handlers inside the page export, so
+ * hook_default_page_manager_handlers_alter() doesn't see them; drop their
+ * missing styles here too.
+ */
+function oa_core_default_page_manager_pages_alter(&$pages) {
+  foreach ($pages as $page) {
+    if (!empty($page->default_handlers)) {
+      foreach ($page->default_handlers as $handler) {
+        if (isset($handler->conf['display']) && is_object($handler->conf['display'])) {
+          _oa_core_panels_drop_missing_styles($handler->conf['display']);
+        }
+      }
     }
   }
 }

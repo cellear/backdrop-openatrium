@@ -1,0 +1,24 @@
+{
+    "_config_name": "field_group.field_group.node.oa_section.form.group_access",
+    "identifier": "group_access|node|oa_section|form",
+    "group_name": "group_access",
+    "entity_type": "node",
+    "bundle": "oa_section",
+    "mode": "form",
+    "parent_name": "",
+    "label": "Space",
+    "weight": "7",
+    "children": [
+        "og_group_ref"
+    ],
+    "format_type": "fieldset",
+    "format_settings": {
+        "label": "Space",
+        "formatter": "collapsed",
+        "instance_settings": {
+            "required_fields": 1,
+            "classes": "",
+            "description": ""
+        }
+    }
+}

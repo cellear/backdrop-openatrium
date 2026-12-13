@@ -1,0 +1,6 @@
+{
+    "_config_name": "oa_messages.settings",
+    "oa_messages_notifications": true,
+    "oa_messages_publish_notifications": false,
+    "oa_messages_unpublish_notifications": false
+}

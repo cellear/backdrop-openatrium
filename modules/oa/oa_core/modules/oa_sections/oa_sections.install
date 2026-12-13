@@ -1,0 +1,29 @@
+<?php
+
+/**
+ * @file
+ * Install and update functionality.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_sections_install() {
+  // Drupal 7 disabled comments on Sections with variable_set(); on Backdrop
+  // that is oa_core's config/node.type.oa_section.json (comment_enabled).
+  field_info_cache_clear();
+  // OG adds per-bundle "<field>__og_membership" metadata properties for group
+  // audience fields. Instances installed from config don't clear Entity
+  // Plus's property info cache, so og_group_ref on this bundle would be an
+  // "Unknown data property" when the first node is saved.
+  entity_property_info_cache_clear();
+}
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * Drupal 7 update 7001 enabled reference_option_limit, now a dependency.
+ */
+function oa_sections_update_last_removed() {
+  return 7001;
+}

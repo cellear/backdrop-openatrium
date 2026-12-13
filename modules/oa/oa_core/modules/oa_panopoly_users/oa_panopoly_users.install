@@ -1,0 +1,18 @@
+<?php
+
+/**
+ * @file
+ * Install functions for oa_panopoly_users.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_panopoly_users_install() {
+  // Backdrop port: Backdrop can show the login, password and registration
+  // pages as a bare "simplified" page, which would put this module's login
+  // panel (pane title "Log In", radix_boxton) inside Backdrop's own box with
+  // no theme chrome. Drupal 7 Open Atrium showed the login panel inside the
+  // themed page, so use Backdrop's standard appearance.
+  config_set('system.core', 'user_login_appearance', 'default');
+}

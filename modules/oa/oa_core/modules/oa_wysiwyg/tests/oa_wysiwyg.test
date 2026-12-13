@@ -1,0 +1,70 @@
+<?php
+/**
+ * @file
+ * Tests for oa_wysiwyg.
+ */
+
+/**
+ * Tests oa_wysiwyg's changes to the panopoly_wysiwyg_text format.
+ */
+class OaWysiwygTestCase extends BackdropWebTestCase {
+  protected $profile = 'openatrium';
+
+  /**
+   * Format config, CKEditor config and filtered output.
+   */
+  public function testFormat() {
+    $config = config('filter.format.panopoly_wysiwyg_text');
+    $toolbar = $config->get('editor_settings.toolbar');
+    $this->assertEqual(end($toolbar), 'insertTable', 'Table button is last on the toolbar.');
+    $this->assertEqual(count(array_keys($toolbar, 'insertTable')), 1, 'Table button added once.');
+    $allowed = $config->get('filters.filter_html.settings.allowed_html');
+    foreach (oa_wysiwyg_table_tags() as $tag) {
+      $this->assertTrue(strpos($allowed, '<' . $tag . '>') !== FALSE, format_string('&lt;@tag&gt; is allowed.', array('@tag' => $tag)));
+    }
+    // Panopoly's own tags are kept.
+    $this->assertTrue(strpos($allowed, '<figcaption>') !== FALSE, 'Panopoly tags kept.');
+
+    // Running again changes nothing.
+    $this->assertTrue(oa_wysiwyg_apply_format_settings());
+    $config = config('filter.format.panopoly_wysiwyg_text');
+    $this->assertEqual($config->get('editor_settings.toolbar'), $toolbar, 'Toolbar unchanged on a second run.');
+    $this->assertEqual($config->get('filters.filter_html.settings.allowed_html'), $allowed, 'Allowed HTML unchanged on a second run.');
+
+    // CKEditor 5 config: table plugin and list styles stored as attributes.
+    filter_formats_reset();
+    $format = filter_format_load('panopoly_wysiwyg_text');
+    $ck = ckeditor5_get_config($format);
+    $this->assertTrue(in_array('table.Table', $ck['pluginList']), 'Table plugin loaded.');
+    $this->assertTrue(in_array('insertTable', $ck['toolbar']['items']), 'Table button in the editor toolbar.');
+    $this->assertEqual($ck['list']['properties']['styles'], array('useAttribute' => TRUE), 'List styles use the type attribute.');
+    // Other formats are unchanged.
+    $html = filter_format_load('panopoly_html_text');
+    if ($html && $html->editor == 'ckeditor5') {
+      $ck = ckeditor5_get_config($html);
+      $this->assertTrue(empty($ck['list']['properties']['styles']) || $ck['list']['properties']['styles'] !== array('useAttribute' => TRUE), 'Other formats keep core list settings.');
+    }
+
+    // Filtered output keeps tables and list types.
+    $text = '<table><thead><tr><th>Head</th></tr></thead><tbody><tr><td colspan="2">Cell</td></tr></tbody></table><ol type="a"><li>One</li></ol>';
+    $output = check_markup($text, 'panopoly_wysiwyg_text');
+    $this->assertTrue(strpos($output, '<table>') !== FALSE && strpos($output, '<td colspan="2">Cell</td>') !== FALSE && strpos($output, '<th>Head</th>') !== FALSE, 'Table survives filtering.');
+    $this->assertTrue(strpos($output, '<ol type="a">') !== FALSE, 'List type survives filtering.');
+  }
+
+  /**
+   * The node form shows the editor with the Table button.
+   */
+  public function testEditorOnNodeForm() {
+    $admin = $this->backdropCreateUser(array('create oa_space content', 'use text format panopoly_wysiwyg_text'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('node/add/oa-space');
+    $this->assertResponse(200);
+    $settings = $this->backdropGetSettings();
+    $this->assertTrue(isset($settings['filter']['formats']['panopoly_wysiwyg_text']['editorSettings']), 'Editor settings for the WYSIWYG format are on the page.');
+    $editor = $settings['filter']['formats']['panopoly_wysiwyg_text']['editorSettings'];
+    $this->assertTrue(in_array('insertTable', $editor['toolbar']['items']), 'Table button in the page settings.');
+    $this->assertEqual($editor['list']['properties']['styles'], array('useAttribute' => TRUE), 'List style settings in the page settings.');
+  }
+
+}

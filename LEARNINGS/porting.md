@@ -198,6 +198,50 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: Profiles enabling node access modules (og_access) need
   `node_access_rebuild()` at the end of install, or private group content is
   visible to everyone.
+- 2026-12-13: Backdrop 1.35's Views node access filter
+  (`views_handler_filter_node_access`) leaves `gid`/`realm` unqualified. In a
+  view that also joins `og_membership` (also has `gid`) the SQL is ambiguous;
+  Views swallows the error and the view is empty for every user without
+  "administer nodes", while uid 1 sees everything. oa_core swaps in
+  `oa_core_views_handler_filter_node_access`. Check views as a plain user.
+- 2026-12-13: The openatrium profile lacked `comment` (fasttoggle_comment
+  needs it). install.sh resolved it, SimpleTest didn't, so test sites ran
+  without comment: no Comment class in tests and Panelizer "view modes"
+  warnings in every web test. Diff `module_list()` of an installed site with
+  the profile's dependencies[] to find such gaps.
+- 2026-12-13: D7 `drupal_mail()`'s 6th argument was `$from`; Backdrop
+  `backdrop_mail()`'s is `$reply` (Reply-To). Ported callers that passed a
+  From address must set it in `hook_mail_alter()` instead (OaEmail).
+- 2026-12-13: Creating message types runs
+  `message_notify_field_attach_create_bundle()`, which overwrites the
+  bundle's display settings (`field.bundle.message.*`) installed from
+  config. Modules shipping those settings must re-save them in hook_install()
+  after creating the types (oa_messages).
+- 2026-12-13: Message entities are only viewable with "create messages";
+  Views' "Rendered entity" field checks entity access, so a message view
+  shows empty rows without it (OA granted it via oa_permissions).
+- 2026-12-13: `system_settings_form()` without `$form['#config']` saves
+  nothing on Backdrop (only a "deprecated" watchdog entry and, without the
+  Drupal compatibility layer, an error message). Set `#config` on the form,
+  or per element for other config files.
+- 2026-12-13: SimpleTest: config written by a web request isn't seen by the
+  test process until `backdrop_static_reset('config')`.
+- 2026-12-13 (oa_users): Backdrop field tokens use the field machine name
+  with underscores (`[user:field_user_display_name]`), not D7's hyphens.
+- 2026-12-13 (oa_users): Backdrop has no user edit categories
+  (`hook_user_categories()`); merge D7 category forms into user_profile_form.
+  Its account e-mail label is "Email address" (D7: "E-mail address").
+- 2026-12-13 (oa_users): In a SimpleTest, realname keeps a static cache in
+  the test process: `backdrop_static_reset('realname_load_multiple')` before
+  checking `user_format_name()` after a form save in the child site.
+- 2026-12-13 (oa_panopoly_users): Backdrop's `system.core:user_login_appearance`
+  "simplified" wraps a Page Manager login panel in Backdrop's own bare box;
+  set it to `default` to get D7's themed login page.
+- 2026-12-13: Panels styles missing from Page Manager *pages* (not handlers)
+  aren't seen by `hook_default_page_manager_handlers_alter()`; use
+  `hook_default_page_manager_pages_alter()` (oa_core does both).
+- 2026-12-13 (D7 baseline): Docker Hub can answer 429 for `mariadb:10.6`;
+  `docker pull mirror.gcr.io/library/mariadb:10.6` and tag it.
 - 2026-12-13: Vendored backdrop-contrib test suites are often stale against
   their own Backdrop port. Usual causes: content types created in tests have
   comments disabled/closed (`settings` comment_enabled / comment_default) and
@@ -217,6 +261,78 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: Running backdrop-panopoly's test-site.sh next to this repo's
   sites: its DB names (backdrop, bdtest) are hard-coded, so a copy with other
   DB names plus SITE_A/SITE_B/PORT_A/PORT_B overrides is needed.
+- 2026-12-13: Backdrop OG defaults `og.settings:og_group_manager_full_access`
+  to TRUE; Open Atrium sets it FALSE (oa_permissions strongarm). With TRUE a
+  space's author passes every OG permission check regardless of roles.
+- 2026-12-13: A Features permission export ports cleanly as "apply each
+  exported permission once, the first time it exists" from hook_install() and
+  hook_modules_enabled() (oa_permissions): it handles permissions of modules
+  ported later without dependency cycles.
+- 2026-12-13: Backdrop 1.35 core already contains the D7 node access LEFT
+  JOIN fix (d.o 3176634) that Open Atrium patched into D7 core.
+- 2026-12-13: Creating a space by API needs `group_group = 1` as well as
+  `group_access`; without it og_access writes no grants and a "private"
+  space is public.
+- 2026-12-13: Vendored backdrop-contrib diff 1.x-3.5.1: "plain"/marked-down
+  diff states never work (`diff_extract_state()` returns '' not NULL, so
+  `diff_markdown_state()` skips them; upstream issue #44, patched here), and
+  `raw_plain` is no longer in `diff_available_states()`, so
+  `diff_diffs_show(..., 'raw_plain')` silently renders `raw`. Use
+  `_diff_body_rows($old, $new, 'raw_plain')` directly.
+- 2026-12-13: D7 `hook_date_format_types()`/`hook_date_formats()` have no
+  Backdrop hook: save the format with `system_date_format_save()` in
+  hook_install (set `module` so the UI can't delete it) and clear
+  `formats.<name>` from system.date on uninstall.
+- 2026-12-13: Backdrop's filter_html always strips `style`, and CKEditor 5's
+  GHS follows it, so D7 wysiwyg_filter style whitelists can't be ported as
+  config. For list styles use CKEditor's ListProperties with
+  `styles: {useAttribute: true}` (stores `<ol type="a">`) via
+  hook_ckeditor5_config_alter().
+- 2026-12-13 (oa_sections): Backdrop's `node_access_acquire_grants()` ignores
+  grant `priority` (D7 kept only the highest-priority grants). Modules that
+  relied on a priority-1 grant to override og_access need a
+  `hook_node_access_records_alter()` that drops lower-priority grants, run
+  last via `hook_module_implements_alter()` (og_subgroups' alter adds
+  og_access grants). oa_core does this.
+- 2026-12-13 (oa_teams): Field instances for OG audience fields installed
+  from config leave Entity Plus's property info cache stale; the first save
+  of that bundle fails with "Unknown data property
+  og_group_ref__og_membership". Call `entity_property_info_cache_clear()` in
+  the module's hook_install().
+- 2026-12-13 (oa_sections): Backdrop's save_draft shows "Publish" only if
+  `node_access('update')` passes for the node being created, and only on
+  types with `settings.draft_enabled` (its install sets that just for types
+  that exist then). OG can't see an unsaved node's groups; oa_core's
+  hook_node_access() checks its audience field instead. Behat features that
+  "press Publish" depend on both.
+- 2026-12-13 (oa_teams): A form that keeps a node from a Panels context and
+  `node_save()`s it may drop the node's og_group_ref (the team left its
+  space). Reload with `node_load($nid, NULL, TRUE)` before saving.
+- 2026-12-13 (oa_site_layout): Backdrop's `menu_local_tabs()` and
+  `menu_local_actions()` return themed HTML, not render arrays. Code that
+  alters tabs/actions must start from `menu_local_tasks()` (`tabs`/`actions`
+  `['output']`).
+- 2026-12-13 (oa_widgets): `system_settings_form()` saves nothing without
+  `$form['#config']`; D7 settings forms ported to config need it.
+- 2026-12-13 (oa_widgets): spaces created in code need `group_group = 1`,
+  or og_access writes no grants and private spaces look public.
+- 2026-12-13 (command_buttons): entities a module creates on enable should be
+  created in `hook_modules_enabled()` for all existing types (config-installed
+  node types may not reach `hook_node_type_insert()`), and idempotently.
+- 2026-12-13 (command_buttons): core link instances need
+  `settings.attributes.configurable_class` or link.module warns on every form.
+- 2026-12-13 (oa_media): A Features override of another module's view becomes
+  an in-place edit of that module's `views.view.*` config in `hook_install()`
+  (`config()->set('display.default.display_options.filters.X', ...)`).
+  Backdrop's `config_install_default_config()` never overwrites existing
+  config, so shipping a second copy in `config/` does nothing.
+- 2026-12-13 (oa_media): Views' file reverse relationship
+  (`reverse_FIELD_node`) only exists once the file field has an instance on a
+  node type; code that joins through its alias (`FIELD_file_managed`) must
+  check `$query->relationships` first.
+- 2026-12-13 (oa_media): Visiting `user` (Activity) in a test raises an
+  "Undefined array key value" warning from oa_recent_activity's exposed
+  `field_oa_message_section_target_id` numeric filter (oa_river, pre-existing).
 - 2026-12-13: Backdrop's `cache($bin)` strips a `cache_` prefix and reads the
   class from setting `cache_class_<bin>`; `new BackdropDatabaseCache($bin)`
   adds `cache_` itself. D7 code passing `'cache_foo'` to the class constructor

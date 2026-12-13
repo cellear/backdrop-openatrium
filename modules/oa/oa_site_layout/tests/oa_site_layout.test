@@ -1,0 +1,116 @@
+<?php
+/**
+ * @file
+ * Backdrop port: tests for oa_site_layout and oa_site_layout_defaults (D7
+ * shipped none).
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+/**
+ * The site template and its panes.
+ */
+class OaSiteLayoutWebTestCase extends oa_coreBaseWebTest {
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Open Atrium site layout',
+      'description' => 'Front-end pages are wrapped in the Panels Everywhere site template with OA chrome; admin pages are not; per-space layout choice.',
+      'group' => 'OA',
+    );
+  }
+
+  /**
+   * Settings the module and its defaults set at install.
+   */
+  function testSettings() {
+    $pe = config('panels_everywhere.settings');
+    $this->assertTrue($pe->get('site_template_enabled'), 'Site template is enabled.');
+    $this->assertFalse($pe->get('site_template_enabled_admin'), 'Site template is not used for the admin theme.');
+    $this->assertFalse($pe->get('site_template_per_theme'), 'One site template for all themes.');
+    $this->assertFalse($pe->get('head_title_include_name'), 'Head title without the site name.');
+    $this->assertFalse($pe->get('head_title_include_slogan'), 'Head title without the slogan.');
+    $this->assertFalse(config_get('oa_core.settings', 'oa_show_visibility_panel'), 'The visibility panel is off by default.');
+
+    $handlers = page_manager_load_task_handlers(page_manager_get_task('site_template'));
+    $this->assertTrue(isset($handlers['site_template__atrium-modern']), 'Modern layout variant exists.');
+    $this->assertTrue(isset($handlers['site_template__panel_context_a4d57c32-e3d0-4611-96eb-3777dd5d594e']), 'Default variant exists.');
+  }
+
+  /**
+   * Front-end pages get the OA chrome; admin pages keep the admin Layout.
+   */
+  function testChrome() {
+    $admin = $this->backdropCreateUser(array('access content', 'access content overview', 'access administration pages', 'view the administration theme', 'create panopoly_page content', 'edit any panopoly_page content'));
+    $node = $this->backdropCreateNode(array('type' => 'panopoly_page', 'title' => 'Chrome test page'));
+
+    // Anonymous front page: site template with the Modern variant.
+    $this->backdropGet('<front>');
+    $this->assertTrue($this->xpath('//div[contains(@class, "oa-site-layout-default")]'), 'The front page uses the OA site layout.');
+    $this->assertTrue($this->xpath('//header[contains(@class, "oa-layout-header")]//div[contains(@class, "oa-toolbar-style")]'), 'The header is a toolbar slice.');
+    $this->assertTrue($this->xpath('//header//div[contains(@class, "pane-pane-oa-site-header")]//*[@id="site-name"]'), 'Without oa_toolbar the header shows the site header pane.');
+    $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-sidebar1")]/div/div[contains(@class, "oa-responsive-region-left")]'), 'The left tray is a responsive region.');
+    $this->assertTrue($this->xpath('//footer[contains(@class, "oa-layout-footer")]'), 'The site footer region is shown.');
+
+    // A node page: the title pane uses theme('head_title'), which (with the
+    // settings above) is the page title without the site name.
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//h1[@id="page-title" and text()="Chrome test page"]'), 'The page title is in the content header, without the site name.');
+    $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-content")]//div[contains(@class, "pane-page-content")]'), 'The page content is in the content region.');
+
+    // Logged in. The D7 Modern variant shows primary tabs only on admin*
+    // paths (node tabs come from the oa_contextual_tabs app); until that app
+    // is ported they show on every page. Status messages are in the content
+    // header.
+    $this->backdropLogin($admin);
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//ul[contains(@class, "primary")]//a[contains(@href, "/node/' . $node->nid . '/edit")]'), 'Primary tabs (Edit) in the content header on node pages.');
+    $this->assertTrue($this->xpath('//header//div[contains(@class, "pane-pane-oa-site-header")]'), 'Logged-in header shows the site header pane.');
+    $this->backdropPost('node/' . $node->nid . '/edit', array('title' => 'Chrome test page 2'), t('Save'));
+    $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//div[contains(@class, "messages")]'), 'Status messages are in the content header.');
+    $this->assertText('Chrome test page 2 has been updated.');
+
+    // Admin pages: the admin theme and its Layout, no site template.
+    $this->backdropGet('admin/content');
+    $this->assertResponse(200);
+    $this->assertFalse($this->xpath('//div[contains(@class, "oa-site-layout-default")]'), 'Admin pages are not wrapped in the site template.');
+  }
+
+  /**
+   * A space can choose the site layout variant (oa_layouts_layout_name).
+   */
+  function testSpaceLayoutName() {
+    $space = $this->createOaSpace(array('title' => 'Layout name space'));
+
+    // Modern variant: page title in the content header.
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//h1[@id="page-title"]'), 'Modern variant puts the title in the content header.');
+
+    // The "Default" variant for this space: title in the content region.
+    og_variables_set('oa_layouts_layout_name', 'Default', $space->nid);
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-content ")]//h1[@id="page-title"]'), 'The space uses the Default variant it chose.');
+    $this->assertFalse($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//h1[@id="page-title"]'), 'Not the Modern variant.');
+
+    // Other pages keep the Modern variant.
+    $this->backdropGet('<front>');
+    $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//h1[@id="page-title"]'), 'Pages outside the space keep the Modern variant.');
+  }
+
+  /**
+   * The site template's own panes render.
+   */
+  function testPanes() {
+    ctools_include('content');
+    $types = ctools_get_content_types();
+    foreach (array('pane_oa_action_links', 'pane_oa_breadcrumb', 'pane_oa_form_actions', 'pane_oa_help', 'pane_oa_messages', 'pane_oa_tabs', 'pane_oa_title', 'pane_oa_site_header') as $type) {
+      $this->assertTrue(isset($types[$type]), "Pane type $type exists.");
+    }
+    ctools_include('plugins', 'panels');
+    $this->assertTrue((bool) panels_get_layout('oa_site_layout'), 'The Atrium Site Layout layout exists.');
+    $this->assertTrue((bool) panels_get_style('oa_horizontal_slice'), 'The Horizontal slice style exists.');
+    $this->assertTrue((bool) panels_get_style('oa_responsive_region'), 'The Responsive Tray style exists.');
+  }
+
+}

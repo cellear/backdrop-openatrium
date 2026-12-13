@@ -1,0 +1,170 @@
+{
+    "_config_name": "views.view.oa_team_list",
+    "name": "oa_team_list",
+    "description": "",
+    "module": "oa_teams",
+    "storage": 2,
+    "tag": "default",
+    "disabled": false,
+    "base_table": "users",
+    "human_name": "Open Atrium Teams",
+    "core": null,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "use_ajax": true,
+                "use_more_always": false,
+                "access": {
+                    "type": "perm",
+                    "perm": "access user profiles"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "full",
+                    "options": {
+                        "items_per_page": "50",
+                        "offset": "0",
+                        "id": "0",
+                        "quantity": "9"
+                    }
+                },
+                "style_plugin": "default",
+                "style_options": {
+                    "grouping": [
+                        {
+                            "field": "title",
+                            "rendered": 1,
+                            "rendered_strip": 0
+                        }
+                    ],
+                    "row_class": "user-badge"
+                },
+                "row_plugin": "fields",
+                "relationships": {
+                    "reverse_field_oa_team_users_node": {
+                        "id": "reverse_field_oa_team_users_node",
+                        "table": "users",
+                        "field": "reverse_field_oa_team_users_node",
+                        "required": true
+                    }
+                },
+                "fields": {
+                    "picture": {
+                        "id": "picture",
+                        "table": "users",
+                        "field": "picture",
+                        "label": "",
+                        "element_label_colon": false,
+                        "image_style": "oa_small_thumbnail"
+                    },
+                    "name": {
+                        "id": "name",
+                        "table": "users",
+                        "field": "name",
+                        "label": "",
+                        "alter": {
+                            "word_boundary": false,
+                            "ellipsis": false
+                        }
+                    },
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "relationship": "reverse_field_oa_team_users_node",
+                        "label": "",
+                        "exclude": true,
+                        "element_label_colon": false
+                    }
+                },
+                "sorts": {
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "relationship": "reverse_field_oa_team_users_node"
+                    },
+                    "name": {
+                        "id": "name",
+                        "table": "users",
+                        "field": "name"
+                    }
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "users",
+                        "field": "status",
+                        "value": "1",
+                        "group": 1,
+                        "expose": {
+                            "operator": false
+                        }
+                    },
+                    "og_group_ref_target_id": {
+                        "id": "og_group_ref_target_id",
+                        "table": "og_membership",
+                        "field": "og_group_ref_target_id",
+                        "relationship": "reverse_field_oa_team_users_node",
+                        "value": "CURRENT",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "og_group_ref_target_id_op",
+                            "label": "Space",
+                            "operator": "og_group_ref_target_id_op",
+                            "identifier": "og_group_ref_target_id",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "panel_pane_1": {
+            "display_title": "Content pane",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "pane_category": {
+                    "name": "Open Atrium",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": "use_pager",
+                    "items_per_page": "items_per_page",
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": "title_override",
+                    "exposed_form": "exposed_form",
+                    "exposed_form_configure": "exposed_form_configure",
+                    "fields_override": "fields_override"
+                },
+                "exposed_form_overrides": {
+                    "filters": {
+                        "og_group_ref_target_id": "pane_and_exposed"
+                    }
+                }
+            }
+        }
+    }
+}

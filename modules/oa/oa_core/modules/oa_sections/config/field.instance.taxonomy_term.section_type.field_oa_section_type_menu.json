@@ -1,0 +1,44 @@
+{
+    "_config_name": "field.instance.taxonomy_term.section_type.field_oa_section_type_menu",
+    "bundle": "section_type",
+    "default_value": [
+        {
+            "value": 1
+        }
+    ],
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "list",
+            "settings": [],
+            "type": "list_default",
+            "weight": 4
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "taxonomy_term",
+    "field_name": "field_oa_section_type_menu",
+    "label": "Menu Behaviour",
+    "required": 1,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "options",
+        "settings": {
+            "apply_chosen": 0,
+            "use_select2": false
+        },
+        "type": "options_select",
+        "weight": 33
+    },
+    "default_value_function": null
+}

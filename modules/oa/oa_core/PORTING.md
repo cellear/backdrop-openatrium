@@ -81,6 +81,25 @@ oa_subspaces, oa_layouts, ...) are ported by later P2 tasks.
   are ported. oa_coreSmoke is not listed yet (needs tasks 3, 4, 6).
 - Each test file declares `$profile = 'openatrium'` so test-site.sh runs it
   on site A.
-- Exceptions in web tests are the existing Panelizer warning
-  ("Undefined array key view modes", PanelizerEntityDefault.class.php), also
-  seen on main.
+- Exceptions in web tests were the Panelizer warning
+  ("Undefined array key view modes", PanelizerEntityDefault.class.php): gone
+  since task 4 added `comment` to the profile.
+
+## Added by P2 task 4 (messages + river)
+
+- `config/filter.format.full_html.json`: the D7 export's Full HTML format
+  (no filters), used by oa_messages and mimemail.
+- `oa_core_views_handler_filter_node_access` replaces core's node access
+  Views filter (Backdrop leaves gid/realm unqualified; ambiguous next to
+  og_membership, so OA views were empty for non-admins).
+- `views_handler_filter_entityreference_autocomplete` wraps a single exposed
+  id in an array (PHP 8 TypeError in the many-to-one helper).
+- `oa_core_configure_form()` sets `#config` = oa_core.settings
+  (system_settings_form() saves nothing without it on Backdrop).
+- See modules/oa_messages/PORTING.md.
+
+## Later changes
+
+- P2 task 5: `oa_core_default_page_manager_pages_alter()` drops missing
+  styles from Page Manager *pages* too (node/%/members logged a Panels
+  render_region warning).

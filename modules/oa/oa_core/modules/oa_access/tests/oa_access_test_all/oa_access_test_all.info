@@ -1,0 +1,8 @@
+name = Open Atrium Access Test (default 'All' permissions)
+description = A test module to help tests permissions that default to 'All' for Open Atrium Access.
+package = Open Atrium
+backdrop = 1.x
+type = module
+hidden = TRUE
+dependencies[] = oa_access
+

@@ -1,0 +1,16 @@
+name = Command Buttons
+description = Provide command button entities and fieldable panels panes integration.
+backdrop = 1.x
+type = module
+package = Panels
+version = 1.x-1.15.0-dev
+dependencies[] = conditional_fields
+dependencies[] = ctools
+dependencies[] = entityreference
+dependencies[] = field_group
+dependencies[] = fieldable_panels_panes
+dependencies[] = link
+dependencies[] = list
+dependencies[] = options
+dependencies[] = text
+dependencies[] = views

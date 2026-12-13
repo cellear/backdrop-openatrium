@@ -1,0 +1,181 @@
+<?php
+
+/**
+ * @file
+ * Backdrop port: the parts of the acceptance features sections.feature and
+ * teams.feature that oa_sections and oa_teams make reachable (discussion
+ * posts and typed sections such as "Discussion Section" come with P3 apps).
+ */
+
+require_once __DIR__ . '/../../../tests/oa_coreBase.test';
+
+/**
+ * Tests team-restricted sections, the section type chooser and teams.
+ */
+class oa_sectionsTeamsWeb extends oa_coreBaseWebTest {
+  // scripts/test-site.sh runs a class on the openatrium site only if its own
+  // file sets the profile.
+  protected $profile = 'openatrium';
+
+  protected $space;
+  protected $manager;
+  protected $insider;
+  protected $outsider;
+
+  protected function setUp() {
+    parent::setUp();
+    $this->manager = $this->backdropCreateUser();
+    $this->insider = $this->backdropCreateUser();
+    $this->outsider = $this->backdropCreateUser();
+    $this->space = $this->createOaSpace(array('title' => 'Departments', 'uid' => $this->manager->uid));
+    og_group('node', $this->space, array('entity' => $this->insider));
+    og_group('node', $this->space, array('entity' => $this->outsider));
+  }
+
+  /**
+   * Creates a team in the test space.
+   */
+  protected function createTeam($title, array $members) {
+    $items = array();
+    foreach ($members as $account) {
+      $items[] = array('target_id' => $account->uid);
+    }
+    return $this->createNodeInOaSpace($this->space, array(
+      'type' => 'oa_team',
+      'title' => $title,
+      'uid' => $this->manager->uid,
+      OA_TEAM_USERS_FIELD => array(LANGUAGE_NONE => $items),
+    ));
+  }
+
+  /**
+   * sections.feature: a section limited to a team.
+   */
+  public function testTeamRestrictedSection() {
+    $team = $this->createTeam('Finance team', array($this->insider));
+    $section = $this->createNodeInOaSpace($this->space, array(
+      'type' => 'oa_section',
+      'title' => 'Budget',
+      'uid' => 1,
+      OA_TEAM_FIELD => array(LANGUAGE_NONE => array(array('target_id' => $team->nid))),
+    ));
+
+    $this->backdropLogin($this->insider);
+    $this->backdropGet('node/' . $section->nid);
+    $this->assertResponse(200, 'A team member can see the restricted section.');
+
+    $this->backdropLogin($this->outsider);
+    $this->backdropGet('node/' . $section->nid);
+    $this->assertResponse(403, 'A space member outside the team cannot see the restricted section.');
+
+    // Adding the outsider to the team opens the section.
+    oa_teams_add_member(node_load($team->nid, NULL, TRUE), $this->outsider->uid);
+    $this->assertTrue(isset(oa_teams_get_team_members($team->nid)[$this->outsider->uid]), 'oa_teams_add_member() adds the user to the team.');
+    $this->backdropGet('node/' . $section->nid);
+    $this->assertResponse(200, 'After joining the team the member can see the section.');
+
+    // Restricted sections are listed only for users with access.
+    $this->assertEqual(oa_sections_get_best_section('oa_section', array(), $this->space->nid), oa_core_get_section_context(), 'oa_sections_get_best_section() works without oa_buttons.');
+  }
+
+  /**
+   * sections.feature: a space manager creates a section via the type chooser.
+   */
+  public function testCreateSection() {
+    $this->oaMakeManager($this->insider);
+    $this->backdropLogin($this->insider);
+
+    // With one Section Type, node/add/oa-section jumps to it.
+    $this->assertEqual(count(taxonomy_get_tree('section_type')), 1, 'The profile creates one Section Type.');
+    $this->backdropGet('node/' . $this->space->nid);
+    $this->backdropGet('node/add/oa-section');
+    $this->assertTrue(preg_match('@/node/add/oa-section/\d+$@', $this->getUrl()), 'With one section type the chooser goes straight to its form.');
+    $this->assertFieldByName('title');
+
+    // With several, it lists them.
+    $term = entity_create('taxonomy_term', array('name' => 'Discussion Section', 'vocabulary' => 'section_type'));
+    taxonomy_term_save($term);
+    $this->backdropGet('node/' . $this->space->nid);
+    $this->backdropGet('node/add/oa-section');
+    $this->assertText('Please select the type of Section you would like to create.');
+    $this->clickLink('Discussion Section');
+    $this->assertTrue(strpos($this->getUrl(), 'node/add/oa-section/' . $term->tid) !== FALSE, 'The chooser links to the type\'s form.');
+    $this->assertNoFieldByName('field_oa_section[' . LANGUAGE_NONE . ']', NULL, 'The section type field is hidden when the type comes from the URL.');
+    $this->backdropPost(NULL, array('title' => 'Handbook'), t('Publish'));
+    $this->assertText('Section Page Handbook has been created.');
+
+    $section = $this->oaNodeByTitle('Handbook', 'oa_section');
+    $this->assertTrue($section, 'The section was saved.');
+    $this->assertEqual($section->field_oa_section[LANGUAGE_NONE][0]['tid'], $term->tid, 'The section has the chosen type.');
+    $this->assertEqual($section->{OA_SPACE_FIELD}[LANGUAGE_NONE][0]['target_id'], $this->space->nid, 'The section is in the space.');
+
+    // The section's own form shows the access fields.
+    $this->backdropGet('node/' . $section->nid . '/edit');
+    $this->assertResponse(200);
+    $this->assertFieldByName('field_oa_team_ref[' . LANGUAGE_NONE . ']', NULL, 'The section form has the team field.');
+  }
+
+  /**
+   * teams.feature: create a team; the team page lists its members.
+   */
+  public function testTeams() {
+    $this->oaMakeManager($this->manager);
+    $this->backdropLogin($this->manager);
+    $this->backdropGet('node/' . $this->space->nid);
+    $this->backdropGet('node/add/oa-team');
+    $this->assertResponse(200);
+    $this->backdropPost(NULL, array('title' => 'Developers'), t('Publish'));
+    $this->assertText('Team Developers has been created.');
+    $team = $this->oaNodeByTitle('Developers', 'oa_team');
+    $this->assertEqual($team->{OA_SPACE_FIELD}[LANGUAGE_NONE][0]['target_id'], $this->space->nid, 'The team is in the space.');
+    $this->assertEqual($team->{OA_TEAM_USERS_FIELD}[LANGUAGE_NONE][0]['target_id'], $this->manager->uid, 'The team creator is its first member.');
+    $teams = oa_teams_get_teams_for_space($this->space->nid);
+    $this->assertTrue(isset($teams[$team->nid]), 'oa_teams_get_teams_for_space() lists the team.');
+
+    $qa = $this->createTeam('QA', array($this->insider));
+    $this->backdropGet('node/' . $qa->nid);
+    $this->assertResponse(200);
+    $this->assertText('Team Members', 'The team page has the members pane.');
+    $this->assertLink($this->insider->name, 0, 'The team page lists its member.');
+
+    // Add a member with the pane's form, then remove them with the link.
+    $this->backdropPost(NULL, array('name' => $this->outsider->name . ' (' . $this->outsider->uid . ')'), t('Add to team'));
+    $this->assertRaw(t('%user has been added to the team %title.', array('%user' => user_format_name($this->outsider), '%title' => 'QA')));
+    $this->assertTrue(isset(oa_teams_get_team_members($qa->nid)[$this->outsider->uid]), 'The pane added the member.');
+    // The members pane renders before the form's submit handler runs.
+    $this->backdropGet('node/' . $qa->nid);
+    $links = $this->xpath('//a[contains(@href, :href)]', array(':href' => '/remove-team/' . $qa->nid . '/' . $this->outsider->uid . '?'));
+    $this->assertTrue(!empty($links), 'The team page has a remove link for the new member.');
+    $parts = backdrop_parse_url(html_entity_decode((string) $links[0]['href']));
+    $this->backdropGet(ltrim($parts['path'], '/'), array('query' => $parts['query']));
+    $this->assertRaw(t('%user has been removed from the team %title.', array('%user' => user_format_name($this->outsider), '%title' => 'QA')));
+    $this->assertFalse(isset(oa_teams_get_team_members($qa->nid)[$this->outsider->uid]), 'The link removed the member.');
+
+    // The remove link needs its token.
+    $this->backdropGet('group/node/' . $this->space->nid . '/remove-team/' . $qa->nid . '/' . $this->insider->uid);
+    $this->assertResponse(403);
+
+    // A plain member can't manage the team's members.
+    $this->backdropLogin($this->outsider);
+    $this->backdropGet('node/' . $qa->nid);
+    $this->assertNoText(t('Add Existing User'));
+  }
+
+  /**
+   * Loads a node by title, bypassing the test runner's caches.
+   */
+  protected function oaNodeByTitle($title, $type) {
+    $nid = db_query('SELECT nid FROM {node} WHERE title = :title AND type = :type', array(':title' => $title, ':type' => $type))->fetchField();
+    return $nid ? node_load($nid, NULL, TRUE) : FALSE;
+  }
+
+  /**
+   * Makes $account a space manager (OG administrator role).
+   */
+  protected function oaMakeManager($account) {
+    og_group('node', $this->space, array('entity' => $account));
+    $roles = og_roles('node', 'oa_space', $this->space->nid);
+    og_role_grant('node', $this->space->nid, $account->uid, array_search(OG_ADMINISTRATOR_ROLE, $roles));
+  }
+
+}

@@ -1,0 +1,26 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for oa_date.
+ */
+
+/**
+ * Implements hook_install().
+ *
+ * D7 declared the "Relative Date" format type and its pattern with
+ * hook_date_format_types() and hook_date_formats(). Backdrop keeps date
+ * formats in the system.date config file, so save it there.
+ */
+function oa_date_install() {
+  oa_date_save_format();
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function oa_date_uninstall() {
+  // system_date_format_delete() refuses module-provided formats.
+  config('system.date')->clear('formats.oa_date')->save();
+  backdrop_static_reset('system_get_date_formats');
+}

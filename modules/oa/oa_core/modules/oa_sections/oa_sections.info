@@ -1,0 +1,24 @@
+name = Open Atrium Sections
+description = Section landing pages within space.
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.92.0-dev
+
+; Drupal 7 dependencies mapped to Backdrop: features, features_template and
+; strongarm are replaced by config/ and hook_install(); field_group, image,
+; list, number, options, taxonomy, text and views are Backdrop core.
+; oa_buttons (P2 task 6) is optional: oa_sections_get_best_section() checks
+; for it. Drupal 7 also excluded it from the feature's dependencies.
+dependencies[] = ctools
+dependencies[] = entityreference
+dependencies[] = field_group
+dependencies[] = media
+dependencies[] = oa_core
+dependencies[] = oa_teams
+dependencies[] = og
+dependencies[] = panopoly_pages
+dependencies[] = reference_option_limit
+dependencies[] = select2widget
+dependencies[] = views_content
+dependencies[] = views_load_more

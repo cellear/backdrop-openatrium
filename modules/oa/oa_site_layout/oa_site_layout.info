@@ -1,0 +1,9 @@
+name = Open Atrium Site Layout
+description = Uses Panels Everywhere to control the overall site layout
+package = Open Atrium
+backdrop = 1.x
+type = module
+version = 1.x-2.4.0-dev
+
+dependencies[] = panels_everywhere
+dependencies[] = ctools
