@@ -1,0 +1,69 @@
+{
+    "_config_name": "field.instance.node.oa_event.field_oa_date",
+    "bundle": "oa_event",
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "oa_events",
+            "settings": [],
+            "type": "oa_events_date_formatter",
+            "weight": 4
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "ical": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 7
+        },
+        "notifications": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "field_oa_date",
+    "label": "Event Date",
+    "required": 1,
+    "settings": {
+        "default_value": "now",
+        "default_value2": "same",
+        "default_value_code": "",
+        "default_value_code2": "",
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "date",
+        "settings": {
+            "display_all_day": 1,
+            "increment": 15,
+            "input_format": "M j Y - g:i:sa",
+            "input_format_custom": "",
+            "label_position": "above",
+            "repeat_collapsed": 1,
+            "text_parts": [],
+            "year_range": "-3:+3",
+            "no_fieldset": true
+        },
+        "type": "date_popup",
+        "weight": 6
+    },
+    "default_value": null,
+    "default_value_function": null
+}

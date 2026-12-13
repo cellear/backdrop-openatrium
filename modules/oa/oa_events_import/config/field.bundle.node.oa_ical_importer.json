@@ -1,0 +1,20 @@
+{
+    "_config_name": "field.bundle.node.oa_ical_importer",
+    "bundle": "oa_ical_importer",
+    "entity_type": "node",
+    "view_modes": [],
+    "extra_fields": {
+        "form": {
+            "feeds": {
+                "weight": "1"
+            },
+            "title": {
+                "weight": "0"
+            },
+            "path": {
+                "weight": "4"
+            }
+        },
+        "display": []
+    }
+}

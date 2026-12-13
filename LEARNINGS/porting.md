@@ -425,3 +425,24 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: In SimpleTests, the test process's entity cache stays stale
   after a request saves a node even with node_load($nid, NULL, TRUE): flush
   `cache('entity_node')` or check through the site.
+- 2026-12-13 (oa_events): D7 apps granted their OG permissions (e.g.
+  members' "create oa_event content") through `hook_apps_app_info()`'s
+  `og permissions`, applied by the Apps module. Backdrop has no Apps, so
+  each app's hook_install must grant them (see oa_events.install).
+- 2026-12-13 (oa_events): Backdrop's `SelectQuery::$alterMetaData` is
+  protected; D7 query alters that read it directly fatal. Use
+  `$query->getMetaData('key')`.
+- 2026-12-13 (oa_events): a vendored module whose `hook_requirements()`
+  reads config at the 'install' phase (feeds loads importers) makes
+  `install.sh` fail with the misleading "config_.../active/ not found";
+  SimpleTest's profile install still works, so only `test-site.sh setup`
+  shows it.
+- 2026-12-13 (oa_events): D7 OG's CTools access plugins (og_perm,
+  og_member, ...) aren't in Backdrop OG (Layout access plugins only); a Page
+  Manager export using them is always denied. oa_events_import carries a copy
+  of og_perm.
+- 2026-12-13 (oa_events): FullCalendar 1.5.1 breaks on jQuery 3 (offsetTop
+  error, no events); 1.6.4 works. Space-section pages pick their layout from
+  the section type only through the section form's JS, so tests that create
+  sections by API must set `$node->panelizer['page_manager']` themselves (as
+  the Behat FeatureContext does).

@@ -1,0 +1,72 @@
+{
+    "_config_name": "field.instance.node.oa_event.field_oa_geo_location",
+    "bundle": "oa_event",
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "geofield",
+            "settings": {
+                "data": "full"
+            },
+            "type": "geofield_wkt",
+            "weight": 2
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "ical": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "field_oa_geo_location",
+    "label": "Geocoded Location",
+    "required": 0,
+    "settings": {
+        "local_solr": {
+            "enabled": false,
+            "lat_field": "lat",
+            "lng_field": "lng"
+        },
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "geocoder",
+        "settings": {
+            "delta_handling": "default",
+            "geocoder_field": "field_oa_address",
+            "geocoder_handler": "google",
+            "handler_settings": {
+                "google": {
+                    "all_results": 0,
+                    "geometry_type": "point",
+                    "reject_results": {
+                        "APPROXIMATE": 0,
+                        "GEOMETRIC_CENTER": 0,
+                        "RANGE_INTERPOLATED": 0,
+                        "ROOFTOP": 0
+                    }
+                }
+            }
+        },
+        "type": "geocoder",
+        "weight": 8
+    },
+    "default_value": null,
+    "default_value_function": null
+}

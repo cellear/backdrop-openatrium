@@ -1,0 +1,31 @@
+{
+    "_config_name": "field.bundle.message.oa_event_notification",
+    "bundle": "oa_event_notification",
+    "entity_type": "message",
+    "view_modes": [],
+    "extra_fields": {
+        "form": [],
+        "display": {
+            "message__message_text__0": {
+                "message_notify_email_subject": {
+                    "visible": true,
+                    "weight": 0
+                },
+                "message_notify_email_body": {
+                    "visible": false,
+                    "weight": 0
+                }
+            },
+            "message__message_text__1": {
+                "message_notify_email_subject": {
+                    "visible": false,
+                    "weight": 0
+                },
+                "message_notify_email_body": {
+                    "visible": true,
+                    "weight": 0
+                }
+            }
+        }
+    }
+}

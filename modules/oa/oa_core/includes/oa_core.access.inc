@@ -272,8 +272,13 @@ function oa_core_node_access($node, $op, $account) {
         if (empty($item['target_id'])) {
           continue;
         }
+        // The author may also be someone who can only create this type in
+        // the space (e.g. a member creating an event: apps grant members
+        // "create" only, as Drupal 7 Apps did); the node doesn't exist yet,
+        // so creating it is what "update" means here.
         if (og_user_access('node', $item['target_id'], "$op any $type content", $account)
-          || ($account->uid == $node->uid && og_user_access('node', $item['target_id'], "$op own $type content", $account))) {
+          || ($account->uid == $node->uid && og_user_access('node', $item['target_id'], "$op own $type content", $account))
+          || ($op == 'update' && $account->uid == $node->uid && og_user_access('node', $item['target_id'], "create $type content", $account))) {
           return NODE_ACCESS_ALLOW;
         }
       }
