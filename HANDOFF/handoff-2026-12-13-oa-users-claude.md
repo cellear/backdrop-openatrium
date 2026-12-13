@@ -16,8 +16,8 @@ Done:
   in Page Manager pages (fixed a warning on node/%/members).
 
 For other tasks:
-- Task 2 (oa_permissions) must grant authenticated `access user profiles`, or
-  every user page is 403 for non-admins.
+- oa_permissions (task 2, merged first) grants authenticated `access user
+  profiles`, which the user pages need; the tests rely on it.
 - Task 4 (oa_river): the Activity page shows `oa_recent_activity-user_activity`.
 - P3 oa_toolbar: dashboard/membership/river features find "My Workspace",
   "Edit profile" and "Activity" in the toolbar chrome (Recent Spaces menu, user

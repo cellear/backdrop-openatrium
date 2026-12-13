@@ -24,13 +24,6 @@ class oa_usersWebTest extends oa_coreBaseWebTest {
     );
   }
 
-  protected function setUp() {
-    parent::setUp();
-    // Drupal 7 Open Atrium grants this to authenticated users in
-    // oa_permissions (P2 task 2); the user pages check it.
-    user_role_grant_permissions(BACKDROP_AUTHENTICATED_ROLE, array('access user profiles'));
-  }
-
   /**
    * Creates a space owned by user 1.
    */

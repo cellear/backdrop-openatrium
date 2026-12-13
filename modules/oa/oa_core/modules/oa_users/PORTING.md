@@ -49,8 +49,8 @@ D7 code). P2 task 5.
 
 ## Not here / depends on other tasks
 
-- Authenticated users need `access user profiles` to see the user pages:
-  Drupal 7 grants it in oa_permissions (P2 task 2). Tests grant it in setUp.
+- Authenticated users need `access user profiles` to see the user pages;
+  oa_permissions grants it, as on Drupal 7.
 - The Activity view (`oa_recent_activity-user_activity`) comes with oa_river
   (task 4); until then the Activity page shows only the sidebar.
 - dashboard.feature/membership.feature/river.feature find "My Workspace",
