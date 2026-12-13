@@ -1,0 +1,9 @@
+name = Open Atrium Styles
+description = Various styles for Open Atrium's Panel/Bootstrap theme
+package = Open Atrium
+backdrop = 1.x
+type = module
+version = 1.x-2.1.0-dev
+
+dependencies[] = ctools
+dependencies[] = panels

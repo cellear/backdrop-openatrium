@@ -1,0 +1,37 @@
+<?php
+
+/**
+ * @file
+ * Provides functions that run on (un)install and update for oa_home.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_home_install() {
+  // set initial home page
+  config_set('system.core', 'site_frontpage', 'home');
+  // Backdrop port: register the "home" page's route on the next request
+  // (CTools' export cache of this request may not have the page yet).
+  state_set('menu_rebuild_needed', TRUE);
+}
+
+/**
+ * Implements hook_uninstall().
+ *
+ * Backdrop port: don't leave the front page pointing at a missing page.
+ */
+function oa_home_uninstall() {
+  if (config_get('system.core', 'site_frontpage') == 'home') {
+    config_set('system.core', 'site_frontpage', 'node');
+  }
+}
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * Backdrop port: update 7200 enabled oa_brand on existing D7 sites.
+ */
+function oa_home_update_last_removed() {
+  return 7200;
+}

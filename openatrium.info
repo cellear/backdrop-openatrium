@@ -203,6 +203,9 @@ dependencies[] = oa_htmlmail
 ; P3 task 5: media.
 dependencies[] = oa_media
 
+; P3 task 1: discussion.
+dependencies[] = oa_discussion
+
 ; P3 task 3: documents (wiki).
 dependencies[] = oa_wiki
 
@@ -210,6 +213,13 @@ dependencies[] = oa_wiki
 ; contrib-level port in modules/contrib/ (AngularJS 1.3.7, vendored as-is).
 dependencies[] = oa_angular
 dependencies[] = oa_files
+
+; P3 task 12: look-and-feel apps.
+dependencies[] = oa_styles
+dependencies[] = oa_brand
+dependencies[] = oa_appearance
+dependencies[] = oa_home
+dependencies[] = oa_admin
 
 ; P3 task 6: events and iCal import. Contrib (modules/contrib/) first.
 dependencies[] = date_repeat

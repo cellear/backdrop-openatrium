@@ -434,8 +434,8 @@ function oa_core_configure_form($form, &$form_state) {
   // blank for for now.  Other modules can alter this to add stuff
   $form = array();
 
-  backdrop_add_js("misc/collapse.js");
-  backdrop_add_js("misc/vertical-tabs.js");
+  backdrop_add_js("core/misc/collapse.js");
+  backdrop_add_js("core/misc/vertical-tabs.js");
 
   $form['oa_settings'] = array(
     '#type' => 'vertical_tabs',
@@ -484,8 +484,8 @@ function oa_core_app_configure_form($form, &$form_state) {
 
     // Add child forms as vertical tabs if exist.
     if (count($child_forms) > 1) {
-      backdrop_add_js("misc/collapse.js");
-      backdrop_add_js("misc/vertical-tabs.js");
+      backdrop_add_js("core/misc/collapse.js");
+      backdrop_add_js("core/misc/vertical-tabs.js");
       $form['oa_settings'] = array(
         '#type' => 'vertical_tabs',
         '#weight' => 99,
