@@ -1,0 +1,12 @@
+name = Panels Customerror
+description = Replaces access denied/page not found with panel pages
+type = module
+backdrop = 1.x
+package = Panels
+dependencies[] = ctools
+dependencies[] = page_manager
+dependencies[] = panels
+
+; Ported from Drupal 7 panels_customerror 7.x-1.0 (as shipped by Open Atrium
+; 7.x-2.652). See PORTING.md.
+version = 1.x-1.0

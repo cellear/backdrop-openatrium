@@ -1,0 +1,153 @@
+<?php
+/**
+ * @file
+ * Backdrop port: how Panels Everywhere coexists with Backdrop's Layout module.
+ */
+
+// Classes are loaded one file at a time, so load the helper.
+require_once __DIR__ . '/PanelsEverywhereTestHelper.test';
+
+/**
+ * Tests the route handler, its fallback to Layout, and the settings form.
+ */
+class PanelsEverywhereBackdropTestCase extends PanelsEverywhereTestHelper {
+
+  protected $perms = array(
+    'access content',
+    'search content',
+    'administer page manager',
+    'use page manager',
+    'access administration pages',
+    'view the administration theme',
+  );
+
+  /**
+   * Marker of the sample site template's outer panel.
+   */
+  const TEMPLATE = '<div class="panel-flexible panels-flexible-new clearfix" id="page-wrapper">';
+
+  /**
+   * Enabling the module installs its route handler, disabling restores Layout's.
+   */
+  function testRouteHandler() {
+    $this->assertEqual(config_get('system.core', 'menu_route_handler'), 'panels_everywhere_route_handler');
+    module_disable(array('panels_everywhere'));
+    $this->assertEqual(config_get('system.core', 'menu_route_handler'), 'layout_route_handler');
+    module_enable(array('panels_everywhere'));
+    $this->assertEqual(config_get('system.core', 'menu_route_handler'), 'panels_everywhere_route_handler');
+  }
+
+  /**
+   * Without a site template variant, Layout renders the page as usual.
+   */
+  function testFallbackToLayout() {
+    $node = $this->backdropCreateNode(array('title' => 'Fallback node', 'body' => array(LANGUAGE_NONE => array(array('value' => 'Fallback body text')))));
+
+    // Enabled, but no sample variant: no handler applies.
+    $this->setPanelsEverywhereConfig(array(
+      'site_template_enabled' => TRUE,
+      'provide_sample' => FALSE,
+    ));
+    backdrop_flush_all_caches();
+
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertResponse(200);
+    $this->assertNoRaw(self::TEMPLATE, 'No site template without a variant.');
+    $this->assertRaw('class="layout--', 'Layout rendered the page.');
+    // The content the route handler built once is the Layout's main content.
+    $this->assertEqual(substr_count($this->backdropGetContent(), 'Fallback body text'), 1, 'The node body appears once.');
+
+    // With the sample variant, the same page is wrapped by Panels instead.
+    $this->setPanelsEverywhereConfig(array('provide_sample' => TRUE));
+    backdrop_flush_all_caches();
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertRaw(self::TEMPLATE, 'The site template wraps the node page.');
+    $this->assertNoRaw('class="layout--', 'Layout did not render the page.');
+    $this->assertEqual(substr_count($this->backdropGetContent(), 'Fallback body text'), 1, 'The node body appears once.');
+    $this->assertText('Fallback node', 'The page title is shown.');
+  }
+
+  /**
+   * Admin theme pages and Layout's own pages keep their Layout.
+   */
+  function testAdminAndLayoutPages() {
+    $this->setPanelsEverywhereConfig(array(
+      'site_template_enabled' => TRUE,
+      'provide_sample' => TRUE,
+    ));
+    config_set('system.core', 'admin_theme', 'seven');
+    backdrop_flush_all_caches();
+
+    // Admin pages use Seven, which differs from the default theme (Bartik),
+    // so they are left alone unless "admin theme" is enabled.
+    $this->backdropGet('admin/structure/pages');
+    $this->assertResponse(200);
+    $this->assertNoRaw(self::TEMPLATE, 'Admin theme page not wrapped.');
+    $this->assertText('Default site template', 'The site template task is listed.');
+
+    $this->setPanelsEverywhereConfig(array('site_template_enabled_admin' => TRUE));
+    $this->backdropGet('admin/config');
+    $this->assertRaw(self::TEMPLATE, 'Admin theme page wrapped once enabled for the admin theme.');
+
+    // Layout pages (page callback layout_page_callback, like "home" in the
+    // standard profile) are left to Layout.
+    $this->backdropGet('home');
+    $this->assertResponse(200);
+    $this->assertNoRaw(self::TEMPLATE, 'Layout page not wrapped.');
+    $this->assertRaw('class="layout--', 'Layout rendered its own page.');
+  }
+
+  /**
+   * The settings form saves panels_everywhere.settings.
+   */
+  function testSettingsForm() {
+    $this->backdropGet('admin/structure/panels/settings/everywhere');
+    $this->assertResponse(200);
+    $edit = array(
+      'site_template_enabled' => TRUE,
+      'provide_sample' => TRUE,
+      'site_template_per_theme' => TRUE,
+      'override_theme[bartik]' => TRUE,
+      'head_title_separator' => ' - ',
+    );
+    $this->backdropPost(NULL, $edit, t('Save configuration'));
+    $config = config('panels_everywhere.settings');
+    $this->assertTrue($config->get('site_template_enabled'));
+    $this->assertTrue($config->get('provide_sample'));
+    $this->assertTrue($config->get('site_template_per_theme'));
+    $themes = $config->get('override_theme');
+    $this->assertTrue(!empty($themes['bartik']), 'Bartik is overridden.');
+    $this->assertTrue(empty($themes['basis']), 'Basis is not overridden.');
+    $this->assertEqual($config->get('head_title_separator'), ' - ');
+
+    // The front page now uses the sample variant, and the edit tab exists.
+    $this->backdropGet('<front>');
+    $this->assertRaw(self::TEMPLATE);
+    $this->backdropGet('admin/structure/pages/site_template');
+    $this->assertResponse(200);
+    $this->assertText('Sample variant');
+  }
+
+  /**
+   * panels_everywhere_set_site_template() and the "No template" choice.
+   */
+  function testSetSiteTemplate() {
+    $this->enableBartik();
+    module_enable(array('panels_everywhere_test'));
+    backdrop_flush_all_caches();
+
+    $this->backdropGet('panels-everywhere-test/default');
+    $this->assertRaw(self::TEMPLATE);
+    $this->assertText('Panels Everywhere test page');
+
+    // "-1" means no template: the page falls back to Layout.
+    $this->backdropGet('panels-everywhere-test/none');
+    $this->assertNoRaw(self::TEMPLATE);
+    $this->assertRaw('class="layout--');
+    $this->assertText('Panels Everywhere test page');
+
+    // head_title theme: page title and site name.
+    $this->assertEqual(panels_everywhere_test_head_title(), 'Test title | ' . config_get('system.core', 'site_name'));
+  }
+
+}

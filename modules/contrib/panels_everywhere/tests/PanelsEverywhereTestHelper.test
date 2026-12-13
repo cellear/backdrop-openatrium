@@ -1,0 +1,207 @@
+<?php
+
+/**
+ * @file
+ * Some helper functions for the other tests.
+ */
+
+class PanelsEverywhereTestHelper extends BackdropWebTestCase {
+
+  /**
+   * {@inheritDoc}
+   */
+  function setUp(array $modules = array()) {
+    $modules[] = 'panels_everywhere';
+    parent::setUp($modules);
+
+    // Create a user with the necessary permissions and log them in.
+    $this->adminUser = $this->backdropCreateUser($this->perms);
+    $this->backdropLogin($this->adminUser);
+
+    // Backdrop port: match the D7 standard profile these tests were written
+    // for. Its default theme was Bartik (Backdrop: Basis) and its front page
+    // was the "node" listing (Backdrop: "home", a Layout page, which Panels
+    // Everywhere leaves to Layout).
+    theme_enable(array('bartik'));
+    config_set('system.core', 'theme_default', 'bartik');
+    config_set('system.core', 'site_frontpage', 'node');
+
+    // Clear the caches.
+    backdrop_flush_all_caches();
+  }
+
+  /**
+   * The user account used for these tests.
+   *
+   * @var object
+   */
+  protected $adminUser = NULL;
+
+  /**
+   * The user account used for these tests.
+   *
+   * @var array
+   */
+  protected $perms = array();
+
+  /**
+   * Enable support for the core
+   */
+  protected function enableBartik() {
+    // Enable PE and limit it to just the Bartik theme.
+    $this->setPanelsEverywhereConfig(array(
+      'site_template_enabled' => TRUE,
+      'provide_sample' => TRUE,
+      'site_template_per_theme' => TRUE,
+      'override_theme' => array('bartik' => TRUE),
+    ));
+
+    // Clear the caches so that the default display kicks in.
+    backdrop_flush_all_caches();
+  }
+
+  /**
+   * Backdrop port: Panels Everywhere variables are panels_everywhere.settings
+   * config. Saves the given values and clears caches.
+   *
+   * @param array $values
+   *   Config keys (D7 variable names without "panels_everywhere_"); the D7
+   *   per-theme variables panels_everywhere_override_theme_THEME are the
+   *   'override_theme' array, keyed by theme.
+   */
+  protected function setPanelsEverywhereConfig(array $values) {
+    $config = config('panels_everywhere.settings');
+    foreach ($values as $key => $value) {
+      if ($key == 'override_theme') {
+        $value += (array) $config->get('override_theme');
+      }
+      $config->set($key, $value);
+    }
+    $config->save();
+  }
+
+  /**
+   * Create some sample content for testing nodes.
+   *
+   * @param string $keyword
+   *   The first word to be added to the title.
+   * @param int $number
+   *   How many items to create.
+   *
+   * @return array
+   *   All of the node objects that were created.
+   */
+  protected function createSampleNodes($keyword = 'test', $number = 5) {
+    $nodes = array();
+    for ($ctr = 1; $ctr <= $number; $ctr++) {
+      $nodes[] = $this->backdropCreateNode(array('title' => $keyword . ' #' . $number . '; ' . $this->randomName(8)));
+    }
+    return $nodes;
+  }
+
+  /**
+   * Abstracted test to ensure that core's search functionality works.
+   *
+   * @param string $path
+   *   The path to load to start the search from.
+   */
+  protected function checkSearch($path = '<front>') {
+    $keyword = 'Test';
+
+    // Create some sample content.
+    // $this->createSampleNodes('Test');
+
+    // Load a node-add page.
+    $this->backdropGet($path);
+    $this->assertResponse(200);
+
+    // Look for the search box.
+    $this->assertFieldByName('search_block_form');
+
+    // Submit the search box.
+    $edit = array(
+      'search_block_form' => $keyword,
+    );
+    $this->backdropPost(NULL, $edit, t('Search'));
+    $this->assertResponse(200);
+
+    // Confirm that the page was loaded.
+    $this->assertText(t('Your search yielded no results'));
+    $this->assertURL('search/node/' . $keyword);
+  }
+
+  /**
+   * Set a specific theme to be the default.
+   *
+   * @param string $theme
+   *   The theme to use as the default.
+   */
+  protected function setDefaultTheme($theme = 'bartik') {
+    // Backdrop port: themes are enabled with theme_enable() and the default
+    // theme lives in system.core config.
+    theme_enable(array($theme));
+    config_set('system.core', 'theme_default', $theme);
+    backdrop_flush_all_caches();
+  }
+
+  /**
+   * Check if the Bartik theme is PE enabled.
+   */
+  protected function checkBartikThemeEnabled() {
+    // Make sure Bartik is set as the default theme.
+    $this->setDefaultTheme('bartik');
+
+    // Load the front page.
+    $this->backdropGet('<front>');
+    $this->assertResponse(200);
+
+    // Look for DOM structures that indicate that PE is being used.
+    $this->assertRaw('<div class="panel-flexible panels-flexible-new clearfix" id="page-wrapper">');
+  }
+
+  /**
+   * Check if the Bartik theme is not PE enabled.
+   */
+  protected function checkBartikThemeDisabled() {
+    // Make sure Bartik is set as the default theme.
+    $this->setDefaultTheme('bartik');
+
+    // Load the front page.
+    $this->backdropGet('<front>');
+    $this->assertResponse(200);
+
+    // Look for DOM structures that indicate that PE is not being used.
+    $this->assertNoRaw('<div class="panel-flexible panels-flexible-new clearfix" id="page-wrapper">');
+  }
+
+  /**
+   * Check if the Seven theme is PE enabled.
+   */
+  protected function checkSevenThemeEnabled() {
+    // Make sure Seven is set as the default theme.
+    $this->setDefaultTheme('seven');
+
+    // Load the front page.
+    $this->backdropGet('<front>');
+    $this->assertResponse(200);
+
+    // Look for DOM structures that indicate that PE is being used.
+    $this->assertRaw('<div class="panel-flexible panels-flexible-new clearfix" id="page-wrapper">');
+  }
+
+  /**
+   * Check if the Seven theme is not PE enabled.
+   */
+  protected function checkSevenThemeDisabled() {
+    // Make sure Seven is set as the default theme.
+    $this->setDefaultTheme('seven');
+
+    // Load the front page.
+    $this->backdropGet('<front>');
+    $this->assertResponse(200);
+
+    // Look for DOM structures that indicate that PE is not being used.
+    $this->assertNoRaw('<div class="panel-flexible panels-flexible-new clearfix" id="page-wrapper">');
+  }
+
+}

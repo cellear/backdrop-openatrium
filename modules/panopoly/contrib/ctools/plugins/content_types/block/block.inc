@@ -90,7 +90,10 @@ function _ctools_block_content_type_content_type($module, $delta, $block) {
  * doesn't cache its results anyway.
  */
 function _ctools_block_load_blocks() {
-  if (!module_exists('block')) {
+  // Backdrop port: Backdrop's block module is "Custom blocks" and has no
+  // {block} placement table (Layout places blocks), so there is nothing to
+  // load. D7 queried it, which fatals here.
+  if (!module_exists('block') || !db_table_exists('block')) {
     return array();
   }
 

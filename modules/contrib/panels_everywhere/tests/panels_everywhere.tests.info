@@ -1,0 +1,35 @@
+[PanelsEverywhereBasicsTestCase]
+name = Panels Everywhere: Basic tests
+description = Ensure the main Panels Everywhere functionality works.
+group = Panels Everywhere
+file = PanelsEverywhereBasicsTestCase.test
+
+[PanelsEverywhereSettingsTestCase]
+name = Panels Everywhere: settings
+description = Ensure the main Panels Everywhere settings works.
+group = Panels Everywhere
+file = PanelsEverywhereSettingsTestCase.test
+
+[PanelsEverywhereNodeEditTestCase]
+name = Panels Everywhere: node_edit
+description = Ensure that the Panels node_edit page works correctly when using Panels Everywhere.
+group = Panels Everywhere
+file = PanelsEverywhereNodeEditTestCase.test
+
+[PanelsEverywhereTermEditTestCase]
+name = Panels Everywhere: term_edit
+description = Ensure that the Panels term_edit page works correctly when using Panels Everywhere.
+group = Panels Everywhere
+file = PanelsEverywhereTermEditTestCase.test
+
+[PanelsEverywhereUserEditTestCase]
+name = Panels Everywhere: user_edit
+description = Ensure that the Panels user_edit page works correctly when using Panels Everywhere.
+group = Panels Everywhere
+file = PanelsEverywhereUserEditTestCase.test
+
+[PanelsEverywhereBackdropTestCase]
+name = Panels Everywhere: Backdrop Layout coexistence
+description = Route handler, fallback to Layout, admin and Layout pages, settings form, choosing a template.
+group = Panels Everywhere
+file = PanelsEverywhereBackdropTestCase.test

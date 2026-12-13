@@ -1,0 +1,11 @@
+{
+    "_config_name": "panels_everywhere.settings",
+    "site_template_enabled": false,
+    "provide_sample": false,
+    "site_template_per_theme": false,
+    "site_template_enabled_admin": false,
+    "override_theme": {},
+    "head_title_include_name": true,
+    "head_title_include_slogan": true,
+    "head_title_separator": " | "
+}

@@ -1,0 +1,409 @@
+<?php
+
+/**
+ * @file panels_everywhere.module
+ *
+ * This module overrides the page theme to allow Panels to be used on all pages.
+ */
+
+// ---------------------------------------------------------------------------
+// Core hooks
+
+/**
+ * Implement hook_menu().
+ */
+function panels_everywhere_menu() {
+  $items = array();
+
+  $items['admin/structure/panels/settings/everywhere'] = array(
+    'title' => 'Everywhere',
+    'file' => 'panels_everywhere.admin.inc',
+    'page callback' => 'backdrop_get_form',
+    'access arguments' => array('administer page manager'),
+    'page arguments' => array('panels_everywhere_settings_page'),
+    'type' => MENU_LOCAL_TASK,
+  );
+  if (config_get('panels_everywhere.settings', 'site_template_enabled')) {
+    $items['admin/structure/pages/site_template'] = array(
+      'title' => 'Edit site template',
+      'page callback' => 'panels_everywhere_edit_site_template',
+      'type' => MENU_LOCAL_TASK,
+      'access arguments' => array('use page manager'),
+    );
+  }
+
+  return $items;
+}
+
+/**
+ * Implements hook_config_info().
+ */
+function panels_everywhere_config_info() {
+  $prefixes['panels_everywhere.settings'] = array(
+    'label' => t('Panels Everywhere settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Implement hook_theme()
+ */
+function panels_everywhere_theme() {
+  $theme = array();
+  $path = backdrop_get_path('module', 'panels_everywhere') . '/theme';
+  $base = array(
+    'file' => 'theme.inc',
+    'path' => $path,
+  );
+  $theme['pane_header'] = array(
+    'variables' => array(),
+    'template' => 'pane-header',
+  ) + $base;
+  $theme['pane_messages'] = array(
+    'variables' => array(),
+    'template' => 'pane-messages',
+  ) + $base;
+  $theme['pane_navigation'] = array(
+    'variables' => array(),
+    'template' => 'pane-navigation',
+  ) + $base;
+  $theme['head_title'] = array(
+    'variables' => array(),
+  ) + $base;
+
+  // Our alternative to theme('page').
+  $theme['panels_everywhere_page'] = array(
+    'render element' => 'page',
+  ) + $base;
+
+  return $theme;
+}
+
+/**
+ * Menu route handler: wraps the page in the site template.
+ *
+ * Backdrop port: D7 Panels Everywhere replaced theme('page') from
+ * hook_page_build(). In Backdrop the page content is wrapped by Layout's
+ * route handler (layout_route_handler()), and theme('page') is only the HTML
+ * document. This handler is set as system.core:menu_route_handler when the
+ * module is enabled. It runs the page callback itself; if a site template
+ * variant is selected, its output takes the place of the Layout, otherwise the
+ * already built content is handed to Layout, so nothing is built twice.
+ */
+function panels_everywhere_route_handler($router_item) {
+  $layout_handler = function_exists('layout_route_handler') ? 'layout_route_handler' : 'menu_default_route_handler';
+
+  // Same exceptions as layout_route_handler(): non-HTML responses and pages
+  // that asked for no layout.
+  if (!backdrop_is_html() || !empty($router_item['delivery_callback']) || $router_item['page_callback'] === 'layout_page_callback' || (function_exists('layout_suppress') && layout_suppress()) || !panels_everywhere_should_override()) {
+    return $layout_handler($router_item);
+  }
+
+  $content = menu_default_route_handler($router_item);
+
+  // Not found / access denied: backdrop_deliver_html_page() runs the 403/404
+  // page through this handler again.
+  if (is_int($content) || (function_exists('layout_suppress') && layout_suppress())) {
+    return $content;
+  }
+
+  $handler = panels_everywhere_select_handler();
+  if ($handler) {
+    $page = array(
+      'content' => is_array($content) ? $content : array('#markup' => $content),
+      '#handler' => $handler,
+    );
+    return theme('panels_everywhere_page', array('page' => $page));
+  }
+
+  // No variant applies: let Layout render the page, giving it the content we
+  // already have instead of calling the page callback a second time.
+  if ($layout_handler == 'layout_route_handler') {
+    panels_everywhere_page_content($content);
+    $router_item['page_callback'] = 'panels_everywhere_page_content';
+    $router_item['page_arguments'] = array();
+    $router_item['include_file'] = '';
+    menu_set_item(NULL, $router_item);
+    return layout_route_handler($router_item);
+  }
+  return $content;
+}
+
+/**
+ * Stores, or returns as a page callback, the page content already built.
+ */
+function panels_everywhere_page_content($content = NULL) {
+  $stored = &backdrop_static(__FUNCTION__);
+  if (isset($content)) {
+    $stored = $content;
+  }
+  return $stored;
+}
+
+/**
+ * Selects the site template variant (task handler) for the current page.
+ *
+ * @return object|false
+ *   The page manager task handler, or FALSE when none applies.
+ */
+function panels_everywhere_select_handler() {
+  ctools_include('context');
+  ctools_include('context-task-handler');
+
+  $task = page_manager_get_task('site_template');
+  if (!$task) {
+    return FALSE;
+  }
+
+  // Test to see if something has specified that we use a specific template on
+  // this page.
+  if ($handler_name = panels_everywhere_get_site_template()) {
+    // '-1' is "No template" (see panels_everywhere_variant_template()).
+    if ($handler_name == '-1') {
+      return FALSE;
+    }
+    $handler = page_manager_load_task_handler($task, '', $handler_name);
+  }
+
+  // If not, ask.
+  if (empty($handler)) {
+    $handlers = page_manager_load_sorted_handlers($task, '', TRUE);
+
+    // If there are no handlers, don't bother.
+    if (!$handlers) {
+      return FALSE;
+    }
+
+    // Normally the args contain the page content, but since this is just
+    // choosing the handler not actually rendering it, we'll leave that blank
+    // and let the page content be added later.
+    $args = array('');
+    $contexts = ctools_context_handler_get_task_contexts($task, '', $args);
+
+    $handler_name = ctools_context_handler_get_render_handler($task, '', $handlers, $contexts, $args);
+    if ($handler_name) {
+      $handler = $handlers[$handler_name];
+    }
+  }
+
+  return empty($handler) ? FALSE : $handler;
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for panels_panel_context_edit_settings
+ * to stop the IPE being offered as a render pipeline for the Panels Everywhere
+ * site template.
+ */
+function panels_everywhere_form_panels_panel_context_edit_settings_alter(&$form, &$form_state, $form_id) {
+  if (isset($form_state['task_name']) && $form_state['task_name'] == 'site_template') {
+    if (isset($form['conf']['pipeline']['#options']['ipe'])) {
+      unset($form['conf']['pipeline']['#options']['ipe']);
+      backdrop_set_message(t('The In-Place Editor may not be used with the Site Template.'), 'status', FALSE);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Core hooks
+
+/**
+ * Implement hook_ctools_plugin_directory()
+ */
+function panels_everywhere_ctools_plugin_directory($module, $plugin) {
+  if ($module == 'page_manager' || $module == 'ctools') {
+    return 'plugins/' . $plugin;
+  }
+}
+
+/**
+ * Implement hook_ctools_plugin_api().
+ *
+ * We use this for our default 'sample' task handler for the site template.
+ */
+function panels_everywhere_ctools_plugin_api($module, $api) {
+  if (config_get('panels_everywhere.settings', 'provide_sample') && $module == 'page_manager' && $api == 'pages_default') {
+    return array('version' => 1);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// General API
+
+/**
+ * Determine if Panels Everywhere should override the page.
+ */
+function panels_everywhere_should_override() {
+  // Is our site template even enabled?
+  if (!config_get('panels_everywhere.settings', 'site_template_enabled')) {
+    return FALSE;
+  }
+
+  // Protect the main editing template from possible destruction.
+  if (strpos((string) $_GET['q'], 'admin/structure/pages/nojs/operation/site_template') === 0) {
+    return FALSE;
+  }
+
+  // The theme system might not yet be initialized. We need $theme.
+  backdrop_theme_initialize();
+  global $theme;
+
+  if (!config_get('panels_everywhere.settings', 'site_template_per_theme')) {
+    // If we've not selected to override 'per theme' check to see if we should
+    // override based on the admin theme.
+    if (!config_get('panels_everywhere.settings', 'site_template_enabled_admin')) {
+      $admin_theme = config_get('system.core', 'admin_theme');
+      // Check that the admin theme is not the same as the default theme, which
+      // is functionally equivalent with not having an admin theme set at all.
+      $default_theme = config_get('system.core', 'theme_default');
+      if ($admin_theme && (!$default_theme || $default_theme != $admin_theme) && $admin_theme == $theme) {
+        return FALSE;
+      }
+    }
+
+    return TRUE;
+  }
+
+  $themes = config_get('panels_everywhere.settings', 'override_theme');
+  return !empty($themes[$theme]);
+}
+
+/**
+ * Manually set the template to use.
+ *
+ * This can be used to force the page to use the specified template rather than
+ * going through the access rules.
+ *
+ * @param $handler
+ *   The name of the task handler to use.
+ */
+function panels_everywhere_set_site_template($handler) {
+  $store = &backdrop_static('panels_everywhere_site_template');
+  $store = $handler;
+}
+
+/**
+ * Get the site template to be used.
+ *
+ * If the site template has been manually set via
+ * panels_everywhere_set_site_template(), this function will return what it was
+ * set to.
+ */
+function panels_everywhere_get_site_template() {
+  return backdrop_static('panels_everywhere_site_template');
+}
+
+/**
+ * Callback to edit our site template.
+ *
+ * This is just a pass-through that allows us to add a special tab to make it
+ * easier to edit the site template.
+ */
+function panels_everywhere_edit_site_template() {
+  ctools_include('context');
+  ctools_include('page_manager.admin', 'page_manager', '');
+  return page_manager_edit_page(page_manager_get_page_cache('site_template'));
+}
+
+/**
+ * Get a list of variants on the site template that can be used to select.
+ */
+function panels_everywhere_get_site_templates() {
+  $task = page_manager_get_task('site_template');
+  $handlers = page_manager_load_sorted_handlers($task, '');
+
+  $templates = array();
+  foreach ($handlers as $id => $handler) {
+    $plugin = page_manager_get_task_handler($handler->handler);
+    $templates[$id] = page_manager_get_handler_title($plugin, $handler, $task, '');
+  }
+
+  return $templates;
+}
+
+// ---------------------------------------------------------------------------
+// Page Manager support
+//
+// We use this to add an item to the page manager edit so that managed pages
+// can easily set which template they will use.
+
+/**
+ * Alter the panel context settings form
+ */
+function panels_everywhere_page_manager_variant_operations_alter(&$operations, $handler) {
+  // Do not add this to variants on the site template, as templates cannot
+  // select templates.
+  if ($handler->task == 'site_template') {
+    return;
+  }
+
+  // Use this obnoxious construct to safely insert our item.
+  reset($operations['children']);
+  $new = array();
+  foreach ($operations['children'] as $key => $value) {
+    $new[$key] = $value;
+    if ($key == 'summary') {
+      $new['panels_everywhere'] = array(
+        'title' => t('Template'),
+        'description' => t('Choose which site template to use for this page.'),
+        'form' => 'panels_everywhere_variant_template',
+      );
+    }
+  }
+  $operations['children'] = $new;
+}
+
+/**
+ * Handle the form to add a template setting to any variant.
+ */
+function panels_everywhere_variant_template($form, &$form_state) {
+  $handler = $form_state['handler'];
+  $templates = panels_everywhere_get_site_templates();
+
+  $defaults = array(
+    '' => t('- Let the system choose -'),
+    '-1' => t('- No template -'),
+  );
+
+  // We can use simple array addition because the default values are not valid
+  // so no worries about collisions.
+
+  $options = $defaults + $templates;
+  if (empty($handler->conf['panels_everywhere_site_template'])) {
+    $handler->conf['panels_everywhere_site_template'] = '';
+  }
+
+  $form['panels_everywhere_site_template'] = array(
+    '#type' => 'select',
+    '#title' => t('Site template'),
+    '#default_value' => $handler->conf['panels_everywhere_site_template'],
+    '#options' => $options,
+  );
+
+  return $form;
+}
+
+/**
+ * Store the template for this page, if we have one.
+ */
+function panels_everywhere_variant_template_submit(&$form, &$form_state) {
+  $form_state['handler']->conf['panels_everywhere_site_template'] = $form_state['values']['panels_everywhere_site_template'];
+}
+
+/**
+ * Implement hook_ctools_render_alter()
+ *
+ * When a Page Manager page is rendered, set the selected site template if it
+ * has been chosen.
+ */
+function panels_everywhere_ctools_render_alter(&$info, &$page, &$context) {
+  if ($context['task']['name'] == 'site_template') {
+    // Make sure the handler actually used is available later on.
+    $info['handler'] = $context['handler'];
+    return;
+  }
+
+  if (!empty($context['handler']->conf['panels_everywhere_site_template'])) {
+    panels_everywhere_set_site_template($context['handler']->conf['panels_everywhere_site_template']);
+  }
+}

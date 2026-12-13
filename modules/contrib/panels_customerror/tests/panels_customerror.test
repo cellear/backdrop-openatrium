@@ -1,0 +1,91 @@
+<?php
+/**
+ * @file
+ * Tests for Panels Customerror (Backdrop port; D7 7.x-1.0 had no tests).
+ */
+
+/**
+ * Checks the error pages, alone and inside the Panels Everywhere template.
+ */
+class PanelsCustomerrorTestCase extends BackdropWebTestCase {
+
+  protected $profile = 'testing';
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp() {
+    parent::setUp(array('panels_customerror', 'user'));
+  }
+
+  /**
+   * The module points site_403/site_404 at its pages, and undoes it.
+   */
+  public function testSettings() {
+    $this->assertEqual(config_get('system.core', 'site_403'), 'access-denied');
+    $this->assertEqual(config_get('system.core', 'site_404'), 'page-not-found');
+
+    ctools_include('export');
+    $pages = ctools_export_load_object('page_manager_pages', 'all');
+    $this->assertTrue(isset($pages['panels_customerror_403']), 'The 403 page exists.');
+    $this->assertTrue(isset($pages['panels_customerror_404']), 'The 404 page exists.');
+
+    module_disable(array('panels_customerror'));
+    backdrop_uninstall_modules(array('panels_customerror'));
+    $this->assertEqual(config_get('system.core', 'site_403'), '', 'site_403 reset on uninstall.');
+    $this->assertEqual(config_get('system.core', 'site_404'), '', 'site_404 reset on uninstall.');
+  }
+
+  /**
+   * A missing page shows the 404 panel with the requested path.
+   */
+  public function testNotFound() {
+    $this->backdropGet('panels-customerror-missing-page');
+    $this->assertResponse(404);
+    $this->assertText('Page not found');
+    $this->assertText('could not be found.');
+    $this->assertRaw('panels-customerror-missing-page');
+    $this->assertRaw('panel-display panel-1col');
+  }
+
+  /**
+   * A forbidden page shows the 403 panel with the user login block.
+   */
+  public function testAccessDenied() {
+    $this->backdropGet('admin/config');
+    $this->assertResponse(403);
+    $this->assertText('Access Denied');
+    $this->assertText('You are not authorized to access this page.');
+    $this->assertFieldByName('name', '', 'The login form is on the page.');
+    $this->assertRaw('panel-2col');
+
+    // Logging in from the 403 page works.
+    $account = $this->backdropCreateUser(array('access administration pages'));
+    $edit = array('name' => $account->name, 'pass' => $account->pass_raw);
+    $this->backdropPost(NULL, $edit, t('Log in'));
+    $this->assertNoText('You are not authorized to access this page.');
+  }
+
+  /**
+   * The error pages are wrapped in the Panels Everywhere site template.
+   */
+  public function testWithPanelsEverywhere() {
+    module_enable(array('panels_everywhere'));
+    $config = config('panels_everywhere.settings');
+    $config->set('site_template_enabled', TRUE);
+    $config->set('provide_sample', TRUE);
+    $config->save();
+    backdrop_flush_all_caches();
+
+    $this->backdropGet('panels-customerror-missing-page');
+    $this->assertResponse(404);
+    $this->assertText('could not be found.');
+    $this->assertRaw('id="page-wrapper"', 'The 404 page uses the site template.');
+
+    $this->backdropGet('admin/config');
+    $this->assertResponse(403);
+    $this->assertText('You are not authorized to access this page.');
+    $this->assertRaw('id="page-wrapper"', 'The 403 page uses the site template.');
+  }
+
+}
