@@ -244,3 +244,23 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   config. For list styles use CKEditor's ListProperties with
   `styles: {useAttribute: true}` (stores `<ol type="a">`) via
   hook_ckeditor5_config_alter().
+- 2026-12-13 (oa_sections): Backdrop's `node_access_acquire_grants()` ignores
+  grant `priority` (D7 kept only the highest-priority grants). Modules that
+  relied on a priority-1 grant to override og_access need a
+  `hook_node_access_records_alter()` that drops lower-priority grants, run
+  last via `hook_module_implements_alter()` (og_subgroups' alter adds
+  og_access grants). oa_core does this.
+- 2026-12-13 (oa_teams): Field instances for OG audience fields installed
+  from config leave Entity Plus's property info cache stale; the first save
+  of that bundle fails with "Unknown data property
+  og_group_ref__og_membership". Call `entity_property_info_cache_clear()` in
+  the module's hook_install().
+- 2026-12-13 (oa_sections): Backdrop's save_draft shows "Publish" only if
+  `node_access('update')` passes for the node being created, and only on
+  types with `settings.draft_enabled` (its install sets that just for types
+  that exist then). OG can't see an unsaved node's groups; oa_core's
+  hook_node_access() checks its audience field instead. Behat features that
+  "press Publish" depend on both.
+- 2026-12-13 (oa_teams): A form that keeps a node from a Panels context and
+  `node_save()`s it may drop the node's og_group_ref (the team left its
+  space). Reload with `node_load($nid, NULL, TRUE)` before saving.
