@@ -259,3 +259,7 @@ dependencies[] = oa_markdown
 dependencies[] = oa_subspaces
 dependencies[] = clone
 dependencies[] = oa_clone
+
+; P3 task 8: work tracker (needs oa_clone for "Copy for multiple").
+dependencies[] = comment_alter
+dependencies[] = oa_worktracker

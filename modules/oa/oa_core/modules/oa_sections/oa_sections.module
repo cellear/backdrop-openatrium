@@ -164,7 +164,9 @@ function oa_sections_query_entityreference_alter($query) {
     }
     // Don't want to show all sections ever, so zero it out.
     else {
-      $query->condition('1', '0', '=');
+      // Backdrop quotes condition() field names; Drupal 7 used
+      // condition('1', '0', '=').
+      $query->where('1 = 0');
     }
   }
 }

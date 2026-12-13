@@ -595,7 +595,8 @@ class views_content_plugin_display_panel_pane extends views_plugin_display {
 
     if ($allow['exposed_form'] && !empty($conf['exposed'])) {
       foreach ($conf['exposed'] as $filter_name => $filter_value) {
-        if (!is_array($filter_value)) {
+        // PHP 8.1+: skip NULL values (deprecated in preg_match_all()/strtr()).
+        if (!is_array($filter_value) && $filter_value !== NULL) {
           $conf['exposed'][$filter_name] = ctools_context_keyword_substitute($filter_value, array(), $contexts);
         }
       }

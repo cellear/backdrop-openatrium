@@ -1,0 +1,28 @@
+{
+    "_config_name": "field_group.field_group.node.oa_worktracker_task.default.group_oa_worktracker_task_info",
+    "identifier": "group_oa_worktracker_task_info|node|oa_worktracker_task|default",
+    "group_name": "group_oa_worktracker_task_info",
+    "entity_type": "node",
+    "bundle": "oa_worktracker_task",
+    "mode": "default",
+    "parent_name": "",
+    "label": "Task information",
+    "weight": "0",
+    "children": [
+        "field_oa_worktracker_assigned_to",
+        "field_oa_worktracker_priority",
+        "field_oa_worktracker_task_status",
+        "field_oa_worktracker_task_type",
+        "oa_section_ref",
+        "oa_worktracker_submitted"
+    ],
+    "format_type": "fieldset",
+    "format_settings": {
+        "label": "Task information",
+        "instance_settings": {
+            "classes": "group-oa-worktracker-task-info group-oa-worktracker-task-info-display field-group-fieldset",
+            "description": ""
+        },
+        "formatter": "open"
+    }
+}

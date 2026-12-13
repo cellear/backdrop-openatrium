@@ -1,0 +1,70 @@
+{
+    "_config_name": "field.instance.node.oa_worktracker_task.og_group_ref",
+    "bundle": "oa_worktracker_task",
+    "default_value": null,
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 3
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "og_group_ref",
+    "label": "Groups audience",
+    "required": 0,
+    "settings": {
+        "behaviors": {
+            "og_widget": {
+                "admin": {
+                    "widget_settings": {
+                        "select2widgetajax": {
+                            "match_operator": "CONTAINS",
+                            "min_char": 1,
+                            "view_mode": "teaser",
+                            "width": "100%"
+                        }
+                    },
+                    "widget_type": "select2widgetajax"
+                },
+                "default": {
+                    "widget_settings": {
+                        "select2widgetajax": {
+                            "match_operator": "CONTAINS",
+                            "min_char": 1,
+                            "view_mode": "teaser",
+                            "width": "100%"
+                        }
+                    },
+                    "widget_type": "select2widgetajax"
+                },
+                "status": true
+            }
+        },
+        "user_register_form": false,
+        "comment_alter": 0
+    },
+    "widget": {
+        "active": 0,
+        "module": "og",
+        "settings": [],
+        "type": "og_complex",
+        "weight": 5
+    },
+    "default_value_function": null
+}

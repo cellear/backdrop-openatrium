@@ -1,0 +1,46 @@
+{
+    "_config_name": "field.bundle.comment.comment_node_oa_worktracker_task",
+    "bundle": "comment_node_oa_worktracker_task",
+    "entity_type": "comment",
+    "view_modes": {
+        "full": {
+            "custom_settings": false
+        },
+        "diff_standard": {
+            "custom_settings": false
+        },
+        "token": {
+            "custom_settings": false
+        }
+    },
+    "extra_fields": {
+        "form": {
+            "field_oa_worktracker_assigned_to": {
+                "weight": "6"
+            },
+            "field_oa_worktracker_task_status": {
+                "weight": "7"
+            },
+            "field_oa_worktracker_priority": {
+                "weight": "8"
+            },
+            "field_oa_worktracker_task_type": {
+                "weight": "9"
+            },
+            "oa_section_ref": {
+                "weight": "5"
+            },
+            "field_oa_media": {
+                "weight": "2"
+            }
+        },
+        "display": {
+            "comment_alter": {
+                "default": {
+                    "weight": "0",
+                    "visible": true
+                }
+            }
+        }
+    }
+}

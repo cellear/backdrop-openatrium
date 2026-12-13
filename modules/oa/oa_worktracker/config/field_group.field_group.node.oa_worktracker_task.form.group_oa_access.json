@@ -1,0 +1,24 @@
+{
+    "_config_name": "field_group.field_group.node.oa_worktracker_task.form.group_oa_access",
+    "identifier": "group_oa_access|node|oa_worktracker_task|form",
+    "group_name": "group_oa_access",
+    "entity_type": "node",
+    "bundle": "oa_worktracker_task",
+    "mode": "form",
+    "parent_name": "",
+    "label": "Access",
+    "weight": "6",
+    "children": [
+        "og_group_ref"
+    ],
+    "format_type": "fieldset",
+    "format_settings": {
+        "label": "Access",
+        "instance_settings": {
+            "required_fields": 1,
+            "classes": "group-oa-access field-group-fieldset",
+            "description": ""
+        },
+        "formatter": "collapsed"
+    }
+}

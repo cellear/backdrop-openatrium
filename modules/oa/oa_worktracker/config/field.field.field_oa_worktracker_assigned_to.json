@@ -1,0 +1,29 @@
+{
+    "_config_name": "field.field.field_oa_worktracker_assigned_to",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "field_oa_worktracker_assigned_to",
+    "locked": 0,
+    "module": "entityreference",
+    "settings": {
+        "handler": "oa_worktracker_assigned",
+        "handler_settings": {
+            "behaviors": {
+                "views-select-list": {
+                    "status": 0
+                }
+            }
+        },
+        "target_type": "user"
+    },
+    "translatable": 0,
+    "type": "entityreference",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

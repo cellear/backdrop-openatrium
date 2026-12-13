@@ -323,6 +323,32 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   node types may not reach `hook_node_type_insert()`), and idempotently.
 - 2026-12-13 (command_buttons): core link instances need
   `settings.attributes.configurable_class` or link.module warns on every form.
+- 2026-12-13 (oa_worktracker): OG loads group content *during*
+  `field_attach_insert()` (og_check_field_cardinality() on the
+  cardinality-1 og_group_ref), so Backdrop's persistent node cache stores
+  the node without the fields inserted after og_group_ref; the next request
+  shows a Task with no status/priority. oa_core now resets the node cache in
+  hook_node_insert() for all group content.
+- 2026-12-13 (oa_worktracker): `$query->alterMetaData` is protected on
+  Backdrop (use `getMetaData()`), and `$query->condition('1', '0')` is quoted
+  as a column `1`; use `$query->where('1 = 0')`. Both were in oa_sections'
+  entityreference query alter.
+- 2026-12-13 (oa_worktracker): options_element is Backdrop core since 1.12
+  (`options` module, `#type => 'options'`); the vendored contrib copy fatals
+  ("Cannot redeclare form_options_expand()"). Depend on `options`.
+- 2026-12-13 (oa_worktracker): node types installed from config don't create
+  comment's `comment_body` field base, so a shipped
+  `field.instance.comment.comment_node_X.comment_body` is ignored. Call
+  `_comment_body_field_create()` in hook_install() if the field is missing.
+- 2026-12-13 (oa_worktracker): D7 Entity API's "Rendered entity" CTools pane
+  (`entity_view`) has no Backdrop home; oa_worktracker carries a port
+  (`plugins/content_types/entity_view.inc`, core `entity_view()`).
+- 2026-12-13 (oa_worktracker): `variable_get_value()` (og_variables shim) only
+  sees an OG context applied in hook_init(); node/add pages have none. Read
+  per-space values with `og_variables_get($name, NULL, oa_core_get_space_context())`.
+- 2026-12-13 (oa_worktracker): list fields with an `allowed_values_function`
+  are cached per field for the request by `list_allowed_values()`; per-space
+  values need the callback to set `$cacheable = FALSE`.
 - 2026-12-13 (oa_archive): a saved flag config wins over
   `hook_flag_default_flags_alter()`, so a module that changes another
   module's default flag (D7 Features Override) must also rewrite

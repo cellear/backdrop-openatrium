@@ -1,0 +1,51 @@
+{
+    "_config_name": "field.instance.node.oa_worktracker_task.field_oa_worktracker_task_status",
+    "bundle": "oa_worktracker_task",
+    "default_value": [
+        {
+            "value": "open"
+        }
+    ],
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "inline",
+            "module": "list",
+            "settings": [],
+            "type": "list_default",
+            "weight": 10
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "field_oa_worktracker_task_status",
+    "label": "Status",
+    "required": 1,
+    "settings": {
+        "user_register_form": false,
+        "comment_alter": 1
+    },
+    "widget": {
+        "active": 1,
+        "module": "options",
+        "settings": {
+            "apply_chosen": 0,
+            "use_select2": false
+        },
+        "type": "options_select",
+        "weight": 9
+    },
+    "default_value_function": null
+}
