@@ -19,7 +19,7 @@ $plugin = array(
 function oa_toolbar_oa_space_nav_render($subtype, $conf, $panel_args) {
   global $user;
 
-  $vars['oa_toolbar_btn_class'] = variable_get('oa_toolbar_style', 0) ? '' : 'btn-inverse';
+  $vars['oa_toolbar_btn_class'] = oa_toolbar_setting('oa_toolbar_style', 0) ? '' : 'btn-inverse';
 
   // Separators
   $vars['oa_toolbar_separator'] = t('&gt;');
@@ -30,7 +30,7 @@ function oa_toolbar_oa_space_nav_render($subtype, $conf, $panel_args) {
   $space_id = oa_core_get_space_context();
   $node = menu_get_object();
   oa_core_add_node_class($node);
-  $front_panel = drupal_is_front_page() && !(isset($node) && ($node->type == OA_SPACE_TYPE));
+  $front_panel = backdrop_is_front_page() && !(isset($node) && ($node->type == OA_SPACE_TYPE));
 
   if ($front_panel) {
     $space_id = 0;  // reset breadcrumbs on home page

@@ -23,7 +23,7 @@ $plugin = array(
 function oa_toolbar_oa_recent_render($subtype, $conf, $panel_args) {
   global $user;
 
-  $vars['oa_toolbar_btn_class'] = variable_get('oa_toolbar_style', 0) ? '' : 'btn-inverse';
+  $vars['oa_toolbar_btn_class'] = oa_toolbar_setting('oa_toolbar_style', 0) ? '' : 'btn-inverse';
   $vars['home_url'] = url('<front>', array('absolute' => TRUE));
   $vars['icon'] = !empty($conf['icon']) ? $conf['icon'] : 'fa fa-bars';
   $vars['icon_title'] = !empty($conf['icon_title']) ? $conf['icon_title'] : '';
@@ -43,7 +43,7 @@ function oa_toolbar_oa_recent_render($subtype, $conf, $panel_args) {
   $spaces = NULL;
   $sort_field = 'title';
   if ($user->uid) {
-    if (variable_get('oa_toolbar_recent', 1) == 1) {
+    if (oa_toolbar_setting('oa_toolbar_recent', 1) == 1) {
       // First get recent history.  This cannot be cached, so limit to 10
       $limit = 10;
       $spaces = array_map(
@@ -72,7 +72,7 @@ function oa_toolbar_oa_recent_render($subtype, $conf, $panel_args) {
   if (empty($spaces)) {
     // og_get_entity_groups doesn't return anything for anonymous users
     // so return list of all public spaces
-    $only_top = (variable_get('oa_toolbar_toplevel', 1) == 1);
+    $only_top = (oa_toolbar_setting('oa_toolbar_toplevel', 1) == 1);
     $spaces = oa_core_get_public_spaces(array(OA_SPACE_TYPE => OA_SPACE_TYPE), NODE_PUBLISHED, FALSE, TRUE, $only_top);
     $menu_title = t('Public Spaces');
   }
@@ -112,7 +112,7 @@ function oa_toolbar_oa_recent_render($subtype, $conf, $panel_args) {
     }
     if (!empty($items['links'])) {
       // include css
-      drupal_add_css(drupal_get_path('module', 'oa_favorites') . '/oa_favorites.css');
+      backdrop_add_css(backdrop_get_path('module', 'oa_favorites') . '/oa_favorites.css');
       $vars['spaces_favorite'] = theme('item_list', array(
         'items' => $items['links'],
         'title' => t('Favorite Spaces'),
@@ -120,7 +120,7 @@ function oa_toolbar_oa_recent_render($subtype, $conf, $panel_args) {
       ));
       $vars['title'] = t('Favorites');
       $vars['favorite_class'] = $classes;
-      $vars['favorite_class'] .= variable_get('oa_toolbar_style', 0) ? '' : ' btn-inverse';
+      $vars['favorite_class'] .= oa_toolbar_setting('oa_toolbar_style', 0) ? '' : ' btn-inverse';
     }
   }
 

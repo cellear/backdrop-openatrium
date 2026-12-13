@@ -668,7 +668,9 @@ function oa_core_visibility_data($node) {
     }
 
     $space_reference_field = field_get_items('node', $section_node, OA_SPACE_FIELD);
-    $space_node = node_load($space_reference_field[0]['target_id']);
+    // Backdrop port: nodes outside a space have no reference (PHP 8 warns on
+    // the D7 code's array offset of FALSE).
+    $space_node = !empty($space_reference_field[0]['target_id']) ? node_load($space_reference_field[0]['target_id']) : NULL;
 
     if (empty($space_node)) {
       $data['public'] = TRUE;

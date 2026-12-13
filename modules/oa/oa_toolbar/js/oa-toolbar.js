@@ -27,7 +27,7 @@ if( document.documentElement.className.indexOf("js") === -1 ) {
     };
   }
 
-  Drupal.behaviors.oaDashboard = {
+  Backdrop.behaviors.oaDashboard = {
     attach: function(context, settings) {
       // Remove Radix dropdown on hover.
 

@@ -24,7 +24,7 @@
       <div class="dropdown-menu dropdown-menu-right" role="menu" aria-labelledby="section-dropdown">
         <?php
         // Sort the links by 'weight' before rendering them.
-        uasort($links['#links'], 'drupal_sort_weight');
+        backdrop_sort($links['#links'], array('weight' => SORT_NUMERIC));
         print render($links);
         ?>
         <?php print $other_links; ?>

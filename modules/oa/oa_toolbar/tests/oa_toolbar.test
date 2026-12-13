@@ -1,0 +1,276 @@
+<?php
+
+/**
+ * @file
+ * Backdrop port: tests for oa_toolbar, oa_contextual_tabs and contextual_tabs.
+ *
+ * Drupal 7 shipped no tests for these apps. These cover the toolbar chrome
+ * that the acceptance features use: dashboard.feature (my spaces on "user",
+ * "Edit profile"), membership.feature (a member sees the space on "user"),
+ * river.feature (the "Activity" link on "user"), plus the space switcher,
+ * Recent Spaces, space menu and the contextual tab buttons.
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+/**
+ * Tests the Open Atrium toolbar and contextual tabs.
+ */
+class OaToolbarWebTestCase extends oa_coreBaseWebTest {
+  // Also set in the base class; repeated so scripts/test-site.sh runs this
+  // class on the openatrium test site.
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Open Atrium toolbar and contextual tabs',
+      'description' => 'Toolbar mini panels in the site template: Recent Spaces, user badge, space navigation and menu, space config menu; contextual tab buttons.',
+      'group' => 'OA',
+    );
+  }
+
+  /**
+   * Creates a space owned by user 1.
+   */
+  protected function createSpace($title, $private = TRUE) {
+    return $this->createOaSpace(array(
+      'title' => $title,
+      'uid' => 1,
+      'group_group' => array(LANGUAGE_NONE => array(array('value' => 1))),
+      'group_access' => array(LANGUAGE_NONE => array(array('value' => $private ? 1 : 0))),
+      // Comments closed: CTools' comment form pane (in the space Panelizer
+      // default) builds the form with a stdClass comment, which Backdrop's
+      // comment_form() warns about (a Panopoly CTools port issue).
+      'comment' => COMMENT_NODE_CLOSED,
+    ));
+  }
+
+  /**
+   * Adds a user to a space.
+   */
+  protected function addMember($space, $account) {
+    og_group('node', $space->nid, array('entity' => $account, 'field_name' => 'og_user_node'));
+  }
+
+  /**
+   * Returns the links of the Recent Spaces menu (oa_recent pane).
+   */
+  protected function recentSpaces() {
+    $titles = array();
+    foreach ($this->xpath('//ul[contains(@class, "oa-recent")]//ul[@id="oa-space-menu"]//a') as $link) {
+      $titles[] = trim((string) $link);
+    }
+    return $titles;
+  }
+
+  /**
+   * The toolbar mini panels replace the site template's stand-in header.
+   */
+  function testToolbarInSiteTemplate() {
+    $this->assertTrue(panels_mini_load('oa_toolbar_panel'), 'oa_toolbar_panel mini panel exists.');
+    $this->assertTrue(panels_mini_load('oa_toolbar_modern_panel'), 'oa_toolbar_modern_panel mini panel exists.');
+    $this->assertTrue(panels_mini_load('oa_admin_minipanel'), 'oa_admin_minipanel mini panel exists.');
+    $this->assertTrue(panels_mini_load('oa_edit_minipanel'), 'oa_edit_minipanel mini panel exists.');
+
+    $this->backdropGet('');
+    $this->assertResponse(200);
+    $this->assertRaw('pane-oa-toolbar-modern-panel', 'The modern toolbar mini panel is in the header.');
+    $this->assertNoRaw('pane-oa-site-header', 'The site header stand-in is gone.');
+    // Anonymous: the user badge is a login button.
+    $this->assertRaw('id="oa-user-badge"');
+    $this->assertLinkByHref('user/login');
+  }
+
+  /**
+   * dashboard.feature: "user" lists my spaces only; I can edit my profile.
+   */
+  function testDashboard() {
+    $mine = $this->createSpace('My Workspace');
+    $this->createSpace('Not Mine');
+    $account = $this->backdropCreateUser();
+    $this->addMember($mine, $account);
+
+    $this->backdropLogin($account);
+    $this->backdropGet('user');
+    $this->assertResponse(200);
+    $this->assertText($account->name);
+    $this->assertText('My Workspace');
+    $this->assertNoText('Not Mine');
+    $this->assertEqual($this->recentSpaces(), array('My Workspace', 'All Spaces...'), 'Recent Spaces lists my space and the All Spaces link.');
+
+    // The user badge.
+    $badge = $this->xpath('//div[@id="oa-user-badge"]//a');
+    $links = array();
+    foreach ($badge as $link) {
+      $links[trim((string) $link)] = (string) $link['href'];
+    }
+    $this->assertEqual($links['Dashboard'], url('user/' . $account->uid . '/view'), 'Badge links to the dashboard.');
+    $this->assertEqual($links['Edit profile'], url('user/' . $account->uid . '/edit'), 'Badge links to the profile form.');
+    $this->assertEqual($links['Log out'], url('user/logout'), 'Badge links to log out.');
+    $this->assertEqual($links['Activity'], url('user/' . $account->uid . '/activity'), 'Badge links to the activity page.');
+    $this->assertFalse(isset($links['Bookmarks']) || in_array(url('user/' . $account->uid . '/bookmarks'), $links), 'Pages of apps that are not enabled are not listed.');
+
+    // The Edit tab is extracted as the "Edit profile" button. (The bottom
+    // tray is rendered twice by oa_responsive_regions: desktop and mobile.)
+    $button = $this->xpath('//ul[@id="contextual-tabs"]//a[@title="Edit profile"]');
+    $this->assertTrue(!empty($button), 'Contextual tabs have an "Edit profile" button.');
+    $this->assertEqual((string) $button[0]['href'], url('user/' . $account->uid . '/edit'));
+
+    $this->clickLink('Edit profile');
+    $this->assertResponse(200);
+    $this->assertUrl('user/' . $account->uid . '/edit');
+    $this->assertText('E-mail address');
+  }
+
+  /**
+   * membership.feature: a member sees the space on "user".
+   */
+  function testMemberSeesSpace() {
+    $club = $this->createSpace('Club House', FALSE);
+    $this->createSpace('Other Public', FALSE);
+    $account = $this->backdropCreateUser();
+
+    $this->backdropLogin($account);
+    $this->backdropGet('user');
+    // Not a member of any space: public spaces are listed.
+    $this->assertEqual($this->recentSpaces(), array('Club House', 'Other Public', 'All Spaces...'), 'A user with no spaces sees the public spaces.');
+    $this->assertText('Public Spaces');
+
+    $this->addMember($club, $account);
+    $this->backdropGet('user');
+    $this->assertText('Club House');
+    $this->assertText('Recent Spaces');
+    $this->assertEqual($this->recentSpaces(), array('Club House', 'All Spaces...'), 'A member sees the space under Recent Spaces.');
+  }
+
+  /**
+   * river.feature: "Activity" on "user" opens the user's activity page.
+   */
+  function testActivityLink() {
+    $account = $this->backdropCreateUser();
+    $this->backdropLogin($account);
+    $this->backdropGet('user');
+    $this->clickLink('Activity');
+    $this->assertResponse(200);
+    $this->assertUrl('user/' . $account->uid . '/activity');
+  }
+
+  /**
+   * Space navigation, space menu and space config menu on a section page.
+   */
+  function testSpaceNavigation() {
+    $space = $this->createSpace('Alpha Space');
+    $section = $this->createNodeInOaSpace($space, array('type' => 'oa_section', 'title' => 'Alpha Docs', 'uid' => 1, 'comment' => COMMENT_NODE_CLOSED));
+    $link = array(
+      'link_path' => 'node/' . $section->nid,
+      'link_title' => 'Alpha Docs',
+      'menu_name' => OG_MENU_SINGLE_MENU_NAME,
+      'plid' => og_menu_single_get_link_mlid_or_create('node', $space->nid),
+    );
+    menu_link_save($link);
+    $member = $this->backdropCreateUser();
+    $this->addMember($space, $member);
+
+    $this->backdropLogin($member);
+    $this->backdropGet('node/' . $section->nid);
+    $this->assertResponse(200);
+
+    // Space switcher (oa_space_nav): current space and its sections.
+    $nav = $this->xpath('//ul[contains(@class, "oa-space-nav")]');
+    $this->assertTrue(!empty($nav), 'Space navigation is shown.');
+    $nav_links = $this->xpath('//ul[contains(@class, "oa-space-nav")]//a[@href=:href]', array(':href' => url('node/' . $space->nid)));
+    $this->assertTrue(!empty($nav_links), 'Space navigation links to the space.');
+    $nav_links = $this->xpath('//ul[contains(@class, "oa-space-nav")]//a[@href=:href]', array(':href' => url('node/' . $section->nid)));
+    $this->assertTrue(!empty($nav_links), 'Space navigation lists the section.');
+
+    // Recent Spaces.
+    $this->assertEqual($this->recentSpaces(), array('Alpha Space', 'All Spaces...'));
+
+    // Space menu (oa_space_menu): home link and the section, marked active.
+    $menu = $this->xpath('//div[contains(@class, "oa-space-menu")]//a');
+    $titles = array();
+    foreach ($menu as $item) {
+      $titles[] = trim(strip_tags($item->asXML()));
+    }
+    $this->assertEqual($titles, array('Space home', 'Alpha Docs'), 'Space menu shows the home link and the section.');
+    $active = $this->xpath('//div[contains(@class, "oa-space-menu")]//li[contains(@class, "active")]/a[@href=:href]', array(':href' => url('node/' . $section->nid)));
+    $this->assertTrue(!empty($active), 'The current section is active in the space menu.');
+
+    // Space config menu (oa_space_config) is in the admin mini panel.
+    $this->assertRaw('class="oa-space-config oa_toolbar"');
+    $this->assertNoText('Space configuration', 'A plain member gets no group configuration links.');
+
+    // The space admin's config menu lists the group admin pages.
+    $this->backdropLogin($this->rootUser());
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertText('Space configuration');
+    $this->assertLinkByHref('group/node/' . $space->nid . '/admin/menu');
+
+    // Turning the space menu off on the group menu form hides it.
+    $this->backdropGet('group/node/' . $space->nid . '/admin/menu');
+    $this->assertFieldChecked('edit-oa-space-menu');
+    $this->backdropPost(NULL, array('oa_space_menu' => FALSE), t('Save configuration'));
+    $this->assertIdentical(config_get('oa_core.settings', 'oa_space_menu_' . $space->nid), FALSE, 'Space menu setting saved in oa_core.settings.');
+    $this->backdropGet('node/' . $section->nid);
+    $this->assertNoRaw('oa-space-menu oa-pull-left', 'Space menu hidden.');
+  }
+
+  /**
+   * Contextual tabs: tab buttons and the drop-down replace primary tabs.
+   */
+  function testContextualTabs() {
+    // oa_contextual_tabs installs contextual_tabs' settings, with the
+    // "Group permissions" and "List" lines oa_access added on Drupal 7.
+    $extract = explode("\n", config_get('contextual_tabs.settings', 'contextual_tabs_extract'));
+    $this->assertTrue(in_array('user*:Edit|Edit profile,icon-pencil', $extract));
+    $this->assertTrue(in_array('groups:Group permissions,icon-user', $extract));
+    $this->assertTrue(in_array('List,icon-th-list', $extract));
+    $this->assertEqual(config_get('contextual_tabs.settings', 'contextual_tabs_pages'), 'admin*');
+
+    $space = $this->createSpace('Beta Space', FALSE);
+    $this->backdropLogin($this->rootUser());
+
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertResponse(200);
+    $edit = $this->xpath('//ul[@id="contextual-tabs"]//a[@href=:href]', array(':href' => url('node/' . $space->nid . '/edit')));
+    $this->assertTrue(!empty($edit), 'The Edit tab is a contextual tab button.');
+    $this->assertNoRaw('<ul class="tabs primary', 'Primary tabs are not shown outside admin pages.');
+
+    // On the edit form, "View" becomes a "Cancel" button back to the node.
+    // (The bottom tray's pane sets prevent_alter, so other modules' button
+    // changes, like oa_contextual_tabs' /view suffix, don't apply.)
+    // Drupal 7 Open Atrium edited content in the front-end theme; the
+    // profile currently uses the admin theme (no site template) for it.
+    config_set('system.core', 'node_admin_theme', FALSE);
+    $this->backdropGet('node/' . $space->nid . '/edit');
+    $cancel = $this->xpath('//ul[@id="contextual-tabs"]//a[@title="Cancel"]');
+    $this->assertTrue(!empty($cancel), 'The View tab is a Cancel button on the edit form.');
+    $this->assertEqual((string) $cancel[0]['href'], url('node/' . $space->nid));
+
+    // Admin pages keep primary tabs and get no contextual tabs.
+    $this->backdropGet('admin/appearance');
+    $this->assertRaw('<ul class="tabs primary', 'Primary tabs are shown on admin pages.');
+    $this->assertNoRaw('id="contextual-tabs"');
+
+    // Settings form.
+    $this->backdropGet('admin/config/user-interface/contextual-tabs');
+    $this->assertResponse(200);
+    $this->backdropPost(NULL, array('contextual_tabs_pages' => "admin*\nnode/*"), t('Save configuration'));
+    $this->assertEqual(config_get('contextual_tabs.settings', 'contextual_tabs_pages'), "admin*\nnode/*");
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertNoRaw('id="contextual-tabs"', 'No contextual tabs on ignored pages.');
+  }
+
+  /**
+   * Returns user 1 with a known password, for backdropLogin().
+   */
+  protected function rootUser() {
+    $pass = $this->randomName();
+    $account = user_load(1, TRUE);
+    $account->pass = $pass;
+    user_save($account);
+    $account->pass_raw = $pass;
+    return $account;
+  }
+
+}

@@ -27,7 +27,7 @@ function oa_toolbar_oa_drupal_admin_render($subtype, $conf, $panel_args) {
   if (module_exists('navbar')) {
     $tree = navbar_get_menu_tree();
     if (!empty($tree)) {
-      drupal_add_js(drupal_get_path('module', 'oa_toolbar') . '/js/toolbar-menu-toggle.js');
+      backdrop_add_js(backdrop_get_path('module', 'oa_toolbar') . '/js/toolbar-menu-toggle.js');
 
       $block = new stdClass();
 
@@ -36,7 +36,7 @@ function oa_toolbar_oa_drupal_admin_render($subtype, $conf, $panel_args) {
       $vars['icon'] = isset($conf['icon']) ? check_plain($conf['icon']) : '';
       $vars['show_caret'] = isset($conf['show_caret']) ? $conf['show_caret'] : FALSE;
       $vars['oa_toolbar_btn_class'] = !empty($conf['btn_class']) ? check_plain($conf['btn_class']) : 'btn';
-      $vars['oa_toolbar_btn_class'] .= variable_get('oa_toolbar_style', 0) ? '' : ' btn-inverse';
+      $vars['oa_toolbar_btn_class'] .= oa_toolbar_setting('oa_toolbar_style', 0) ? '' : ' btn-inverse';
 
       $block->content = theme('oa_toolbar_menu_button', $vars);
       $block->module = 'oa_toolbar';

@@ -4,7 +4,49 @@
  * Code for the Open Atrium contextual tabs module.
  */
 
-include_once 'oa_contextual_tabs.features.inc';
+/**
+ * Returns an oa_contextual_tabs setting.
+ *
+ * Backdrop port: the D7 variables (Strongarm/defaultconfig exports, edited on
+ * the Open Atrium settings form) live in oa_core.settings, where
+ * hook_oa_settings_form() saves them; unset keys fall back to the D7
+ * defaultconfig values.
+ */
+function oa_contextual_tabs_setting($name) {
+  $defaults = array(
+    'oa_show_visibility' => TRUE,
+    'oa_contextual_move_ipe' => 1,
+    'oa_contextual_restrict' => 1,
+    'oa_space_config_pages' => "node/*/map\nnode/*/content\nnode/*/oa_clone_create_space_type\nnode/*/archive\nnode/*/members",
+    'oa_tasks_contextual' => "node/*/edit\nnode/*/view\nnode/*/moderation\nnode/*/revisions\nnode/*/clone*\nnode/*/archive-content",
+    'oa_user_config_pages' => "user/*/settings\nuser/*/activity\nuser/*/bookmarks\nuser/*/subscribed\nuser/*/spaces\nuser/*/groups",
+  );
+  $value = config_get('oa_core.settings', $name);
+  if (!isset($value)) {
+    $value = isset($defaults[$name]) ? $defaults[$name] : NULL;
+  }
+  return $value;
+}
+
+/**
+ * Returns the default contextual_tabs "Tabs to extract" lines.
+ *
+ * The D7 Strongarm export of contextual_tabs_extract plus the two lines
+ * oa_access added in hook_strongarm_alter().
+ */
+function oa_contextual_tabs_default_extract() {
+  return array(
+    'user*:Edit|Edit profile,icon-pencil',
+    'node/*/clone/confirm:View|Cancel,icon-remove',
+    'node/*/edit:View|Cancel,icon-remove',
+    'node/*/moderation:View draft|View draft',
+    'View',
+    'Edit,icon-pencil',
+    'Members,icon-user',
+    'groups:Group permissions,icon-user',
+    'List,icon-th-list',
+  );
+}
 
 /**
  * Implements hook_menu().
@@ -39,9 +81,22 @@ function oa_contextual_tabs_ctools_plugin_directory($owner, $plugin_type) {
  * Implements hook_theme()
  */
 function oa_contextual_tabs_theme() {
-  $path = drupal_get_path('module', 'oa_contextual_tabs') . '/templates';
+  $path = backdrop_get_path('module', 'oa_contextual_tabs') . '/templates';
   return array(
     'oa_space_config' => array(
+      // Backdrop port: D7 declared no variables (any were accepted).
+      'variables' => array(
+        'space_url' => '',
+        'config_url' => '',
+        'space_title' => '',
+        'btn_class' => 'btn',
+        'direction' => '',
+        'icon' => 'icon-cog',
+        'title' => '',
+        'top_links' => '',
+        'admin_links' => '',
+        'config_links' => '',
+      ),
       'template' => 'oa-space-config',
       'path' => $path,
     ),
@@ -55,7 +110,7 @@ function oa_contextual_tabs_theme() {
  */
 function oa_contextual_tabs_contextual_tabs_alter(&$data) {
   $node = menu_get_object();
-  if (module_exists('oa_widgets') && variable_get('oa_show_visibility', TRUE)) {
+  if (module_exists('oa_widgets') && oa_contextual_tabs_setting('oa_show_visibility')) {
     if (isset($node->type)) {
       $vars = oa_core_visibility_data($node);
       $vars['oa_toolbar_btn_class'] = 'btn-small btn-sm btn-default';
@@ -66,8 +121,8 @@ function oa_contextual_tabs_contextual_tabs_alter(&$data) {
   }
 
   // move the IPE buttons into contextual tabs
-  if (module_exists('panels_ipe') && variable_get('oa_contextual_move_ipe', FALSE)) {
-    $buttons = &drupal_static('panels_ipe_toolbar_buttons', array());
+  if (module_exists('panels_ipe') && oa_contextual_tabs_setting('oa_contextual_move_ipe')) {
+    $buttons = &backdrop_static('panels_ipe_toolbar_buttons', array());
     if (!empty($buttons)) {
       foreach ($buttons as $key => $ipe_buttons) {
         // Filter IPE buttons based on Panelizer permissions
@@ -86,7 +141,7 @@ function oa_contextual_tabs_contextual_tabs_alter(&$data) {
           if (!empty($button['#id'])) {
             $button['#id'] .= '-1';
           }
-          array_unshift($data['links'], drupal_render($button));
+          array_unshift($data['links'], backdrop_render($button));
         }
       }
       oa_core_body_classes('oa-process-ipe');
@@ -101,6 +156,14 @@ function oa_contextual_tabs_contextual_tabs_alter(&$data) {
         if (preg_match('#^/node/\d+$#', $button['link'])) {
           $data['buttons'][$index]['link'] .= '/view';
         }
+        // Backdrop port: the link is already url()'d, so with a path alias
+        // (Pathauto) the D7 check above never matched. Resolve the alias.
+        elseif (strpos($button['link'], base_path()) === 0) {
+          $path = backdrop_get_normal_path(substr($button['link'], strlen(base_path())));
+          if (preg_match('#^node/\d+$#', $path)) {
+            $data['buttons'][$index]['link'] = url($path . '/view');
+          }
+        }
       }
     }
   }
@@ -111,7 +174,7 @@ function oa_contextual_tabs_contextual_tabs_alter(&$data) {
  */
 function oa_contextual_tabs_contextual_tabs_tasks_alter(&$links) {
   // In auto mode, remove tasks that were shown in the space_config widget
-  $filter = variable_get('oa_contextual_restrict', 1);
+  $filter = oa_contextual_tabs_setting('oa_contextual_restrict');
   $allowed_map = array();
   $removed_map = array();
   if ($filter == 1) {
@@ -148,11 +211,11 @@ function oa_contextual_tabs_contextual_tabs_tasks_alter(&$links) {
 function oa_contextual_tabs_filter_links(&$links, $filter = '', $blacklist = TRUE) {
   $result = array();
   if (!empty($filter)) {
-    $allowed = variable_get($filter, '');
+    $allowed = oa_contextual_tabs_setting($filter);
     if (!empty($allowed) && !empty($links)) {
       foreach ($links as $id => $link) {
         // use path instead of href to handle /user/% as /user/%/activity case
-        $matched = drupal_match_path($link['path'], $allowed);
+        $matched = backdrop_match_path($link['path'], $allowed);
         if ((!$matched && !$blacklist) || ($matched && $blacklist)) {
           $result[$id] = $link;
           unset($links[$id]);
@@ -169,7 +232,7 @@ function oa_contextual_tabs_filter_links(&$links, $filter = '', $blacklist = TRU
  * @return array cached links
  */
 function oa_contextual_tabs_task_links($links = NULL) {
-  $task_links = &drupal_static(__FUNCTION__);
+  $task_links = &backdrop_static(__FUNCTION__);
   if (isset($links)) {
     $task_links = $links;
   }
@@ -194,10 +257,10 @@ function oa_contextual_tabs_menu_local_tasks_alter(&$data, $router_item, $root_p
     oa_contextual_tabs_task_links($links);
 
     // Remove links not allowed in contextual tabs
-    $pages = variable_get('contextual_tabs_pages', '');
+    $pages = config_get('contextual_tabs.settings', 'contextual_tabs_pages');
     $current = current_path();
-    if (!drupal_match_path($current, $pages)) {
-      $filter = variable_get('oa_contextual_restrict', 1);
+    if (!backdrop_match_path($current, $pages)) {
+      $filter = oa_contextual_tabs_setting('oa_contextual_restrict');
       if ($filter > 1) {
         $remove_links = oa_contextual_tabs_filter_links($links, 'oa_tasks_contextual', ($filter != 2));
         foreach ($remove_links as $key => $link) {
@@ -223,7 +286,7 @@ function oa_contextual_tabs_confirmation($node) {
   $flag = flag_load('trash');
   $op = $flag->is_flagged($node->nid) ? 'unflag' : 'flag';
   $link = flag_flag_link($flag, $op, $node->nid);
-  drupal_goto($link['href'], array('query' => array('destination' => 'node/' . $node->nid)));
+  backdrop_goto($link['href'], array('query' => array('destination' => 'node/' . $node->nid)));
 }
 
 /**
@@ -249,7 +312,7 @@ function oa_contextual_tabs_oa_settings_form(&$form_state) {
   $form['oa_show_visibility'] = array(
     '#type' => 'checkbox',
     '#title' => t('Show visibility button in contextual tabs/tasks'),
-    '#default_value' => variable_get('oa_show_visibility', TRUE),
+    '#default_value' => oa_contextual_tabs_setting('oa_show_visibility'),
   );
 
   $forms[] = array(
@@ -262,13 +325,12 @@ function oa_contextual_tabs_oa_settings_form(&$form_state) {
     '#type' => 'checkbox',
     '#title' => t('Move IPE buttons to contextual tabs'),
     '#description' => t('If enabled, move the Customize Page and Change Layout buttons into the contextual tabs'),
-    '#default_value' => variable_get('oa_contextual_move_ipe', FALSE),
+    '#default_value' => oa_contextual_tabs_setting('oa_contextual_move_ipe'),
   );
   $form['oa_contextual_restrict'] = array(
-    '#type' => 'checkbox',
     '#title' => t('Altering contextual tabs tasks'),
     '#description' => t('Select option for changing the contextual tabs task list.'),
-    '#default_value' => variable_get('oa_contextual_restrict', 1),
+    '#default_value' => oa_contextual_tabs_setting('oa_contextual_restrict'),
     '#type' => 'select',
     '#options' => array (
       0 => 'Disabled.  Do not change contextual tabs.',
@@ -281,21 +343,21 @@ function oa_contextual_tabs_oa_settings_form(&$form_state) {
     '#type' => 'textarea',
     '#title' => t('Contextual tab tasks'),
     '#description' => t('List of task links to show/remove in the contextual tabs. One path per line.  Can include * wildcard.'),
-    '#default_value' => variable_get('oa_tasks_contextual', ''),
+    '#default_value' => oa_contextual_tabs_setting('oa_tasks_contextual'),
   );
 
   $form['oa_space_config_pages'] = array(
     '#type' => 'textarea',
     '#title' => t('Space config tasks'),
     '#description' => t('List of task links to always show in the space config menu.  Can include * wildcard.'),
-    '#default_value' => variable_get('oa_space_config_pages', ''),
+    '#default_value' => oa_contextual_tabs_setting('oa_space_config_pages'),
   );
 
   $form['oa_user_config_pages'] = array(
     '#type' => 'textarea',
     '#title' => t('User config tasks'),
     '#description' => t('List of task links to always show in the user login menu.  Can include * wildcard.'),
-    '#default_value' => variable_get('oa_user_config_pages', ''),
+    '#default_value' => oa_contextual_tabs_setting('oa_user_config_pages'),
   );
 
   $forms[] = array(

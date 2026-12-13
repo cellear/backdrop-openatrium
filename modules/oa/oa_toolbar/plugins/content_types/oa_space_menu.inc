@@ -16,7 +16,7 @@ $plugin = array(
 function oa_toolbar_oa_space_menu_content_type_render($subtype, $conf, $panel_args) {
 
   $node = menu_get_object();
-  $front_panel = drupal_is_front_page() && !(isset($node) && ($node->type == OA_SPACE_TYPE));
+  $front_panel = backdrop_is_front_page() && !(isset($node) && ($node->type == OA_SPACE_TYPE));
   if ($front_panel) {
     return;
   }
@@ -30,11 +30,13 @@ function oa_toolbar_oa_space_menu_content_type_render($subtype, $conf, $panel_ar
     $space_id = NULL;
   }
 
-  if (empty($space_id) || !variable_get('oa_space_menu_' . $space_id, TRUE)) {
+  if (empty($space_id) || !oa_toolbar_setting('oa_space_menu_' . $space_id, TRUE)) {
     return;
   }
 
   $vars = array();
+  // Backdrop port: undefined when oa_appearance is disabled (PHP 8 warning).
+  $show_space_banner = FALSE;
   if (module_exists('oa_appearance')) {
     $field = field_get_items('node', $space, OA_SPACE_BANNER_POSITION);
     $show_space_banner = (!empty($field[0]['value']) && ($field[0]['value'] == OA_SPACE_BANNER_SPACE_MENU));
@@ -130,7 +132,7 @@ function oa_toolbar_oa_space_menu_content_type_render($subtype, $conf, $panel_ar
                 ),
               );
               // Render the file as content.
-              $icon = drupal_render($content);
+              $icon = backdrop_render($content);
             }
           }
         }
@@ -161,7 +163,7 @@ function oa_toolbar_oa_space_menu_content_type_render($subtype, $conf, $panel_ar
   }
 
   $vars['menu'] = (!empty($space_menu->content)) ? $space_menu->content : '';
-  if (!$show_space_banner && variable_get('oa_space_menu_home_' . $space_id, TRUE) && (!empty($space_menu->content)) && $space_id) {
+  if (!$show_space_banner && oa_toolbar_setting('oa_space_menu_home_' . $space_id, TRUE) && (!empty($space_menu->content)) && $space_id) {
     $title = t('Space home');
     $field = field_get_items('node', $space, 'field_oa_space_type');
     if (!empty($field[0]['tid'])) {

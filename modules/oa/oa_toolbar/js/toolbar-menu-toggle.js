@@ -4,7 +4,7 @@
  */
 (function ($) {
 
-  Drupal.behaviors.toolbarMenuButton = {
+  Backdrop.behaviors.toolbarMenuButton = {
     attach: function(context, settings) {
 
       // Atrium nav bar

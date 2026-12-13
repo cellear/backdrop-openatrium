@@ -1,13 +1,11 @@
 name = Contextual Tabs
 description = Converts tabs to contextual links
 package = Administration
-core = 7.x
+type = module
+backdrop = 1.x
+configure = admin/config/user-interface/contextual-tabs
 
 stylesheets[all][] = contextual_tabs.css
 
-; Information added by Drupal.org packaging script on 2016-06-07
-version = "7.x-1.0"
-core = "7.x"
-project = "contextual_tabs"
-datestamp = "1465310596"
-
+; Ported from the Drupal 7 project contextual_tabs 7.x-1.0.
+version = 1.x-1.0.0

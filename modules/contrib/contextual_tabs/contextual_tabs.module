@@ -14,7 +14,7 @@ function contextual_tabs_menu() {
     'title' => 'Contextual Tabs',
     'description' => 'Configuration for Contextual Tabs',
     'weight' => 0,
-    'page callback' => 'drupal_get_form',
+    'page callback' => 'backdrop_get_form',
     'page arguments' => array('contextual_tabs_config_form'),
     'access arguments' => array('administer site configuration'),
   );
@@ -29,22 +29,34 @@ function contextual_tabs_ctools_plugin_directory($module, $plugin) {
 }
 
 /**
+ * Implements hook_config_info().
+ */
+function contextual_tabs_config_info() {
+  $prefixes['contextual_tabs.settings'] = array(
+    'label' => t('Contextual Tabs settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
  * Configuration Form for Open Atrium
  */
 function contextual_tabs_config_form($form, &$form_state) {
   $form = array();
+  $form['#config'] = 'contextual_tabs.settings';
 
   $form['contextual_tabs']['contextual_tabs_pages'] = array(
     '#title' => t('URLs to ignore'),
     '#type' => 'textarea',
-    '#default_value' => variable_get('contextual_tabs_pages', ''),
+    '#default_value' => config_get('contextual_tabs.settings', 'contextual_tabs_pages'),
     '#description' => t('List of URL patterns to be ignored.  One per line.'),
   );
 
   $form['contextual_tabs']['contextual_tabs_extract'] = array(
     '#title' => t('Tabs to extract'),
     '#type' => 'textarea',
-    '#default_value' => variable_get('contextual_tabs_extract', ''),
+    '#default_value' => config_get('contextual_tabs.settings', 'contextual_tabs_extract'),
     '#description' => t('List of tab captions to extract as buttons, one per line.  Case in-sensitive.<br>Can begin with an optional URL path filter followed by a colon.  Example:  "user:Shortcuts" would only extract the "Shortcuts" tab from the /user page.<br>To rename a tab, place the new caption after the normal caption separated by | character.  For example: View|Cancel would change the View tab to a Cancel button.<br>To add an icon, separate the icon name from the caption with a comma.  For example: Edit,icon_pencil'),
   );
 
@@ -58,11 +70,19 @@ function contextual_tabs_theme() {
   return array(
     'contextual_tabs' => array(
       'template'  => 'contextual-tabs',
-      'arguments' => array(
-        'public' => NULL,
-        'links'  => array(),
+      // Backdrop port: D7 declared D6-style 'arguments'.
+      'variables' => array(
+        'title' => NULL,
+        'buttons' => array(),
+        'links' => NULL,
+        'alignment' => '',
+        'show_captions' => TRUE,
+        'direction' => '',
+        'menu_caption' => NULL,
+        'icon_class' => 'icon-cog',
+        'btn_class' => '',
       ),
-      'path' => drupal_get_path('module', 'contextual_tabs'),
+      'path' => backdrop_get_path('module', 'contextual_tabs'),
     ),
   );
 }
@@ -75,14 +95,14 @@ function _contextual_tabs_links($new_tabs_links = array()) {
   if (!isset($tabs_links)) {
     $local_tasks = menu_local_tasks();
     $tabs_links = array();
-    foreach($local_tasks['tabs']['output'] as $link) {
+    foreach ($local_tasks['tabs']['output'] as $link) {
       $tabs_links[] = $link['#link'];
     }
   }
   if (count($new_tabs_links)) {
     $tabs_links = $new_tabs_links;
   }
-  drupal_alter('contextual_tabs_tasks', $tabs_links);
+  backdrop_alter('contextual_tabs_tasks', $tabs_links);
   return $tabs_links;
 }
 
@@ -90,15 +110,15 @@ function _contextual_tabs_links($new_tabs_links = array()) {
  * Render the contextual tab buttons
  */
 function contextual_tabs_render($conf = array()) {
-  $pages = variable_get('contextual_tabs_pages', '');
+  $pages = config_get('contextual_tabs.settings', 'contextual_tabs_pages');
   $current = current_path();
   $output = '';
-  if (!drupal_match_path($current, $pages)) {
+  if (!backdrop_match_path($current, $pages)) {
     $tabs_links = _contextual_tabs_links();
     $current_link = NULL;
     $links = array();
     $link_by_name = array();
-    $extract = explode("\n", variable_get('contextual_tabs_extract', ''));
+    $extract = explode("\n", config_get('contextual_tabs.settings', 'contextual_tabs_extract'));
 
     foreach ($tabs_links as $id => $link) {
       if ($link['href'] != $current) {
@@ -131,7 +151,7 @@ function contextual_tabs_render($conf = array()) {
       $url = trim($url);
       if (!in_array($caption, $processed) && isset($link_by_name[$caption]) &&
         (!empty($icon) || empty($conf['hide_captions'])) &&
-        (empty($url) || drupal_match_path($current, $url))) {
+        (empty($url) || backdrop_match_path($current, $url))) {
         $id = $link_by_name[$caption];
         $key = 'link-' . $id;
         $buttons[] = array(
@@ -150,7 +170,7 @@ function contextual_tabs_render($conf = array()) {
       'links' => $links,
       );
 
-    drupal_alter('contextual_tabs', $data);
+    backdrop_alter('contextual_tabs', $data);
 
     if (!empty($conf['prevent_alter'])) {
       $data['buttons'] = $buttons;
@@ -188,11 +208,11 @@ function contextual_tabs_render($conf = array()) {
 
 /**
  * Implements hook_preprocess_page().
+ *
+ * Backdrop port: Backdrop's page template has no $tabs (tabs are a block or,
+ * under Panels Everywhere, a pane), so there is nothing to remove here; the
+ * rendered buttons are still offered to themes as $primarytabs.
  */
 function contextual_tabs_preprocess_page(&$variables) {
-  $tabs = contextual_tabs_render();
-  if (!empty($tabs)) {
-    unset($variables['tabs']['#primary']);
-  }
-  $variables['primarytabs'] = $tabs;
+  $variables['primarytabs'] = contextual_tabs_render();
 }

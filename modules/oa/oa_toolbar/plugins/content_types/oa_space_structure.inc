@@ -31,7 +31,7 @@ function oa_toolbar_oa_space_structure_render($subtype, $conf, $panel_args) {
   global $user;
 
   $vars['oa_toolbar_btn_class'] = !empty($conf['btn_class']) ? check_plain($conf['btn_class']) : 'btn';
-  $vars['oa_toolbar_btn_class'] .= variable_get('oa_toolbar_style', 0) ? '' : ' btn-inverse';
+  $vars['oa_toolbar_btn_class'] .= oa_toolbar_setting('oa_toolbar_style', 0) ? '' : ' btn-inverse';
   $vars['icon'] = !empty($conf['icon']) ? $conf['icon'] : 'fa fa-bars';
   $vars['icon_title'] = !empty($conf['icon_title']) ? $conf['icon_title'] : '';
 

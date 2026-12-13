@@ -1,18 +1,20 @@
 <?php
 /**
  * @file
- * oa_contextual_tabs.install
+ * Install, update and uninstall functions for oa_contextual_tabs.
  */
-
-include_once 'oa_contextual_tabs.features.defaultconfig.inc';
 
 /**
- * Set default variables for contextual_tabs.
+ * Implements hook_install().
+ *
+ * Backdrop port: D7 shipped contextual_tabs' settings as a Strongarm export
+ * (contextual_tabs_extract, contextual_tabs_pages) that oa_access altered to
+ * add the "Group permissions" and "List" buttons. They are contextual_tabs'
+ * config, so they are written here.
  */
-function oa_contextual_tabs_update_7201() {
-  $vars = oa_contextual_tabs_defaultconfig_strongarm();
-  foreach ($vars as $name => $var) {
-    variable_set($name, $var->value);
-  }
+function oa_contextual_tabs_install() {
+  $config = config('contextual_tabs.settings');
+  $config->set('contextual_tabs_extract', implode("\n", oa_contextual_tabs_default_extract()));
+  $config->set('contextual_tabs_pages', 'admin*');
+  $config->save();
 }
-

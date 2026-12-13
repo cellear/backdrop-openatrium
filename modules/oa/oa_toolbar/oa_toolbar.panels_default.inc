@@ -380,7 +380,7 @@ sitemap*',
         'name' => 'role',
         'settings' => array(
           'rids' => array(
-            0 => 2,
+            0 => 'authenticated',
           ),
         ),
         'context' => 'logged-in-user',
@@ -514,7 +514,7 @@ sitemap*',
         'name' => 'role',
         'settings' => array(
           'rids' => array(
-            0 => 2,
+            0 => 'authenticated',
           ),
         ),
         'context' => 'logged-in-user',

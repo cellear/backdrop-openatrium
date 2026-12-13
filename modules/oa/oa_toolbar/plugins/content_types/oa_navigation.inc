@@ -22,7 +22,7 @@ function oa_toolbar_oa_navigation_content_type_render($subtype, $conf, $panel_ar
 
   // first check for space banner next to main menu
   if (module_exists('oa_appearance')) {
-    drupal_add_js(drupal_get_path('module', 'oa_appearance') . '/oa_appearance.js');
+    backdrop_add_js(backdrop_get_path('module', 'oa_appearance') . '/oa_appearance.js');
     $space_id = oa_core_get_space_home_context();
     $banner = oa_appearance_get_space_banner($space_id, OA_SPACE_BANNER_MAIN_MENU);
     if ($banner['image']) {
@@ -33,12 +33,12 @@ function oa_toolbar_oa_navigation_content_type_render($subtype, $conf, $panel_ar
     }
   }
   // next check for site banner
-  if (empty($banner['image']) && variable_get('oa_menu_banner', TRUE) && !variable_get('oa_banner_stretch', FALSE)) {
-    $fid = variable_get('oa_site_banner', '');
+  if (empty($banner['image']) && oa_toolbar_setting('oa_menu_banner', TRUE) && !oa_toolbar_setting('oa_banner_stretch', FALSE)) {
+    $fid = oa_toolbar_setting('oa_site_banner', '');
     if ($fid && ($site_file = file_load($fid))) {
       // banner found
     }
-    elseif (variable_get('oa_banner_default', TRUE)) {
+    elseif (oa_toolbar_setting('oa_banner_default', TRUE)) {
       // use default banner image
       $site_file = oa_core_get_banner_default();
     }
@@ -57,7 +57,7 @@ function oa_toolbar_oa_navigation_content_type_render($subtype, $conf, $panel_ar
       $vars['width'] = 0;
     }
   }
-  $vars['show_menu'] = variable_get('oa_mainmenu', TRUE);
+  $vars['show_menu'] = oa_toolbar_setting('oa_mainmenu', TRUE);
   $block->content = theme('oa_navigation', $vars);
 
   return $block;

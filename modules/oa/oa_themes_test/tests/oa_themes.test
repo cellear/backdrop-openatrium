@@ -82,7 +82,10 @@ class OaThemesTestCase extends BackdropWebTestCase {
         $bootstrap_js = module_exists('bootstrap_library') ? 'bootstrap_library/libraries/bootstrap/js/bootstrap.min.js' : 'themes/oa_basetheme/assets/vendor/bootstrap/bootstrap.min.js';
         $this->assertRaw($bootstrap_js, "The $label loads Bootstrap JS ($who).");
         $this->assertRaw('themes/oa_theme/js/oa_theme.script.js', "The $label loads the subtheme JS ($who).");
-        $this->assertTrue($this->xpath('//header//div[@id="navigation" and contains(@class, "oa-header-navbar")]'), "The $label has the OA navbar ($who).");
+        // The OA navbar: under the site template (oa_site_layout) it is the
+        // oa_toolbar mini panel in a toolbar slice; the theme's own header
+        // template (#navigation) renders it where no site template applies.
+        $this->assertTrue($this->xpath('//header//div[contains(@class, "oa-toolbar-style") and contains(@class, "navbar")]//*[@id="oa-user-badge"]') || $this->xpath('//header//div[@id="navigation" and contains(@class, "oa-header-navbar")]'), "The $label has the OA navbar ($who).");
         // The default scheme (Atrium green toolbar): from the colorizer
         // module's generated stylesheet, or inline from the theme without it.
         if (module_exists('colorizer')) {

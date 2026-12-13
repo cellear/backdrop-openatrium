@@ -42,7 +42,12 @@ function oa_contextual_tabs_oa_space_config_render($subtype, $conf, $args, $cont
     // First, gather og group menu items
     $entity_type = 'node';
     if (module_exists('og_ui')) {
-      $config_links = og_ui_get_group_admin($entity_type, $space_id);
+      // Backdrop port: og_ui_get_group_admin() checks ctype_digit(), which is
+      // FALSE for integers on PHP 8.1+; it can also return FALSE.
+      $config_links = og_ui_get_group_admin($entity_type, (string) $space_id);
+      if (!is_array($config_links)) {
+        $config_links = array();
+      }
 
       foreach ($config_links as $key => &$item) {
         // Re-format the URL.
@@ -62,7 +67,7 @@ function oa_contextual_tabs_oa_space_config_render($subtype, $conf, $args, $cont
   $task_links = oa_contextual_tabs_task_links();
   if (!empty($task_links)) {
     foreach ($task_links as $key => $link) {
-      if (drupal_match_path($link['path'], 'node/%/group')) {
+      if (backdrop_match_path($link['path'], 'node/%/group')) {
         // Remove config link from contextual_links
         unset($task_links[$key]);
       }
@@ -70,7 +75,7 @@ function oa_contextual_tabs_oa_space_config_render($subtype, $conf, $args, $cont
   }
 
   // Non-space-config local task links will go on top
-  $filter = variable_get('oa_contextual_restrict', 1);
+  $filter = oa_contextual_tabs_setting('oa_contextual_restrict');
   if ($filter != 0) {
     if ($space_id) {
       // Remove space config tasks.
@@ -87,12 +92,18 @@ function oa_contextual_tabs_oa_space_config_render($subtype, $conf, $args, $cont
   if ($space_id) {
     // Build list of space-config tasks for the current space
     $admin_links = array();
-    $config_pages = explode("\n", variable_get('oa_space_config_pages', ''));
+    $config_pages = explode("\n", oa_contextual_tabs_setting('oa_space_config_pages'));
     foreach ($config_pages as $path) {
       if (strpos(trim($path), 'node/*/') === 0) {
         $new_path = str_replace('node/*/', 'node/' . $space_id . '/', trim($path));
-        if (drupal_valid_path($new_path)) {
+        if (backdrop_valid_path($new_path)) {
           $router = menu_get_item(trim($new_path));
+          // Backdrop port: menu_get_item() falls back to an ancestor router
+          // path (node/%), so a page of a missing app would be listed with
+          // the ancestor's title. Only list paths that exist.
+          if ($router['href'] != trim($new_path)) {
+            continue;
+          }
           $link = array(
             'title' => $router['title'],
             'href' => $new_path,
@@ -104,7 +115,7 @@ function oa_contextual_tabs_oa_space_config_render($subtype, $conf, $args, $cont
   }
 
   $vars['btn_class'] = !empty($conf['btn_class']) ? check_plain($conf['btn_class']) : 'btn';
-  $vars['btn_class'] .= variable_get('oa_toolbar_style', 0) ? '' : ' btn-inverse';
+  $vars['btn_class'] .= config_get('oa_core.settings', 'oa_toolbar_style') ? '' : ' btn-inverse';
   $vars['direction'] = !empty($conf['direction']) ? check_plain($conf['direction']) : '';
   $vars['icon'] = !empty($conf['icon_class']) ? check_plain($conf['icon_class']) : 'icon-cog';
   $vars['title'] = theme('head_title');

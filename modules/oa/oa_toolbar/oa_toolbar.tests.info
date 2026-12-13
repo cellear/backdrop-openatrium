@@ -1,0 +1,5 @@
+[OaToolbarWebTestCase]
+name = Open Atrium toolbar and contextual tabs
+description = Toolbar mini panels in the site template: Recent Spaces, user badge, space navigation and menu, space config menu; contextual tab buttons.
+group = OA
+file = tests/oa_toolbar.test

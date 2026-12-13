@@ -42,11 +42,13 @@ class OaWidgetsWebTestCase extends oa_coreBaseWebTest {
 
     // oa_site_layout_defaults turns the visibility panel off (D7 too).
     $this->backdropGet('node/' . $public->nid);
-    $this->assertFalse($this->xpath('//div[contains(@class, "oa-visibility-public")]'), 'The visibility panel is hidden by default.');
+    // (oa_toolbar's bottom tray shows the same pane as a toolbar button.)
+    $this->assertFalse($this->xpath('//div[contains(@class, "pane-oa-widgets-content-visibility")]/div[contains(@class, "pane-content")]/div[contains(@class, "oa-visibility-")]'), 'The visibility panel is hidden by default.');
+    $this->assertTrue($this->xpath('//ul[contains(@class, "oa_visibility_toolbar")]'), 'The visibility toolbar button is shown.');
 
     config_set('oa_core.settings', 'oa_show_visibility_panel', TRUE);
     $this->backdropGet('node/' . $public->nid);
-    $this->assertTrue($this->xpath('//div[contains(@class, "pane-oa-widgets-content-visibility")]//div[contains(@class, "oa-visibility-public")]'), 'The space page shows the Public visibility panel.');
+    $this->assertTrue($this->xpath('//div[contains(@class, "pane-oa-widgets-content-visibility")]/div[contains(@class, "pane-content")]/div[contains(@class, "oa-visibility-public")]'), 'The space page shows the Public visibility panel.');
 
     $this->backdropGet('oa-layouts-test/pane/oa_widgets_content_visibility', array('query' => array('nid' => $public->nid)));
     $this->assertTrue($this->xpath('//div[@id="oa-layouts-test-pane"]/div[contains(@class, "oa-visibility-public")]'), 'Visibility pane: public.');

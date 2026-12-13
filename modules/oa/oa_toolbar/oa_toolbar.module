@@ -7,9 +7,41 @@
 include_once 'oa_toolbar.features.inc';
 
 /**
- * @file
- * Provides hook implementations and functionality for oa_toolbar.
+ * Returns an Open Atrium setting used by the toolbar.
+ *
+ * Backdrop port: D7 variables. The toolbar's own settings are edited on the
+ * Open Atrium settings form (hook_oa_settings_form()), which saves them to
+ * oa_core.settings, and other apps' settings it reads (oa_toolbar_style,
+ * banner settings of oa_appearance, per-space oa_space_menu_<nid>) live there
+ * too (the ported oa_basetheme reads oa_space_menu_<nid> from it).
+ *
+ * @param string $name
+ *   The D7 variable name.
+ * @param mixed $default
+ *   The value to return when the setting is not set.
  */
+function oa_toolbar_setting($name, $default = NULL) {
+  if ($name == 'oa_user_config_pages' && module_exists('oa_contextual_tabs')) {
+    // Shipped by oa_contextual_tabs (D7 defaultconfig).
+    return oa_contextual_tabs_setting($name);
+  }
+  $appearance = array('oa_mainmenu', 'oa_menu_banner', 'oa_breadcrumb_menu', 'oa_site_banner', 'oa_banner_stretch', 'oa_banner_default');
+  if (in_array($name, $appearance) && module_exists('oa_appearance')) {
+    // oa_appearance keeps its settings in its own config.
+    $value = config_get('oa_appearance.settings', $name);
+  }
+  else {
+    $value = config_get('oa_core.settings', $name);
+  }
+  return isset($value) ? $value : $default;
+}
+
+/**
+ * Saves an Open Atrium setting used by the toolbar (see oa_toolbar_setting()).
+ */
+function oa_toolbar_setting_set($name, $value) {
+  config_set('oa_core.settings', $name, $value);
+}
 
 /**
  * Implements hook_ctools_plugin_directory().
@@ -28,14 +60,14 @@ function oa_toolbar_oa_settings_form(&$form_state) {
   $form['oa_toolbar_hometext'] = array(
     '#title' => t('Caption for space home page'),
     '#type' => 'textfield',
-    '#default_value' => variable_get('oa_toolbar_hometext', ''),
+    '#default_value' => oa_toolbar_setting('oa_toolbar_hometext', ''),
     '#description' => t('Caption shown in toolbar when on a space landing page.'),
   );
 
   $form['oa_toolbar_spacetext'] = array(
     '#title' => t('Caption for Spaces'),
     '#type' => 'textfield',
-    '#default_value' => variable_get('oa_toolbar_spacetext', t("Spaces")),
+    '#default_value' => oa_toolbar_setting('oa_toolbar_spacetext', t("Spaces")),
     '#description' => t('Caption shown in dropdown for Spaces menu.'),
   );
 
@@ -47,7 +79,7 @@ function oa_toolbar_oa_settings_form(&$form_state) {
       '1' => 'Yes',
       '0' => 'No',
     ),
-    '#default_value' => variable_get('oa_toolbar_recent', 1),
+    '#default_value' => oa_toolbar_setting('oa_toolbar_recent', 1),
     '#description' => t('Determine if Recent spaces are shown instead of full Subscribed spaces list.'),
   );
 
@@ -59,7 +91,7 @@ function oa_toolbar_oa_settings_form(&$form_state) {
       '1' => 'Yes',
       '0' => 'No',
     ),
-    '#default_value' => variable_get('oa_toolbar_toplevel', 1),
+    '#default_value' => oa_toolbar_setting('oa_toolbar_toplevel', 1),
     '#description' => t('Select whether only top-level spaces are shown in list next to home button.'),
   );
 
@@ -67,7 +99,7 @@ function oa_toolbar_oa_settings_form(&$form_state) {
     $form['oa_toolbar_mouseover'] = array(
       '#title' => t('Allow mouse-hover actions in toolbar'),
       '#type' => 'checkbox',
-      '#default_value' => variable_get('oa_toolbar_mouseover', FALSE),
+      '#default_value' => oa_toolbar_setting('oa_toolbar_mouseover', TRUE),
       '#description' => t('If enabled, show dropdown menus in toobar on mouse-hover.'),
     );
   }
@@ -80,43 +112,39 @@ function oa_toolbar_oa_settings_form(&$form_state) {
 }
 
 /**
- * Implements hook_preprocess_html().
- */
-function oa_toolbar_preprocess_html(&$vars) {
-  $settings = array(
-    'mouseover' => variable_get('oa_toolbar_mouseover', FALSE),
-  );
-  drupal_add_js(array('oa_toolbar' => $settings), 'setting');
-  drupal_add_js(drupal_get_path('module', 'oa_toolbar') . '/js/oa-toolbar.js');
-}
-
-/**
- * Implements template_preprocess_page().
+ * Implements hook_preprocess_page().
+ *
+ * Backdrop port: D7 added the toolbar JS in hook_preprocess_html(); Backdrop
+ * has no html template, page is the outermost one.
  */
 function oa_toolbar_preprocess_page(&$vars) {
   $vars['oa_toolbar_class'] = 'navbar-inverse';
   $vars['oa_toolbar_sticky'] = 'navbar-fixed-top';
+
+  $settings = array(
+    'mouseover' => oa_toolbar_setting('oa_toolbar_mouseover', TRUE),
+  );
+  backdrop_add_js(array('oa_toolbar' => $settings), 'setting');
+  backdrop_add_js(backdrop_get_path('module', 'oa_toolbar') . '/js/oa-toolbar.js');
 }
 
 /**
  * Implements hook_block_info()
  */
 function oa_toolbar_block_info() {
+  // Backdrop port: Backdrop blocks have no 'cache' setting (D7 used
+  // DRUPAL_NO_CACHE / DRUPAL_CACHE_PER_USER / DRUPAL_CACHE_GLOBAL).
   $blocks['oa_toolbar'] = array(
     'info' => t('Open Atrium Toolbar'),
-    'cache' => DRUPAL_NO_CACHE,
   );
   $blocks['oa_user_badge'] = array(
     'info' => t('Open Atrium User Badge'),
-    'cache' => DRUPAL_CACHE_PER_USER,
   );
   $blocks['oa_toolbar_menu_button'] = array(
     'info' => t('Open Atrium Toolbar Menu Button (deprecated, use Drupal Admin menu button)'),
-    'cache' => DRUPAL_CACHE_GLOBAL,
   );
   $blocks['oa_breadcrumb'] = array(
     'info' => t('Open Atrium Breadcrumbs'),
-    'cache' => DRUPAL_NO_CACHE,
   );
 
   return $blocks;
@@ -144,7 +172,7 @@ function oa_toolbar_block_view($delta = '') {
         if (!empty($tree)) {
           $vars = array(
             'caption' => t('Admin'),
-            'oa_toolbar_btn_class' => variable_get('oa_toolbar_style', 0) ? '' : 'btn-inverse',
+            'oa_toolbar_btn_class' => oa_toolbar_setting('oa_toolbar_style', 0) ? '' : 'btn-inverse',
           );
           $block['content'] = theme('oa_toolbar_menu_button', $vars);
         }
@@ -163,7 +191,7 @@ function oa_toolbar_block_view($delta = '') {
  * Implements hook_theme()
  */
 function oa_toolbar_theme() {
-  $path = drupal_get_path('module', 'oa_toolbar') . '/templates';
+  $path = backdrop_get_path('module', 'oa_toolbar') . '/templates';
   return array(
     'oa_toolbar' => array(
       'template' => 'oa-toolbar',
@@ -235,15 +263,15 @@ function oa_toolbar_get_jump_links($base, $url_query = array()) {
   $node_type = 'oa-' . $base;
 
   // Get all the type terms.
+  // Backdrop port: vocabularies are config; terms store the machine name.
   $query = db_select('taxonomy_term_data', 'td');
-  $query->join('taxonomy_vocabulary', 'v', 'v.vid = td.vid');
   $query
     ->fields('td', array('tid', 'name'))
-    ->condition('v.machine_name', $vocab_name);
+    ->condition('td.vocabulary', $vocab_name);
   $terms = $query->execute()->fetchAllKeyed();
 
   // Allow altering the terms that are shown via jump links.
-  drupal_alter('oa_toolbar_jump_links', $terms);
+  backdrop_alter('oa_toolbar_jump_links', $terms);
 
   if (count($terms) > 1) {
     $links = array();
@@ -290,7 +318,7 @@ function template_preprocess_oa_navigation(&$vars) {
 function template_preprocess_oa_toolbar(&$vars) {
   global $user;
 
-  $vars['oa_toolbar_btn_class'] = variable_get('oa_toolbar_style', 0) ? '' : 'btn-inverse';
+  $vars['oa_toolbar_btn_class'] = oa_toolbar_setting('oa_toolbar_style', 0) ? '' : 'btn-inverse';
 
   // Separators
   $vars['oa_toolbar_separator'] = t('&gt;');
@@ -301,7 +329,7 @@ function template_preprocess_oa_toolbar(&$vars) {
   $space_id = oa_core_get_space_context();
   $node = menu_get_object();
   oa_core_add_node_class($node);
-  $front_panel = drupal_is_front_page() && !(isset($node) && ($node->type == OA_SPACE_TYPE));
+  $front_panel = backdrop_is_front_page() && !(isset($node) && ($node->type == OA_SPACE_TYPE));
 
   if ($front_panel) {
     $space_id = 0;  // reset breadcrumbs on home page
@@ -315,7 +343,7 @@ function template_preprocess_oa_toolbar(&$vars) {
   $vars['parent_url'] = '';
 
   // grab list of user's spaces and sections
-  $vars['space_label'] = variable_get('oa_toolbar_spacetext', t("Spaces"));
+  $vars['space_label'] = oa_toolbar_setting('oa_toolbar_spacetext', t("Spaces"));
   $vars['space_url'] = url('spaces');
   $parent_id = NULL;
   $space_type = OA_SPACE_TYPE;
@@ -370,7 +398,7 @@ function template_preprocess_oa_toolbar(&$vars) {
   $spaces = NULL;
   $sort_field = 'title';
   if ($user->uid) {
-    if (variable_get('oa_toolbar_recent', 1) == 1) {
+    if (oa_toolbar_setting('oa_toolbar_recent', 1) == 1) {
       // First get recent history.  This cannot be cached, so limit to 10
       $limit = 10;
       $spaces = array_map(
@@ -399,7 +427,7 @@ function template_preprocess_oa_toolbar(&$vars) {
   if (empty($spaces)) {
     // og_get_entity_groups doesn't return anything for anonymous users
     // so return list of all public spaces
-    $only_top = (variable_get('oa_toolbar_toplevel', 1) == 1);
+    $only_top = (oa_toolbar_setting('oa_toolbar_toplevel', 1) == 1);
     $spaces = oa_core_get_public_spaces(array(OA_SPACE_TYPE => OA_SPACE_TYPE), NODE_PUBLISHED, FALSE, TRUE, $only_top);
     $menu_title = t('Public Spaces');
   }
@@ -455,7 +483,7 @@ function template_preprocess_oa_toolbar(&$vars) {
 
   if (!empty($space) && ($space->type == OA_SPACE_TYPE)) {
     $current_section = oa_core_get_section_context();
-    $home_name = variable_get('oa_toolbar_hometext', '');
+    $home_name = oa_toolbar_setting('oa_toolbar_hometext', '');
     $section_name = '';
     $section_url = '';
     if ($space_id) {
@@ -548,7 +576,7 @@ function template_preprocess_oa_toolbar(&$vars) {
     unset($vars['home_spaces']);
   }
 
-  if (variable_get('oa_breadcrumb_menu', FALSE)) {
+  if (oa_toolbar_setting('oa_breadcrumb_menu', FALSE)) {
     $vars['mainmenu'] = theme('oa_navigation', array(
       'menu_name' => 'main-menu',
       'show_menu' => TRUE,
@@ -570,21 +598,28 @@ function template_preprocess_oa_breadcrumb(&$vars) {
 function template_preprocess_oa_user_badge(&$vars) {
   global $user;
 
-  $vars['oa_toolbar_btn_class'] = variable_get('oa_toolbar_style', 0) ? '' : 'btn-inverse';
+  $vars['oa_toolbar_btn_class'] = oa_toolbar_setting('oa_toolbar_style', 0) ? '' : 'btn-inverse';
 
   if ($user->uid) {
-    $user = user_load($user->uid);
+    // Backdrop port: D7 replaced the global $user with the loaded account.
+    $account = user_load($user->uid);
     if (module_exists('oa_users')) {
-      $vars = array_merge($vars, oa_users_build_user_details($user));
+      $vars = array_merge($vars, oa_users_build_user_details($account));
 
       $links = array();
       // Build list of user tasks for the current user
-      $user_pages = explode("\n", variable_get('oa_user_config_pages', ''));
+      $user_pages = explode("\n", oa_toolbar_setting('oa_user_config_pages', ''));
       foreach ($user_pages as $path) {
         if (strpos(trim($path), 'user/*/') === 0) {
-          $new_path = str_replace('user/*/', 'user/' . $user->uid . '/', trim($path));
-          if (drupal_valid_path($new_path)) {
+          $new_path = str_replace('user/*/', 'user/' . $account->uid . '/', trim($path));
+          if (backdrop_valid_path($new_path)) {
             $router = menu_get_item(trim($new_path));
+            // Backdrop port: menu_get_item() falls back to an ancestor
+            // router path (user/%), so a page of a missing app would show
+            // with the ancestor's title. Only list paths that exist.
+            if ($router['href'] != trim($new_path)) {
+              continue;
+            }
             $link = array(
               'title' => $router['title'],
               'href' => $new_path,
@@ -632,7 +667,7 @@ function template_preprocess_oa_user_badge(&$vars) {
  * Preprocess function for the oa_toolbar_menu_button block.
  */
 function template_preprocess_oa_toolbar_menu_button(&$vars) {
-  drupal_add_js(drupal_get_path('module', 'oa_toolbar') . '/js/toolbar-menu-toggle.js');
+  backdrop_add_js(backdrop_get_path('module', 'oa_toolbar') . '/js/toolbar-menu-toggle.js');
 }
 
 /**
@@ -641,17 +676,25 @@ function template_preprocess_oa_toolbar_menu_button(&$vars) {
  * Inject option into og_single_menu settings form
  */
 function oa_toolbar_form_og_menu_single_menu_edit_form_alter(&$form, &$form_state, $form_id) {
-  $space_id = oa_core_get_space_context();
+  // Backdrop port: take the group from the form's arguments (group/node/%/
+  // admin/menu), falling back to the space context as D7 did.
+  $args = $form_state['build_info']['args'];
+  if (isset($args[0], $args[1]) && $args[0] == 'node' && is_numeric($args[1])) {
+    $space_id = (int) $args[1];
+  }
+  else {
+    $space_id = oa_core_get_space_context();
+  }
 
   $form['oa_space_menu'] = array(
     '#type' => 'checkbox',
     '#title' => 'Show space menu',
-    '#default_value' => variable_get('oa_space_menu_' . $space_id, TRUE),
+    '#default_value' => oa_toolbar_setting('oa_space_menu_' . $space_id, TRUE),
   );
   $form['oa_space_menu_home'] = array(
     '#type' => 'checkbox',
     '#title' => 'Show Home link in space menu',
-    '#default_value' => variable_get('oa_space_menu_home_' . $space_id, TRUE),
+    '#default_value' => oa_toolbar_setting('oa_space_menu_home_' . $space_id, TRUE),
   );
   $form['#space'] = $space_id;
   $form['#submit'][] = 'oa_toolbar_space_menu_submit';
@@ -663,8 +706,8 @@ function oa_toolbar_form_og_menu_single_menu_edit_form_alter(&$form, &$form_stat
 function oa_toolbar_space_menu_submit($form, &$form_state) {
   $space_id = $form['#space'];
   if ($space_id && isset($form_state['values']['oa_space_menu'])) {
-    variable_set('oa_space_menu_' . $space_id, $form_state['values']['oa_space_menu']);
-    variable_set('oa_space_menu_home_' . $space_id, $form_state['values']['oa_space_menu_home']);
+    oa_toolbar_setting_set('oa_space_menu_' . $space_id, (bool) $form_state['values']['oa_space_menu']);
+    oa_toolbar_setting_set('oa_space_menu_home_' . $space_id, (bool) $form_state['values']['oa_space_menu_home']);
   }
 }
 
@@ -672,10 +715,10 @@ function oa_toolbar_space_menu_submit($form, &$form_state) {
  * Implements hook_oa_clone_group_metadata().
  */
 function oa_toolbar_oa_clone_group_metadata($node, $original_nid) {
-  $old_space_menu = variable_get('oa_space_menu_' . $original_nid, TRUE);
-  variable_set('oa_space_menu_' . $node->nid, $old_space_menu);
-  $old_space_menu = variable_get('oa_space_menu_home_' . $original_nid, TRUE);
-  variable_set('oa_space_menu_home_' . $node->nid, $old_space_menu);
+  $old_space_menu = oa_toolbar_setting('oa_space_menu_' . $original_nid, TRUE);
+  oa_toolbar_setting_set('oa_space_menu_' . $node->nid, $old_space_menu);
+  $old_space_menu = oa_toolbar_setting('oa_space_menu_home_' . $original_nid, TRUE);
+  oa_toolbar_setting_set('oa_space_menu_home_' . $node->nid, $old_space_menu);
 }
 
 /**
@@ -684,7 +727,7 @@ function oa_toolbar_oa_clone_group_metadata($node, $original_nid) {
  * @param string $space_type
  */
 function oa_toolbar_get_parent_list($space_id, $space_type = OA_SPACE_TYPE) {
-  $cache = &drupal_static(__FUNCTION__, array());
+  $cache = &backdrop_static(__FUNCTION__, array());
   if (isset($cache[$space_id])) {
     return $cache[$space_id];
   }
