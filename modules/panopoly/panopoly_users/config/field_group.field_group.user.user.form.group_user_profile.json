@@ -1,0 +1,23 @@
+{
+    "_config_name": "field_group.field_group.user.user.form.group_user_profile",
+    "identifier": "group_user_profile|user|user|form",
+    "group_name": "group_user_profile",
+    "entity_type": "user",
+    "bundle": "user",
+    "mode": "form",
+    "parent_name": "",
+    "label": "User Profile",
+    "weight": "1",
+    "children": [
+        "field_user_about"
+    ],
+    "format_type": "fieldset",
+    "format_settings": {
+        "formatter": "collapsible",
+        "instance_settings": {
+            "description": "",
+            "classes": "",
+            "required_fields": 1
+        }
+    }
+}

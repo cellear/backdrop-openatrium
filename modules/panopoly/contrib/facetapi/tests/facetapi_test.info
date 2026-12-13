@@ -1,0 +1,7 @@
+name = Facet API Test
+description = Provides a test adapter and plugins.
+dependencies[] = facetapi
+package = Testing
+backdrop = 1.x
+type = module
+hidden = TRUE

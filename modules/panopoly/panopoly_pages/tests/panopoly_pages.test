@@ -1,0 +1,194 @@
+<?php
+/**
+ * @file
+ * Tests for Panopoly Pages.
+ *
+ * Until the Backdrop Behat driver lands, these follow the scenarios in
+ * Panopoly's contentpage.feature and landingpage.feature (without changing
+ * them), plus checks of the converted Drupal 7 exports.
+ */
+
+class PanopolyPagesTestCase extends BackdropWebTestCase {
+
+  /**
+   * Runs under the 'testing' profile with panopoly_pages and its dependencies.
+   *
+   * Not the panopoly profile: BackdropWebTestCase::setUp() enables a profile's
+   * dependencies without resolving theirs (module_enable(..., FALSE)), so
+   * list, ctools, panelizer etc. would be missing. Enabling the module here
+   * resolves them. The profile install itself is checked by
+   * scripts/test-site.sh setup (see PORTING notes in README.md).
+   */
+  public function setUp() {
+    parent::setUp('panopoly_pages');
+  }
+
+  /**
+   * Creates and logs in a user with one of Panopoly's roles.
+   */
+  protected function loginWithRole($role) {
+    $account = $this->backdropCreateUser(array());
+    $account->roles[] = $role;
+    user_save($account);
+    $this->backdropLogin($account);
+    return $account;
+  }
+
+  /**
+   * Fills in the Content Page add form, as the feature's Background does.
+   */
+  protected function contentPageEdit() {
+    $edit = array(
+      'title' => 'Testing title',
+      'body[und][0][value]' => 'Testing body',
+    );
+    // The feature picks "plain_text" in the "Editor" select. Which formats
+    // exist is panopoly_wysiwyg's job, so only pick it when it is offered.
+    if ($this->xpath('//select[@name="body[und][0][format]"]/option[@value="plain_text"]')) {
+      $edit['body[und][0][format]'] = 'plain_text';
+    }
+    return $edit;
+  }
+
+  /**
+   * Returns the text of the first h1 element.
+   */
+  protected function h1() {
+    $h1 = $this->xpath('//h1');
+    return $h1 ? trim(strip_tags($h1[0]->asXML())) : '';
+  }
+
+  /**
+   * The converted Drupal 7 exports are in place after install.
+   */
+  public function testInstall() {
+    $types = node_type_get_names();
+    $this->assertEqual($types['panopoly_page'], 'Content Page');
+    $this->assertEqual($types['panopoly_landing_page'], 'Landing Page');
+
+    $this->assertEqual(field_info_field('body')['type'], 'text_with_summary');
+    $this->assertEqual(field_info_field('field_featured_categories')['settings']['allowed_values'][0]['vocabulary'], 'panopoly_categories');
+    $this->assertEqual(field_info_field('field_featured_status')['type'], 'list_boolean');
+    foreach (array('body' => 'Body', 'field_featured_categories' => 'Categories', 'field_featured_image' => 'Primary Image', 'field_featured_status' => 'Feature content') as $field => $label) {
+      $instance = field_info_instance('node', $field, 'panopoly_page');
+      $this->assertEqual($instance['label'], $label, "Content Page has field $field.");
+    }
+    $this->assertEqual(field_info_instance('node', 'field_featured_image', 'panopoly_page')['settings']['min_dimensions'], '300x200');
+    $this->assertTrue(db_table_exists('field_data_field_featured_status'), 'Field tables exist.');
+
+    $page = node_type_get_type('panopoly_page');
+    $this->assertTrue($page->settings['promote_default'], 'Content Page is promoted by default.');
+    $this->assertFalse($page->settings['node_preview'], 'Content Page preview is off.');
+    $landing = node_type_get_type('panopoly_landing_page');
+    $this->assertFalse($landing->settings['promote_default'], 'Landing Page is not promoted by default.');
+
+    $this->assertEqual(config_get('path.settings', 'node_panopoly_page_pattern'), 'content/[node:title]');
+    $this->assertEqual(config_get('path.settings', 'node_panopoly_landing_page_pattern'), '[node:menu-link:parents:join-path]/[node:title]');
+
+    // Panelizer defaults, from the D7 export.
+    $handler = panelizer_entity_plugin_get_handler('node');
+    $this->assertTrue($handler->is_panelized('panopoly_page'), 'Content Page is panelized.');
+    $this->assertTrue($handler->is_panelized('panopoly_landing_page'), 'Landing Page is panelized.');
+    $this->assertEqual(variable_get('panelizer_node:panopoly_page:default_selection'), 'node:panopoly_page:default:default');
+    ctools_include('export');
+    foreach (array('node:panopoly_page:default', 'node:panopoly_page:default:default', 'node:panopoly_page:default:featured', 'node:panopoly_page:default:teaser', 'node:panopoly_landing_page:default') as $name) {
+      $this->assertTrue(ctools_export_crud_load('panelizer_defaults', $name), "Panelizer default $name exists.");
+    }
+    $handlers = ctools_export_crud_load_all('page_manager_handlers');
+    $this->assertTrue(isset($handlers['node_edit_panel_context_landing_page']), 'Landing Page edit form handler exists.');
+
+    // Permissions.
+    foreach (array('administrator', 'editor') as $role) {
+      $permissions = config_get('user.role.' . $role, 'permissions');
+      foreach (array('create panopoly_page content', 'delete any panopoly_landing_page content', 'administer panelizer node panopoly_landing_page content') as $permission) {
+        $this->assertTrue(in_array($permission, $permissions), "$role has '$permission'.");
+      }
+    }
+  }
+
+  /**
+   * contentpage.feature: Add a content page.
+   */
+  public function testAddContentPage() {
+    $this->loginWithRole('administrator');
+    $this->backdropGet('node/add/panopoly-page');
+    $this->assertResponse(200);
+    $this->backdropPost(NULL, $this->contentPageEdit(), t('Save'));
+    $this->assertEqual($this->h1(), 'Testing title', 'h1 contains the title.');
+    // The panelized Content Page uses the radix_bryant layout from
+    // radix_layouts (panopoly_theme task). Panels renders nothing for a
+    // missing layout, so only check the body once that layout exists.
+    ctools_include('plugins', 'panels');
+    if (panels_get_layout('radix_bryant')) {
+      $this->assertText('Testing body');
+    }
+    // URL alias (pathauto_*.feature uses the same default pattern).
+    $node = $this->backdropGetNodeByTitle('Testing title');
+    $this->assertEqual(backdrop_get_path_alias('node/' . $node->nid), 'content/testing-title');
+  }
+
+  /**
+   * contentpage.feature: Add a Featured Image with incorrect dimensions.
+   */
+  public function testFeaturedImageTooSmall() {
+    $this->loginWithRole('administrator');
+    $small = NULL;
+    foreach ($this->backdropGetTestFiles('image') as $file) {
+      $info = image_get_info($file->uri);
+      if ($info && $info['width'] < 300 && $info['extension'] == 'png') {
+        $small = $file;
+        break;
+      }
+    }
+    $this->assertTrue($small, 'Found a small PNG test image.');
+    $this->backdropGet('node/add/panopoly-page');
+    $edit = $this->contentPageEdit();
+    $edit['files[field_featured_image_und_0]'] = backdrop_realpath($small->uri);
+    $this->backdropPost(NULL, $edit, t('Upload'));
+    $this->assertRaw(t('The specified file %name could not be uploaded.', array('%name' => $small->filename)));
+    $this->assertText('The image is too small; the minimum dimensions are 300x200 pixels.');
+  }
+
+  /**
+   * contentpage.feature: Add a Featured image.
+   */
+  public function testFeaturedImage() {
+    $this->loginWithRole('administrator');
+    $large = NULL;
+    foreach ($this->backdropGetTestFiles('image') as $file) {
+      $info = image_get_info($file->uri);
+      if ($info && $info['width'] >= 300 && $info['height'] >= 200 && in_array($info['extension'], array('png', 'jpg', 'jpeg', 'gif'))) {
+        $large = $file;
+        break;
+      }
+    }
+    $this->assertTrue($large, 'Found a large test image.');
+    $this->backdropGet('node/add/panopoly-page');
+    $edit = $this->contentPageEdit();
+    $edit['files[field_featured_image_und_0]'] = backdrop_realpath($large->uri);
+    $this->backdropPost(NULL, $edit, t('Upload'));
+    $this->assertNoText('could not be uploaded');
+    $this->backdropPost(NULL, array('field_featured_image[und][0][alt]' => 'Panopoly rocks'), t('Save'));
+    $this->assertEqual($this->h1(), 'Testing title');
+    $this->clickLink(t('Edit'));
+    $this->assertFieldByName('field_featured_image[und][0][alt]', 'Panopoly rocks');
+  }
+
+  /**
+   * landingpage.feature: Add a landing page (as administrator and editor).
+   */
+  public function testAddLandingPage() {
+    foreach (array('administrator', 'editor') as $role) {
+      $this->loginWithRole($role);
+      $title = "Testing landing page title $role";
+      $this->backdropGet('node/add/panopoly-landing-page');
+      $this->assertResponse(200);
+      $this->backdropPost(NULL, array('title' => $title), t('Save'));
+      $this->assertEqual($this->h1(), $title, "h1 contains the title ($role).");
+      $node = $this->backdropGetNodeByTitle($title);
+      $this->assertEqual(backdrop_get_path_alias('node/' . $node->nid), 'testing-landing-page-title-' . $role);
+      $this->backdropLogout();
+    }
+  }
+
+}

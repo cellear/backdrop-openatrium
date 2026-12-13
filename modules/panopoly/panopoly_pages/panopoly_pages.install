@@ -1,0 +1,79 @@
+<?php
+/**
+ * @file
+ * Install, update and uninstall functions for Panopoly Pages.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function panopoly_pages_install() {
+  // The node types and fields come from config/; make sure the caches know
+  // about them before Panelizer and the permissions are set up.
+  node_type_cache_reset();
+  field_info_cache_clear();
+
+  // Drupal 7 strongarm/defaultconfig: URL patterns. Panopoly left the Content
+  // Page pattern to pathauto's global default (content/[node:title]); Backdrop's
+  // global default differs, so it is set per type here.
+  $path_config = config('path.settings');
+  $path_config->set('node_panopoly_page_pattern', 'content/[node:title]');
+  $path_config->set('node_panopoly_landing_page_pattern', '[node:menu-link:parents:join-path]/[node:title]');
+  $path_config->save();
+
+  // Drupal 7 strongarm: Panelizer settings for both types. The Panelizer port
+  // still keeps these in variables, so the D7 export in legacy/ is applied
+  // as it is.
+  require_once BACKDROP_ROOT . '/' . backdrop_get_path('module', 'panopoly_pages') . '/legacy/panopoly_pages.strongarm.inc';
+  foreach (panopoly_pages_strongarm() as $name => $export) {
+    if (strpos($name, 'panelizer_') === 0) {
+      variable_set($name, $export->value);
+    }
+  }
+
+  // Drupal 7 defaultconfig permissions, plus the Panelizer permissions that
+  // D7 granted in hook_modules_enabled() during the install profile.
+  $permissions = array();
+  foreach (array('panopoly_page', 'panopoly_landing_page') as $type) {
+    foreach (array('create %s content', 'edit own %s content', 'edit any %s content', 'delete own %s content', 'delete any %s content') as $pattern) {
+      $permissions[] = sprintf($pattern, $type);
+    }
+    foreach (array('breadcrumbs', 'content', 'context', 'defaults', 'layout', 'overview', 'settings') as $component) {
+      $permissions[] = "administer panelizer node $type $component";
+    }
+  }
+  // Use the role API rather than writing user.role.* config directly: user
+  // module's hook_modules_installed() re-saves the admin role from its static
+  // cache right after this, which would drop a direct config write. The
+  // roles came from panopoly_core's config/, so reset the role cache first.
+  backdrop_static_reset('user_roles');
+  foreach (array('administrator', 'editor') as $role) {
+    if (user_role_load($role)) {
+      user_role_grant_permissions($role, $permissions);
+    }
+  }
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function panopoly_pages_uninstall() {
+  config_clear('path.settings', 'node_panopoly_page_pattern');
+  config_clear('path.settings', 'node_panopoly_landing_page_pattern');
+  require_once BACKDROP_ROOT . '/' . backdrop_get_path('module', 'panopoly_pages') . '/legacy/panopoly_pages.strongarm.inc';
+  foreach (array_keys(panopoly_pages_strongarm()) as $name) {
+    if (strpos($name, 'panelizer_') === 0) {
+      variable_del($name);
+    }
+  }
+}
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * Drupal 7 updates 7101-7102 were for sites upgrading between Panopoly 7.x
+ * releases and are not carried over.
+ */
+function panopoly_pages_update_last_removed() {
+  return 7102;
+}

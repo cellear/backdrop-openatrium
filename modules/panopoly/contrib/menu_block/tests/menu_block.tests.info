@@ -1,0 +1,23 @@
+[MenuBlockTreeTestCase]
+name = Menu block trees
+description = Starting level, depth, expanded, fixed parent, follow and sort options of menu block trees.
+group = Menu Block
+file = menu_block.test
+
+[MenuBlockLayoutTestCase]
+name = Menu block in a layout
+description = The configurable Menu block in a Backdrop layout: settings form, saved settings and rendering.
+group = Menu Block
+file = menu_block.test
+
+[MenuBlockApiTestCase]
+name = Menu block API and settings
+description = hook_menu_block_tree_alter(), hook_menu_block_blocks(), the menu order settings page and the menu selected by the page.
+group = Menu Block
+file = menu_block.test
+
+[MenuBlockCtoolsTestCase]
+name = Menu block CTools content type
+description = The menu_tree CTools content type that Panopoly's panes use.
+group = Menu Block
+file = menu_block.test

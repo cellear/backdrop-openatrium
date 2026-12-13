@@ -1,0 +1,4 @@
+name = User picture field
+description = Use an image field as the user account picture field.
+backdrop = 1.x
+type = module

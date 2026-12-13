@@ -1,0 +1,6 @@
+name = Media test
+description = Provides hooks for testing Media module functionality.
+package = Media
+type = module
+backdrop = 1.x
+hidden = TRUE

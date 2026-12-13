@@ -1,0 +1,128 @@
+<?php
+/**
+ * @file
+ * Support module for File Entity tests.
+ */
+
+/**
+ * Implements hook_file_formatter_info().
+ */
+function file_entity_test_file_formatter_info() {
+  $formatters['file_entity_test_never'] = array(
+    'label' => t('Test: never applies'),
+    'view callback' => 'file_entity_test_file_formatter_never_view',
+  );
+  $formatters['file_entity_test_text'] = array(
+    'label' => t('Test: text'),
+    'default settings' => array('prefix' => 'Default'),
+    'view callback' => 'file_entity_test_file_formatter_text_view',
+    'settings callback' => 'file_entity_test_file_formatter_text_settings',
+  );
+  $formatters['file_entity_test_image_only'] = array(
+    'label' => t('Test: images only'),
+    'view callback' => 'file_entity_test_file_formatter_image_only_view',
+    'mime types' => array('image/*'),
+  );
+  return $formatters;
+}
+
+/**
+ * View callback: returns NULL so the chain falls through.
+ */
+function file_entity_test_file_formatter_never_view($file, $display, $langcode) {
+  state_set('file_entity_test_never_called', state_get('file_entity_test_never_called', 0) + 1);
+  return NULL;
+}
+
+/**
+ * View callback: the file name with a prefix.
+ */
+function file_entity_test_file_formatter_text_view($file, $display, $langcode) {
+  return array('#markup' => check_plain($display['settings']['prefix'] . ': ' . $file->filename));
+}
+
+/**
+ * Settings callback for the text formatter.
+ */
+function file_entity_test_file_formatter_text_settings($form, &$form_state, $settings) {
+  $element['prefix'] = array(
+    '#type' => 'textfield',
+    '#title' => t('Prefix'),
+    '#default_value' => $settings['prefix'],
+  );
+  return $element;
+}
+
+/**
+ * View callback for image files only.
+ */
+function file_entity_test_file_formatter_image_only_view($file, $display, $langcode) {
+  return array('#markup' => 'image-only');
+}
+
+/**
+ * Implements hook_file_default_displays().
+ */
+function file_entity_test_file_default_displays() {
+  $displays = array();
+
+  $display = new stdClass();
+  $display->api_version = 1;
+  $display->name = 'document__default__file_entity_test_text';
+  $display->weight = 0;
+  $display->status = TRUE;
+  $display->settings = array('prefix' => 'Original');
+  $displays[$display->name] = $display;
+
+  $display = new stdClass();
+  $display->api_version = 1;
+  $display->name = 'document__default__file_entity_test_never';
+  $display->weight = -5;
+  $display->status = TRUE;
+  $display->settings = '';
+  $displays[$display->name] = $display;
+
+  $display = new stdClass();
+  $display->api_version = 1;
+  $display->name = 'document__default__file_field_file_default';
+  $display->weight = state_get('file_entity_test_weight', 5);
+  $display->status = TRUE;
+  $display->settings = '';
+  $displays[$display->name] = $display;
+
+  return $displays;
+}
+
+/**
+ * Implements hook_file_default_displays_alter().
+ */
+function file_entity_test_file_default_displays_alter(&$displays) {
+  if (isset($displays['document__default__file_field_file_default'])) {
+    $displays['document__default__file_field_file_default']->status = FALSE;
+  }
+  if (isset($displays['document__default__file_entity_test_text'])) {
+    $displays['document__default__file_entity_test_text']->settings['prefix'] = 'Altered';
+  }
+}
+
+/**
+ * Implements hook_file_displays_alter().
+ */
+function file_entity_test_file_displays_alter(&$displays, $file, $view_mode) {
+  state_set('file_entity_test_displays_alter', $view_mode);
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for the D7 form ID file_entity_edit.
+ */
+function file_entity_test_form_file_entity_edit_alter(&$form, &$form_state) {
+  $form['file_entity_test'] = array('#markup' => 'file_entity_test: file_entity_edit altered');
+  $form['#file_entity_test_count'] = isset($form['#file_entity_test_count']) ? $form['#file_entity_test_count'] + 1 : 1;
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for the D7 form ID file_entity_add_upload.
+ */
+function file_entity_test_form_file_entity_add_upload_alter(&$form, &$form_state) {
+  $form['file_entity_test'] = array('#markup' => 'file_entity_test: file_entity_add_upload altered');
+}

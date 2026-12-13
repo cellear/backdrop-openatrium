@@ -1,0 +1,59 @@
+<?php
+
+/**
+ * @file
+ * Installation options for TableField.
+ */
+
+/**
+ * Implements hook_uninstall().
+ */
+function tablefield_uninstall() {
+  config('tablefield.settings')->delete();
+}
+
+/**
+ * Implements hook_field_schema().
+ */
+function tablefield_field_schema($field) {
+  return array(
+    'columns' => array(
+      'value' => array(
+        'type' => 'text',
+        'size' => 'big',
+      ),
+      'format' => array(
+        'type' => 'varchar',
+        'length' => 255,
+        'default value' => '',
+      ),
+    ),
+  );
+}
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * D7 updates 7000-7008 were removed in the Backdrop port. Sites upgrading
+ * from Drupal 7 must first be on tablefield 7.x-3.6 with all its updates run
+ * (Panopoly 7.x-1.x pins 3.6 plus a fix for update 7008).
+ */
+function tablefield_update_last_removed() {
+  return 7008;
+}
+
+/**
+ * Move TableField settings from variables to config.
+ */
+function tablefield_update_1000() {
+  $config = config('tablefield.settings');
+  $config->set('csv_separator', update_variable_get('tablefield_csv_separator', ','));
+  $config->set('detect_encodings', update_variable_get('tablefield_detect_encodings', array(
+    'UTF-8',
+    'ISO-8859-1',
+    'WINDOWS-1251',
+  )));
+  $config->save();
+  update_variable_del('tablefield_csv_separator');
+  update_variable_del('tablefield_detect_encodings');
+}

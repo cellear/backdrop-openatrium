@@ -1,0 +1,5 @@
+name = Libraries test theme
+description = Tests that themes can provide and alter library information.
+backdrop = 1.x
+type = theme
+hidden = TRUE

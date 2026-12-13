@@ -1,0 +1,5 @@
+[EntityCompatTestCase]
+name = Entity API compatibility
+description = Tests the Drupal 7 Entity API function names provided by entity_compat.
+group = Panopoly
+file = entity_compat.test

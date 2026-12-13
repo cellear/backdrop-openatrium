@@ -1,0 +1,27 @@
+{
+    "_config_name": "field.field.field_basic_image_image",
+    "field_name": "field_basic_image_image",
+    "type": "image",
+    "module": "image",
+    "entity_types": [],
+    "active": 1,
+    "locked": 0,
+    "cardinality": 1,
+    "translatable": 0,
+    "deleted": 0,
+    "settings": {
+        "default_image": 0,
+        "uri_scheme": "public"
+    },
+    "indexes": {
+        "fid": [
+            "fid"
+        ]
+    },
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

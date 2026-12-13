@@ -1,0 +1,7 @@
+type = module
+name = Solr search
+description = Offers an implementation of the Search API that uses an Apache Solr server for indexing content.
+dependencies[] = search_api:search_api
+dependencies[] = entity_plus (>=1.x-1.0.10)
+package = Search
+backdrop = 1.x

@@ -1,0 +1,6 @@
+name = Comment alter
+description = "Provides UI to alter nodes' parameters from comment forms."
+backdrop = 1.x
+type = module
+dependencies[] = comment
+dependencies[] = diff

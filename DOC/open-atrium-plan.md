@@ -1,6 +1,6 @@
 # Open Atrium 2 → Backdrop: porting plan (proposal)
 
-Status: **approved by Luke 2026-12-13 (all 5 decisions below).** Builds on [open-atrium.md](open-atrium.md) (size XL, ~40 tasks). Next project if this succeeds: move OA from Panels Everywhere to Backdrop Layouts.
+Status: **approved by Luke 2026-12-13 (all 5 decisions below). P0 done 2026-12-13** (see HANDOFF/handoff-2026-12-13-p0-prep-claude.md). Builds on [open-atrium.md](open-atrium.md) (size XL, ~40 tasks). Next project if this succeeds: move OA from Panels Everywhere to Backdrop Layouts.
 
 Source: Open Atrium 7.x-2.x final, versions pinned in its `drupal-org.make` (D7 core 7.88 + patches, Panopoly 1.87). Same method as Panopoly: one agent per task, PR per task, done = tests pass.
 

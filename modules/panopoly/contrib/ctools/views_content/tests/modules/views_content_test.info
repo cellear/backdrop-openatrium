@@ -1,0 +1,7 @@
+name = Views content panes Test
+description = Test module for Views content panes.
+package = Views
+backdrop = 1.x
+type = module
+dependencies[] = views_content
+hidden = TRUE

@@ -1,0 +1,12 @@
+name = Panopoly Theme
+description = Helps with theming and provides many layouts.
+backdrop = 1.x
+type = module
+package = Panopoly
+version = 1.x-1.0.0-dev
+dependencies[] = panels
+dependencies[] = radix_layouts
+scripts[] = js/panopoly-accordion.js
+stylesheets[all][] = css/panopoly-featured.css
+stylesheets[all][] = css/panopoly-accordian.css
+stylesheets[all][] = css/panopoly-layouts.css

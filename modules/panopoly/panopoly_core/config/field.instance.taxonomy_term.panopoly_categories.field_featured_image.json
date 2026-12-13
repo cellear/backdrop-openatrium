@@ -1,0 +1,63 @@
+{
+    "_config_name": "field.instance.taxonomy_term.panopoly_categories.field_featured_image",
+    "field_name": "field_featured_image",
+    "entity_type": "taxonomy_term",
+    "bundle": "panopoly_categories",
+    "label": "Image",
+    "description": "This is the primary image to be associated with the taxonomy term",
+    "required": 0,
+    "deleted": 0,
+    "settings": {
+        "alt_field": 1,
+        "default_image": 0,
+        "file_directory": "categories",
+        "file_extensions": "png gif jpg jpeg",
+        "max_filesize": "",
+        "max_dimensions": "",
+        "min_dimensions": "300x200",
+        "title_field": 0,
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "image",
+        "type": "image_image",
+        "weight": 1,
+        "settings": {
+            "manualcrop_crop_info": 1,
+            "manualcrop_default_crop_area": 1,
+            "manualcrop_enable": 1,
+            "manualcrop_inline_crop": 0,
+            "manualcrop_instant_crop": 0,
+            "manualcrop_instant_preview": 1,
+            "manualcrop_keyboard": 1,
+            "manualcrop_maximize_default_crop_area": 1,
+            "manualcrop_require_cropping": [],
+            "manualcrop_styles_list": {
+                "panopoly_image_full": "panopoly_image_full"
+            },
+            "manualcrop_styles_mode": "include",
+            "manualcrop_thumblist": 0,
+            "preview_image_style": "panopoly_image_thumbnail",
+            "progress_indicator": "throbber"
+        }
+    },
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "image",
+            "type": "image",
+            "weight": 0,
+            "settings": {
+                "image_link": "",
+                "image_style": "panopoly_image_quarter"
+            }
+        },
+        "featured": {
+            "label": "above",
+            "type": "hidden",
+            "weight": 0,
+            "settings": []
+        }
+    }
+}

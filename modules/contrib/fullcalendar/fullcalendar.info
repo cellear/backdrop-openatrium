@@ -1,0 +1,8 @@
+name = FullCalendar
+description = Provides a views style plugin for FullCalendar
+backdrop = 1.x
+type = module
+package = FullCalendar
+configure = admin/config/user-interface/fullcalendar
+dependencies[] = views
+dependencies[] = date

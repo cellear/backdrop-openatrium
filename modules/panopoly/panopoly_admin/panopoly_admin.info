@@ -1,0 +1,26 @@
+name = Panopoly Admin
+description = Administrative dashboard and related editing interfaces.
+backdrop = 1.x
+type = module
+package = Panopoly
+version = 1.x-1.0.0-dev
+configure = admin/panopoly/settings/panopoly_admin
+
+; Drupal 7 dependencies kept (ported under modules/contrib/ or core in
+; Backdrop). Dropped: defaultconfig, features, strongarm (replaced by config/
+; and hook_install()); jquery_update (Backdrop core ships current jQuery).
+; Added: panels (D7 got it through page_manager handlers) and the admin
+; helpers that D7's panopoly.info enabled for this module's UI
+; (module_filter, save_draft, simplified_menu_admin).
+dependencies[] = admin_views
+dependencies[] = ctools
+dependencies[] = module_filter
+dependencies[] = page_manager
+dependencies[] = panels
+dependencies[] = radix_layouts
+dependencies[] = save_draft
+dependencies[] = simplified_menu_admin
+dependencies[] = views_bulk_operations
+
+stylesheets[all][] = panopoly-admin.css
+scripts[] = panopoly-admin.js

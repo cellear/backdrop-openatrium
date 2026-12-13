@@ -1,0 +1,15 @@
+name = Fieldable Panels Panes
+description = Allow the creation of fieldable panels pane entities.
+package = Panels
+type = module
+backdrop = 1.x
+version = 1.x-1.13.0-dev
+
+dependencies[] = field
+dependencies[] = views
+
+; CTools and Panels are optional on Backdrop. When they are present, FPP
+; entities are offered as Panels content (plugins/content_types) and the CTools
+; access UI is used for per-pane access rules.
+
+configure = admin/structure/fieldable-panels-panes

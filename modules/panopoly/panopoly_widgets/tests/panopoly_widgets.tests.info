@@ -1,0 +1,17 @@
+[PanopolyWidgetsInstallTestCase]
+name = Panopoly Widgets: install
+description = Pane types, fields, View, settings, permissions, Linkit profile, file displays and CTools content types from the converted Drupal 7 exports.
+group = Panopoly
+file = panopoly_widgets.test
+
+[PanopolyWidgetsRenderTestCase]
+name = Panopoly Widgets: rendering
+description = Spotlight, image link, links, map, text and table widgets; panes with a missing required file (spotlight/image/table/links/maps/text_widget.feature).
+group = Panopoly
+file = panopoly_widgets.test
+
+[PanopolyWidgetsContentTestCase]
+name = Panopoly Widgets: content item, list and submenu
+description = "Add content item" title-to-nid handling, "Add content list" sorting and the submenu maximum expanded depth (contentitem/contentlist/submenu_widget.feature).
+group = Panopoly
+file = panopoly_widgets.test

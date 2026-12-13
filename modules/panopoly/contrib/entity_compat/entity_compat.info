@@ -1,0 +1,7 @@
+name = Entity API compatibility
+description = Drupal 7 Entity API function names (entity_save, entity_id, ...) on top of Backdrop core Entity and Entity Plus, for Panopoly's ported modules.
+package = Panopoly
+backdrop = 1.x
+type = module
+dependencies[] = entity
+dependencies[] = entity_plus

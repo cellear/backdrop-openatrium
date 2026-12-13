@@ -1,0 +1,7 @@
+name = Media YouTube Test
+description = Provides hooks for testing Media YouTube module functionality.
+package = Media
+type = module
+backdrop = 1.x
+dependencies[] = media_youtube
+hidden = TRUE

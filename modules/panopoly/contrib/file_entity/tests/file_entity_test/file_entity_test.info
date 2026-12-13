@@ -1,0 +1,7 @@
+name = File Entity Test
+description = Support module for File Entity tests.
+package = Testing
+type = module
+backdrop = 1.x
+hidden = TRUE
+dependencies[] = file_entity

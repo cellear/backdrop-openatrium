@@ -1,0 +1,5 @@
+[PanopolyUsersTestCase]
+name = Panopoly Users
+description = User fields, login and password pages, Drupal 7 one-time login workflow, user page layouts (login.feature).
+group = Panopoly
+file = panopoly_users.test

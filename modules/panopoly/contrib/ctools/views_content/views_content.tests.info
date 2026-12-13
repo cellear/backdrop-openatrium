@@ -1,0 +1,7 @@
+[ViewsContentPanesTest]
+name = Views content panes tests
+description = Tests rendering views content pane displays.
+group = ctools
+file = tests/src/views_content.test
+dependencies[] = ctools
+dependencies[] = views

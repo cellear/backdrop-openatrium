@@ -1,0 +1,5 @@
+[PanopolyThemeWebTestCase]
+name = Panopoly Theme
+description = Bartik default theme, Panopoly layout stubs, accordion style, Featured view mode, Category pages and the layout chooser.
+group = Panopoly
+file = PanopolyThemeWebTestCase.test

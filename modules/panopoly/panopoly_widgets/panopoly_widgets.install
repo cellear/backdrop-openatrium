@@ -1,0 +1,143 @@
+<?php
+/**
+ * @file
+ * Install, update and uninstall functions for Panopoly Widgets.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function panopoly_widgets_install() {
+  // The pane types and fields come from config/; make sure the caches know
+  // about them.
+  backdrop_static_reset('fieldable_panels_panes_type_load_all');
+  entity_info_cache_clear();
+  field_info_cache_clear();
+
+  // Drupal 7 hook_field_default_field_instances_alter(): the allowed file
+  // extensions come from the module settings, and Linkit is switched off on
+  // the image link field when Linkit is missing.
+  panopoly_widgets_apply_file_extensions();
+  if (!module_exists('linkit')) {
+    $instance = field_info_instance('fieldable_panels_pane', 'field_basic_image_link', 'image');
+    if ($instance) {
+      $instance['settings']['linkit']['enable'] = 0;
+      $instance['settings']['linkit']['profile'] = NULL;
+      field_update_instance($instance);
+    }
+  }
+
+  // Drupal 7 strongarm (defaultconfig) settings for media_wysiwyg. The media
+  // port keeps its own settings in variables.
+  variable_set('media_wysiwyg_alignment', 0);
+  variable_set('media_wysiwyg_default_render', 'field_attach');
+
+  panopoly_widgets_grant_default_permissions();
+}
+
+/**
+ * Grants the Drupal 7 defaultconfig permissions.
+ *
+ * Only permissions that exist on this site are granted (some came from D7
+ * file_entity and are named differently, or not at all, in Backdrop core).
+ */
+function panopoly_widgets_grant_default_permissions() {
+  $editor_permissions = array('add media from remote sources');
+  foreach (array_keys(panopoly_widgets_bundles()) as $bundle) {
+    foreach (array('create', 'edit', 'delete') as $op) {
+      $editor_permissions[] = "$op fieldable $bundle";
+    }
+  }
+  foreach (array('audio', 'document', 'image', 'video') as $type) {
+    foreach (array('delete', 'download', 'edit') as $op) {
+      $editor_permissions[] = "$op any $type files";
+      $editor_permissions[] = "$op own $type files";
+    }
+  }
+  $grants = array(
+    'administrator' => array_merge($editor_permissions, array('access media browser', 'create files', 'view files', 'view own files')),
+    'editor' => $editor_permissions,
+    BACKDROP_AUTHENTICATED_ROLE => array('access media browser', 'view files', 'view own files'),
+    BACKDROP_ANONYMOUS_ROLE => array('view files', 'view own files'),
+  );
+
+  $known = array_keys(module_invoke_all('permission'));
+  backdrop_static_reset('user_roles');
+  foreach ($grants as $role => $permissions) {
+    $permissions = array_intersect($permissions, $known);
+    if ($permissions && user_role_load($role)) {
+      user_role_grant_permissions($role, $permissions);
+    }
+  }
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function panopoly_widgets_uninstall() {
+  // Fields and pane types come from config/; Backdrop removes the module's
+  // config files, but fields keep their data until purged, as in D7.
+  variable_del('media_wysiwyg_alignment');
+  variable_del('media_wysiwyg_default_render');
+}
+
+/**
+ * Implements hook_field_schema().
+ */
+function panopoly_widgets_field_schema($field) {
+  if ($field['type'] == 'panopoly_spotlight') {
+    $schema['columns']['title'] = array(
+      'type' => 'varchar',
+      'length' => '255',
+      'not null' => FALSE,
+    );
+
+    $schema['columns']['description'] = array(
+      'type' => 'text',
+      'size' => 'big',
+      'not null' => FALSE,
+    );
+
+    $schema['columns']['fid'] = array(
+      'type' => 'int',
+      'not null' => FALSE,
+      'unsigned' => TRUE,
+    );
+
+    $schema['columns']['link'] = array(
+      'type' => 'varchar',
+      'length' => '255',
+      'not null' => FALSE,
+    );
+
+    $schema['columns']['alt'] = array(
+      'type' => 'varchar',
+      'length' => '255',
+      'not null' => FALSE,
+    );
+
+    $schema['indexes'] = array(
+      'fid' => array('fid'),
+    );
+
+    $schema['foreign keys'] = array(
+      'fid' => array(
+        'table' => 'file_managed',
+        'columns' => array('fid' => 'fid'),
+      ),
+    );
+
+    return $schema;
+  }
+}
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * Drupal 7 updates 7001-7026 were for sites upgrading between Panopoly 7.x
+ * releases. A D7 site must be on the last Panopoly 7.x-1.x release with its
+ * updates run before upgrading.
+ */
+function panopoly_widgets_update_last_removed() {
+  return 7026;
+}

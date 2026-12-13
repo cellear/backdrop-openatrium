@@ -1,0 +1,7 @@
+name = Media Vimeo Test
+description = Provides hooks for testing Media Vimeo module functionality.
+package = Media
+type = module
+backdrop = 1.x
+dependencies[] = media_vimeo
+hidden = TRUE

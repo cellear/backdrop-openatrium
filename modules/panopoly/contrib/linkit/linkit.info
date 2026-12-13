@@ -1,0 +1,10 @@
+name = Linkit
+description = Provides an easy interface for inserting links.
+type = module
+backdrop = 1.x
+package = User interface
+configure = admin/config/content/linkit
+dependencies[] = ctools
+
+; Ported to Backdrop from Drupal 7 linkit 7.x-3.6.
+version = 1.x-3.6

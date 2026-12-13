@@ -1,0 +1,9 @@
+{
+    "_config_name": "taxonomy.vocabulary.panopoly_categories",
+    "name": "Categories",
+    "machine_name": "panopoly_categories",
+    "description": "This is a sitewide taxonomy of categories to organize the content on your site!",
+    "hierarchy": 0,
+    "language": 0,
+    "weight": 0
+}

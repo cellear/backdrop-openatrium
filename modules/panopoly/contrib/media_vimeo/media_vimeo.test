@@ -1,0 +1,150 @@
+<?php
+
+/**
+ * @file
+ * Tests for media_vimeo.module.
+ *
+ * Added in the Backdrop port: D7 media_vimeo 2.1 ships no tests. These mirror
+ * media_youtube's tests and use media_vimeo_test's fake oEmbed endpoint, so
+ * they don't need vimeo.com.
+ */
+
+// Backdrop loads test files per class from *.tests.info, so the base class
+// from media_internet's tests isn't loaded automatically.
+if (!class_exists('MediaInternetTestHelper', FALSE)) {
+  require_once BACKDROP_ROOT . '/' . backdrop_get_path('module', 'media_internet') . '/tests/media_internet.test';
+}
+
+/**
+ * Provides methods specifically for testing Media Vimeo's video handling.
+ */
+class MediaVimeoTestHelper extends MediaInternetTestHelper {
+  function setUp() {
+    $modules = func_get_args();
+    if (isset($modules[0]) && is_array($modules[0])) {
+      $modules = $modules[0];
+    }
+    $modules[] = 'media_vimeo';
+    parent::setUp($modules);
+  }
+}
+
+/**
+ * Tests URL parsing, the vimeo:// stream wrapper and the video theme.
+ */
+class MediaVimeoStreamWrapperTestCase extends MediaVimeoTestHelper {
+  function setUp() {
+    parent::setUp('media_vimeo_test');
+  }
+
+  /**
+   * Tests that every supported URL form parses to a vimeo:// URI.
+   */
+  function testParse() {
+    $urls = array(
+      'https://vimeo.com/21869117',
+      'http://vimeo.com/21869117',
+      'https://vimeo.com/video/21869117',
+      'https://vimeo.com/groups/motion/videos/21869117',
+      'https://vimeo.com/channels/staffpicks/21869117',
+      'https://vimeo.com/album/12345/video/21869117',
+      '<iframe src="https://player.vimeo.com/video/21869117" width="500"></iframe>',
+    );
+    foreach ($urls as $url) {
+      $handler = new MediaVimeoTestHandler($url);
+      $this->assertEqual($handler->parse($url), 'vimeo://v/21869117', format_string('%url parses to vimeo://v/21869117.', array('%url' => $url)));
+      $this->assertTrue($handler->claim($url), format_string('Handler claims %url.', array('%url' => $url)));
+    }
+
+    $handler = new MediaVimeoTestHandler('https://www.youtube.com/watch?v=9g2U12SsRns');
+    $this->assertFalse($handler->parse('https://www.youtube.com/watch?v=9g2U12SsRns'), 'A YouTube URL is not claimed.');
+  }
+
+  /**
+   * Tests the stream wrapper.
+   */
+  function testStreamWrapper() {
+    $wrappers = file_get_stream_wrappers();
+    $this->assertTrue(isset($wrappers['vimeo']), 'The vimeo stream wrapper is registered.');
+
+    $uri = 'vimeo://v/21869117';
+    $wrapper = file_stream_wrapper_get_instance_by_uri($uri);
+    $this->assertTrue($wrapper instanceof MediaVimeoStreamWrapper, 'The vimeo:// URI gets a MediaVimeoStreamWrapper.');
+    $this->assertEqual($wrapper->get_parameters(), array('v' => '21869117'), 'Parameters are parsed from the URI.');
+    $this->assertEqual($wrapper->interpolateUrl(), 'https://vimeo.com/21869117', 'The URI maps to the vimeo.com URL.');
+    $this->assertEqual(file_create_url($uri), 'https://vimeo.com/21869117', 'file_create_url() returns the vimeo.com URL.');
+    $this->assertEqual(file_get_mimetype($uri), 'video/vimeo', 'The MIME type is video/vimeo.');
+    $this->assertEqual($wrapper->getOriginalThumbnailPath(), 'https://i.vimeocdn.com/video/21869117_295x166.jpg', 'The thumbnail URL comes from oEmbed.');
+  }
+
+  /**
+   * Tests the embed markup and its options.
+   */
+  function testTheme() {
+    $options = array(
+      'width' => 640,
+      'height' => 360,
+      'color' => '',
+      'protocol_specify' => 0,
+      'protocol' => 'https://',
+      'autoplay' => 0,
+      'loop' => 0,
+      'title' => 1,
+      'byline' => 1,
+      'portrait' => 1,
+      'api' => 0,
+    );
+    $output = theme('media_vimeo_video', array('uri' => 'vimeo://v/21869117', 'options' => $options));
+    $this->verbose(check_plain($output));
+    $this->assertTrue(strpos($output, 'src="//player.vimeo.com/video/21869117"') !== FALSE, 'Default embed uses a protocol-relative player URL with no query.');
+    $this->assertTrue(strpos($output, 'width="640" height="360"') !== FALSE, 'Width and height are set.');
+    $this->assertTrue(strpos($output, 'class="media-vimeo-video') !== FALSE, 'Wrapper has the theme hook class.');
+
+    $options = array('autoplay' => 1, 'title' => 0, 'api' => 1, 'color' => '#00adef', 'protocol_specify' => 1) + $options;
+    $output = theme('media_vimeo_video', array('uri' => 'vimeo://v/21869117', 'options' => $options));
+    $this->verbose(check_plain($output));
+    $this->assertTrue(preg_match('@src="https://player\.vimeo\.com/video/21869117\?api=1&autoplay=1&player_id=media-vimeo-21869117[^"]*&title=0&color=00adef"@', $output), 'Options are added to the player URL.');
+    $this->assertTrue(strpos($output, 'id="media-vimeo-21869117') !== FALSE, 'The JS API adds an id attribute.');
+  }
+}
+
+/**
+ * Test the MediaInternetVimeoHandler provider through the web UI.
+ */
+class MediaInternetVimeoTestCase extends MediaVimeoTestHelper {
+  function setUp() {
+    parent::setUp('media_vimeo_test');
+
+    // Disable the private file system, which the test setup enables, so we
+    // can test the upload wizard correctly.
+    config_set('system.core', 'file_private_path', '');
+
+    $web_user = $this->backdropCreateUser(array('create files', 'add media from remote sources', 'edit own video files', 'view files'));
+    $this->backdropLogin($web_user);
+  }
+
+  /**
+   * Tests Vimeo file handler.
+   */
+  function testVimeoFileHandling() {
+    // Add a video file by providing a URL to the resource on Vimeo.
+    $edit = array();
+    $edit['embed_code'] = 'https://vimeo.com/21869117';
+    $this->backdropPost('file/add/web', $edit, t('Next'));
+
+    // Check that the file exists in the database.
+    $fid = $this->getLastFileId();
+    $file = file_load($fid);
+    $this->assertTrue($file, t('File found in database.'));
+    $this->assertEqual($file->uri, 'vimeo://v/21869117', 'The file URI is vimeo://v/21869117.');
+    $this->assertEqual($file->filemime, 'video/vimeo', 'The file MIME type is video/vimeo.');
+    $this->assertEqual($file->filename, 'Vimeo test video 21869117', 'The file name comes from the oEmbed title.');
+
+    // Check that the video file has been uploaded.
+    $this->assertRaw(t('!type %name was uploaded.', array('!type' => 'Video', '%name' => $file->filename)), t('Video file uploaded.'));
+
+    // Verify that the video formatter is used to render the full video.
+    $this->backdropGet('file/' . $file->fid);
+    $this->assertRaw('src="//player.vimeo.com/video/21869117"', 'Video displayed using the Media: Vimeo Video formatter.');
+  }
+}

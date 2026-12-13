@@ -1,0 +1,30 @@
+{
+    "_config_name": "field.field.field_featured_status",
+    "field_name": "field_featured_status",
+    "type": "list_boolean",
+    "module": "list",
+    "entity_types": [],
+    "active": 1,
+    "locked": 0,
+    "cardinality": 1,
+    "translatable": 0,
+    "deleted": 0,
+    "settings": {
+        "allowed_values": [
+            "No",
+            "Yes"
+        ],
+        "allowed_values_function": ""
+    },
+    "indexes": {
+        "value": [
+            "value"
+        ]
+    },
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

@@ -1,0 +1,5 @@
+[PanopolyWysiwygTestCase]
+name = Panopoly WYSIWYG
+description = Text formats, CKEditor 5 settings, filters and the format selector.
+group = Panopoly
+file = tests/panopoly_wysiwyg.test

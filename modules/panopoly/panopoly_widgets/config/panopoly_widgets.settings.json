@@ -1,0 +1,6 @@
+{
+    "_config_name": "panopoly_widgets.settings",
+    "file_extensions": "txt doc docx xls xlsx pdf ppt pptx pps ppsx odt ods odp",
+    "spotlight_pause_play_buttons": true,
+    "spotlight_rotation_time": 5
+}

@@ -1,0 +1,5 @@
+[TableFieldWidgetTestCase]
+name = TableField widget and formatter
+description = Tests the TableField widget form structure, rebuild, header orientation, paste import, CSV export and settings.
+group = TableField
+file = tests/tablefield.test

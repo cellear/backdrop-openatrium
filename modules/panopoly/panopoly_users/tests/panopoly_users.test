@@ -1,0 +1,198 @@
+<?php
+/**
+ * @file
+ * Tests for Panopoly Users.
+ *
+ * Follows the scenarios of Panopoly's login.feature (without changing it),
+ * plus checks of the converted Drupal 7 exports.
+ */
+
+class PanopolyUsersTestCase extends BackdropWebTestCase {
+
+  /**
+   * Runs under the 'testing' profile (see panopoly_pages.test for why).
+   *
+   * The administrator and editor roles come from panopoly_core in the
+   * profile; they are created here first so that hook_install() can grant
+   * them their permissions.
+   */
+  protected $profile = 'testing';
+
+  public function setUp() {
+    parent::setUp();
+    foreach (array('administrator', 'editor') as $name) {
+      $role = new stdClass();
+      $role->name = $name;
+      $role->label = ucfirst($name);
+      user_role_save($role);
+    }
+    module_enable(array('panopoly_users'), TRUE);
+    $this->resetAll();
+  }
+
+  /**
+   * Fields, field group, settings and permissions from the Drupal 7 exports.
+   */
+  public function testInstall() {
+    $about = field_info_instance('user', 'field_user_about', 'user');
+    $this->assertEqual($about['widget']['type'], 'text_textarea_with_summary', 'About field uses the summary widget.');
+    $picture = field_info_instance('user', 'field_user_picture', 'user');
+    $this->assertEqual($picture['settings']['min_dimensions'], '80x80', 'D7 min_resolution became min_dimensions.');
+    $this->assertEqual($picture['settings']['file_directory'], 'pictures', 'Picture directory kept.');
+
+    $group = config_get('field_group.field_group.user.user.form.group_user_profile');
+    $this->assertEqual($group['children'], array('field_user_about'), 'User Profile field group holds the About field.');
+
+    $this->assertEqual(config_get('user_picture_field.settings', 'source_field'), 'field_user_picture', 'user_picture_field copies field_user_picture.');
+    $this->assertEqual(config_get('system.core', 'user_pictures'), 1, 'User pictures are on.');
+    $this->assertFalse(config_get('system.core', 'user_password_reject_weak'), 'Weak passwords are accepted, as in Drupal 7.');
+
+    foreach (array('user_login', 'user_password', 'user_register') as $task_id) {
+      $this->assertFalse(pm_existing_pages_is_disabled($task_id), "Existing page $task_id is enabled.");
+    }
+    $this->assertIdentical(variable_get('page_manager_user_view_disabled', TRUE), FALSE, 'Page Manager user view is enabled.');
+    $this->assertEqual(variable_get('panelizer_user:user:default_selection'), 'user:user:default:default', 'Panelizer default selection.');
+
+    backdrop_static_reset('user_roles');
+    $admin = user_role_load('administrator')->permissions;
+    $editor = user_role_load('editor')->permissions;
+    $this->assertTrue(in_array('administer panelizer user user settings', $admin), 'Administrator can administer user Panelizer settings.');
+    $this->assertTrue(in_array('administer panelizer user user layout', $editor), 'Editor can change user Panelizer layouts.');
+    $this->assertFalse(in_array('administer panelizer user user settings', $editor), 'Editor cannot administer user Panelizer settings.');
+  }
+
+  /**
+   * login.feature: "Editor is able to login", plus the login destination.
+   */
+  public function testLogin() {
+    $account = $this->backdropCreateUser(array());
+    $account->roles[] = 'editor';
+    $account->save();
+
+    $this->backdropGet('user');
+    $this->assertUrl('user/login', array(), 'Anonymous users on /user get the login page.');
+    $this->assertRaw('radix-burr-flipped', 'The login page uses the Panels layout.');
+    $this->assertNoLink(t('Reset password'), 'Backdrop\'s links under the form are removed.');
+
+    $this->backdropPost(NULL, array('name' => $account->name, 'pass' => $account->pass_raw), t('Log in'));
+    $this->assertLink(t('Log out'));
+    $this->assertUrl('<front>', array(), 'Users go to the home page after logging in.');
+
+    $this->backdropLogout();
+    config_set('panopoly_users.settings', 'login_destination', 'user/' . $account->uid . '/edit');
+    $this->backdropPost('user/login', array('name' => $account->name, 'pass' => $account->pass_raw), t('Log in'));
+    $this->assertUrl('user/' . $account->uid . '/edit', array(), 'The login destination setting is used.');
+  }
+
+  /**
+   * login.feature: "User can request a new password if it has been lost".
+   */
+  public function testRequestPassword() {
+    $account = $this->backdropCreateUser(array());
+    $this->backdropGet('user/login');
+    $this->assertText('If you forgot your password, request a new password.');
+    $this->clickLink('request a new password');
+    $this->assertText('Request new password');
+    $this->backdropPost(NULL, array('name' => $account->name), t('E-mail new password'));
+    $this->assertText('Further instructions have been sent to your e-mail address.');
+    $this->assertText('Log in');
+    $this->assertEqual(count($this->backdropGetMails(array('key' => 'password_reset'))), 1, 'The password reset mail was sent.');
+  }
+
+  /**
+   * login.feature: "User can change password after using one-time-login-url".
+   */
+  public function testOneTimeLogin() {
+    $account = $this->backdropCreateUser(array());
+    $this->backdropGet(user_pass_reset_url($account));
+    $h1 = $this->xpath('//h1');
+    $this->assertEqual(trim(strip_tags($h1[0]->asXML())), 'Reset password', 'Heading is "Reset password".');
+    $this->assertText('This login can be used only once.');
+
+    $this->backdropPost(NULL, array(), t('Log in'));
+    $this->assertText('You have just used your one-time login link. It is no longer necessary to use this link to log in. Please change your password.');
+    $this->assertNoFieldByName('current_pass', NULL, 'No current password is needed.');
+    $this->backdropPost(NULL, array('pass[pass1]' => 'mycoolpassword', 'pass[pass2]' => 'mycoolpassword'), t('Save'));
+    $this->assertText('The changes have been saved.');
+    $this->clickLink(t('Log out'));
+
+    // The new password works and the link can't be used again.
+    $account->pass_raw = 'mycoolpassword';
+    $this->backdropLogin($account);
+    $this->backdropLogout();
+    $this->backdropGet(user_pass_reset_url($account));
+    $this->assertText('You have tried to use a reset password link that has either been used or is no longer valid.');
+
+    // Mismatched passwords are refused.
+    $other = $this->backdropCreateUser(array());
+    $this->backdropGet(user_pass_reset_url($other));
+    $this->backdropPost(NULL, array(), t('Log in'));
+    $this->backdropPost(NULL, array('pass[pass1]' => 'one', 'pass[pass2]' => 'two'), t('Save'));
+    $this->assertText(t('The specified passwords do not match.'));
+  }
+
+  /**
+   * An invalid link is still refused (handled by Backdrop core).
+   */
+  public function testInvalidOneTimeLogin() {
+    $account = $this->backdropCreateUser(array());
+    $url = user_pass_reset_url($account);
+    $this->backdropGet($url . 'x');
+    $this->assertText('You have tried to use a reset password link that has either been used or is no longer valid.');
+    $this->backdropGet($url . 'x/login');
+    $this->assertNoLink(t('Log out'), 'A tampered login link does not log in.');
+  }
+
+  /**
+   * With the Drupal 7 workflow off, Backdrop's own one-time login is used.
+   */
+  public function testBackdropWorkflow() {
+    config_set('panopoly_users.settings', 'd7_password_reset', FALSE);
+    menu_rebuild();
+    $account = $this->backdropCreateUser(array());
+    $this->backdropGet(user_pass_reset_url($account));
+    $this->assertNoText('This login can be used only once.');
+    $this->assertFieldByName('pass', NULL, 'Backdrop\'s set-password form is shown.');
+    $this->backdropGet('user/password');
+    $this->assertFieldById('edit-submit', t('Reset password'), 'Backdrop\'s button label.');
+  }
+
+  /**
+   * Settings form.
+   */
+  public function testSettingsForm() {
+    $this->backdropLogin($this->backdropCreateUser(array('administer users')));
+    $this->backdropPost('admin/config/people/panopoly-users', array(
+      'login_destination' => 'node',
+      'remove_tabs' => 0,
+      'd7_password_reset' => FALSE,
+    ), t('Save configuration'));
+    $config = config('panopoly_users.settings');
+    $this->assertEqual($config->get('login_destination'), 'node');
+    $this->assertIdentical($config->get('remove_tabs'), FALSE);
+    $this->assertIdentical($config->get('d7_password_reset'), FALSE);
+    // The menu is rebuilt: the tabs are back and core's reset page is used.
+    $this->backdropLogout();
+    $this->backdropGet('user/login');
+    $this->assertLink(t('Reset password'));
+    $this->backdropGet('user/password');
+    $this->assertFieldById('edit-submit', t('Reset password'));
+  }
+
+  /**
+   * The user page uses the Panelizer defaults.
+   */
+  public function testUserPage() {
+    $account = $this->backdropCreateUser(array('access user profiles'));
+    $this->backdropLogin($account);
+    $this->backdropGet('user/' . $account->uid);
+    $this->assertRaw('radix-phelan', 'Page Manager layout for the user page.');
+    $this->assertRaw('radix-boxton', 'Panelizer default layout for the user.');
+    $this->assertText(t('Member for'), 'The D7 "summary" pane shows Backdrop\'s "Member for".');
+
+    $this->backdropGet('user/' . $account->uid . '/edit');
+    $this->assertText('User Profile', 'The User Profile field group is on the account form.');
+    $this->assertFieldByName('files[field_user_picture_und_0]', NULL, 'Picture upload field.');
+  }
+
+}

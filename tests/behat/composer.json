@@ -1,0 +1,14 @@
+{
+  "name": "cellear/backdrop-openatrium-behat",
+  "description": "Open Atrium acceptance features (the porting spec).",
+  "require": {
+    "behat/behat": "~3.6.1",
+    "drupal/drupal-extension": "~4.0.1",
+    "behat/mink-goutte-driver": "^1.2",
+    "behat/mink-selenium2-driver": "^1.4"
+  },
+  "config": {
+    "platform": {"php": "7.3.33"},
+    "allow-plugins": {"composer/installers": true}
+  }
+}

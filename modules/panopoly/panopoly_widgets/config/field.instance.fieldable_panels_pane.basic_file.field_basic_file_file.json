@@ -1,0 +1,64 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.basic_file.field_basic_file_file",
+    "field_name": "field_basic_file_file",
+    "entity_type": "fieldable_panels_pane",
+    "bundle": "basic_file",
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "file",
+            "settings": [],
+            "type": "file_default",
+            "weight": 2
+        }
+    },
+    "label": "File",
+    "required": 1,
+    "settings": {
+        "description_field": 0,
+        "file_directory": "general",
+        "file_extensions": "txt doc docx xls xlsx pdf ppt pptx pps ppsx odt ods odp",
+        "max_filesize": "",
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "media",
+        "settings": {
+            "allowed_schemes": {
+                "private": "private",
+                "public": "public",
+                "vimeo": 0,
+                "youtube": 0
+            },
+            "allowed_types": {
+                "audio": 0,
+                "document": "document",
+                "image": 0,
+                "video": 0
+            },
+            "browser_plugins": {
+                "media_default--media_browser_1": "media_default--media_browser_1",
+                "media_default--media_browser_my_files": 0,
+                "media_internet": 0,
+                "upload": "upload"
+            },
+            "manualcrop_crop_info": 1,
+            "manualcrop_default_crop_area": 1,
+            "manualcrop_enable": 0,
+            "manualcrop_inline_crop": 0,
+            "manualcrop_instant_crop": false,
+            "manualcrop_instant_preview": 1,
+            "manualcrop_keyboard": 1,
+            "manualcrop_maximize_default_crop_area": 0,
+            "manualcrop_require_cropping": [],
+            "manualcrop_styles_list": [],
+            "manualcrop_styles_mode": "include",
+            "manualcrop_thumblist": 0
+        },
+        "type": "media_generic",
+        "weight": 2
+    },
+    "deleted": 0
+}

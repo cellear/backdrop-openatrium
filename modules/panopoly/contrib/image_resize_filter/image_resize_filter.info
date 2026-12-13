@@ -1,0 +1,7 @@
+name = Image Resize Filter
+description = A filter that automatically resizes images to their width and height dimensions.
+backdrop = 1.x
+type = module
+package = Input filters
+configure = admin/config/content/formats
+

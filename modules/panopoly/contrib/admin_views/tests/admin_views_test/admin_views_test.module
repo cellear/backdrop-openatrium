@@ -1,0 +1,32 @@
+<?php
+
+/**
+ * @file
+ * Administration views test module.
+ */
+
+/**
+ * Implements hook_menu().
+ *
+ * Backdrop port: placed under admin/content/comment, the path admin_views
+ * replaces in Backdrop (D7 used admin/content).
+ */
+function admin_views_test_menu() {
+  $items = array();
+
+  $items['admin/content/comment/admin_views_test'] = array(
+    'title' => 'Administration views test',
+    'description' => 'Administration views test',
+    'page callback' => 'admin_views_test_page_callback',
+    'access callback' => TRUE,
+  );
+
+  return $items;
+}
+
+/**
+ * Test page callback.
+ */
+function admin_views_test_page_callback() {
+  return 'Administration views test page callback';
+}

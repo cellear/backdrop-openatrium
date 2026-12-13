@@ -1,0 +1,75 @@
+<?php
+/**
+ * @file
+ * Install, update and uninstall functions for the Image Resize Filter module.
+ */
+
+/**
+ * Implements hook_uninstall().
+ */
+function image_resize_filter_uninstall() {
+  // Delete all cached images.
+  backdrop_load('module', 'image_resize_filter');
+  image_resize_filter_delete_all();
+}
+
+/**
+ * Implements hook_requirements().
+ */
+function image_resize_filter_requirements($phase) {
+  $requirements = array();
+  $t = get_t();
+
+  // This check for the 'image_get_toolkit' function is needed for install
+  // profiles. See: https://www.drupal.org/node/579450
+  if ($phase == 'install' && function_exists('image_get_toolkit')) {
+    if (!image_get_toolkit()) {
+      $requirements['image_resize_filter'] = array(
+        'title' => $t('Image resize filter'),
+        'description' => $t('Image Resize Filter requires at least one active image toolkit on your server.'),
+        'severity' => REQUIREMENT_ERROR,
+      );
+    }
+  }
+
+  return $requirements;
+}
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function image_resize_filter_update_last_removed() {
+  return 7000;
+}
+
+/**
+ * Move settings from variables to config.
+ */
+function image_resize_filter_update_1000() {
+  config_set('image_resize_filter.settings', 'threshold', update_variable_get('image_resize_filter_threshold', 10));
+  update_variable_del('image_resize_filter_threshold');
+}
+
+/**
+ * Add an image style for webp conversion.
+ */
+function image_resize_filter_update_1100() {
+  $data = array(
+    'overridden' => FALSE,
+    'module' => 'image_resize_filter',
+    'label' => 'Webp conversion',
+    'name' => 'webp_image_resize_filter',
+    'effects' => array(
+    array(
+      'name' => 'coloractions_convert',
+      'data' => array(
+        'format' => 'image/webp',
+      ),
+      'weight' => 99,
+    ),
+    ),
+  );
+  $config = config('image.style.webp_image_resize_filter');
+  $config->setData($data);
+  $config->save();
+}

@@ -1,0 +1,8 @@
+name = Administration views
+description = Replaces system object management pages with real views.
+package = Administration
+backdrop = 1.x
+type = module
+dependencies[] = views
+dependencies[] = views_bulk_operations
+configure = admin/structure/views

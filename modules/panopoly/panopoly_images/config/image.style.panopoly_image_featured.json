@@ -1,0 +1,38 @@
+{
+    "_config_name": "image.style.panopoly_image_featured",
+    "storage": 4,
+    "module": "panopoly_images",
+    "label": "Featured",
+    "name": "panopoly_image_featured",
+    "effects": [
+        {
+            "name": "manualcrop_crop",
+            "data": {
+                "width": 48,
+                "height": 26,
+                "keepproportions": 1,
+                "reuse_crop_style": "panopoly_image_full",
+                "style_name": "panopoly_image_featured"
+            },
+            "weight": 0
+        },
+        {
+            "name": "image_scale",
+            "data": {
+                "width": 480,
+                "height": "",
+                "upscale": 0
+            },
+            "weight": 1
+        },
+        {
+            "name": "image_crop",
+            "data": {
+                "width": 480,
+                "height": 260,
+                "anchor": "center-center"
+            },
+            "weight": 3
+        }
+    ]
+}

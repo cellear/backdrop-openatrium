@@ -1,0 +1,29 @@
+<?php
+
+/**
+ * @file
+ * Tests for the Fieldable Panels Panes module with Panels and Entity API.
+ */
+
+require_once __DIR__ . '/fpp.helper.test';
+require_once __DIR__ . '/fpp.with_panels.test';
+
+/**
+ * Tests for the Fieldable Panels Panes module with Panels and Entity API.
+ */
+class FppWithPanelsAndEntityTest extends FppWithPanelsTest {
+
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(array $modules = array()) {
+    // Entity API. Backdrop port: D7 Entity API's role is played by
+    // entity_plus, as Backdrop core's 'entity' module is always enabled.
+    $modules[] = 'entity_plus';
+
+    // The parent setup method will do all of the rest.
+    parent::setUp($modules);
+  }
+
+}

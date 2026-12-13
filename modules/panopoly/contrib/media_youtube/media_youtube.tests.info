@@ -1,0 +1,11 @@
+[MediaInternetYouTubeTestCase]
+name = YouTube file handler provider
+description = Test the YouTube handler provider.
+group = Media YouTube
+file = media_youtube.test
+
+[MediaYouTubeStreamWrapperTestCase]
+name = YouTube stream wrapper and theme
+description = Test YouTube URL parsing, the youtube:// stream wrapper and embed markup.
+group = Media YouTube
+file = media_youtube.test

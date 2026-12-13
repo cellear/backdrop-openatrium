@@ -1,0 +1,40 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.spotlight.field_basic_spotlight_items",
+    "field_name": "field_basic_spotlight_items",
+    "entity_type": "fieldable_panels_pane",
+    "bundle": "spotlight",
+    "default_value": null,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "panopoly_widgets",
+            "settings": {
+                "image_style": "panopoly_image_spotlight"
+            },
+            "type": "panopoly_spotlight_default",
+            "weight": 0
+        }
+    },
+    "label": "Items",
+    "required": 0,
+    "settings": {
+        "alt_field": 0,
+        "default_image": 0,
+        "file_directory": "general",
+        "file_extensions": "jpg jpeg gif png",
+        "max_filesize": "",
+        "title_field": 0,
+        "user_register_form": false,
+        "min_dimensions": "",
+        "max_dimensions": ""
+    },
+    "widget": {
+        "active": 0,
+        "module": "panopoly_widgets",
+        "settings": [],
+        "type": "panopoly_spotlight_form",
+        "weight": 3
+    },
+    "deleted": 0
+}

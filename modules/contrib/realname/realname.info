@@ -1,0 +1,7 @@
+name = Real Name
+description = Provides token-based name displays for users based on fields.
+backdrop = 1.x
+type = module
+
+configure = admin/config/people/realname
+dependencies[] = entity

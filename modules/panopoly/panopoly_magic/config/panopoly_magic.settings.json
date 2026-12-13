@@ -1,0 +1,11 @@
+{
+    "_config_name": "panopoly_magic.settings",
+    "live_preview": 1,
+    "pane_add_preview": 3,
+    "pane_show_description": 1,
+    "show_panels_styles": 0,
+    "strip_js_from_preview": 0,
+    "preview_use_legacy_fieldset": 0,
+    "hidden_view_mode_options": "rss\nsearch_index\nsearch_result\ntoken\npreview\ndiff_standard",
+    "modal_style": null
+}

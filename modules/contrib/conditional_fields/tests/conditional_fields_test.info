@@ -1,0 +1,7 @@
+name = Conditional Fields test
+description = Provides hooks for testing Conditional Fields.
+package = Fields
+backdrop = 1.x
+type = module
+dependencies[] = conditional_fields
+hidden = TRUE

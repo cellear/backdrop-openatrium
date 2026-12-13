@@ -1,0 +1,56 @@
+{
+    "_config_name": "filter.format._panopoly_custom",
+    "format": "_panopoly_custom",
+    "name": "Panopoly Custom",
+    "weight": 0,
+    "editor": "ckeditor5",
+    "editor_settings": {
+        "toolbar": [
+            "bold",
+            "italic",
+            "underline",
+            "strikethrough",
+            "|",
+            "alignment:left",
+            "alignment:center",
+            "alignment:right",
+            "alignment:justify",
+            "|",
+            "bulletedList",
+            "numberedList",
+            "outdent",
+            "indent",
+            "|",
+            "undo",
+            "redo",
+            "|",
+            "backdropLink",
+            "|",
+            "heading",
+            "|",
+            "specialCharacters"
+        ],
+        "heading_list": [
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6"
+        ],
+        "style_list": [],
+        "image_upload": {
+            "status": 0,
+            "dimensions": {
+                "max_width": "",
+                "max_height": ""
+            },
+            "max_size": null,
+            "scheme": "public",
+            "directory": "inline-images"
+        }
+    },
+    "filters": {},
+    "cache": true,
+    "status": 1
+}

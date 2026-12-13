@@ -1,0 +1,23 @@
+[LinkitProfileUICRUDTestCase]
+name = Linkit Profile
+description = Test that a Linkit profile can be created/read(load)/updated/deleted.
+group = Linkit
+file = test/linkit_profile.test
+
+[LinkitsearchPluginNodeTestCase]
+name = Linkit Search plugin (Node)
+description = Test the node search plugin.
+group = Linkit
+file = test/linkit_search_plugin_node.test
+
+[LinkitsearchPluginTaxonomyTermTestCase]
+name = Linkit Search plugin (Taxonomy term)
+description = Test the taxonomy term search plugin.
+group = Linkit
+file = test/linkit_search_plugin_taxonomy_term.test
+
+[LinkitsearchPluginUserTestCase]
+name = Linkit Search plugin (User)
+description = Test the user search plugin.
+group = Linkit
+file = test/linkit_search_plugin_user.test

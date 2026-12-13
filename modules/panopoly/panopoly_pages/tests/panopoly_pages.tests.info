@@ -1,0 +1,5 @@
+[PanopolyPagesTestCase]
+name = Panopoly Pages
+description = Content Page and Landing Page types: install, add forms, featured image, URL aliases, Panelizer defaults (contentpage.feature, landingpage.feature).
+group = Panopoly
+file = panopoly_pages.test

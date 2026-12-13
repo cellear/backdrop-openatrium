@@ -1,0 +1,10 @@
+name = Conditional Fields
+description = Define dependencies between fields based on their states and values.
+backdrop = 1.x
+type = module
+package = Fields
+
+dependencies[] = field
+dependencies[] = system (>=1.20.3)
+
+configure = admin/structure/dependencies

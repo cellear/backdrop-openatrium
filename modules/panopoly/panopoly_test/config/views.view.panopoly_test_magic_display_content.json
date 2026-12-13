@@ -1,0 +1,140 @@
+{
+    "_config_name": "views.view.panopoly_test_magic_display_content",
+    "name": "panopoly_test_magic_display_content",
+    "description": "Test entity view mode pane display configuration options.",
+    "tag": "default",
+    "disabled": false,
+    "base_table": "node",
+    "human_name": "Magic Display Content",
+    "core": 1,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "use_more_always": false,
+                "access": {
+                    "type": "perm"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "full"
+                },
+                "style_plugin": "default",
+                "row_plugin": "node",
+                "fields": {
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "label": "",
+                        "alter": {
+                            "word_boundary": false,
+                            "ellipsis": false
+                        }
+                    }
+                },
+                "sorts": {
+                    "created": {
+                        "id": "created",
+                        "table": "node",
+                        "field": "created",
+                        "order": "DESC"
+                    }
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "node",
+                        "field": "status",
+                        "value": 1,
+                        "group": 1,
+                        "expose": {
+                            "operator": false
+                        }
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "value": {
+                            "panopoly_test_page": "panopoly_test_page"
+                        }
+                    }
+                }
+            }
+        },
+        "panel_pane_1": {
+            "display_title": "Pane default",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "pane_category": {
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": 0,
+                    "items_per_page": 0,
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "more_text": 0,
+                    "path_override": 0,
+                    "title_override": 0,
+                    "exposed_form": 0,
+                    "fields_override": 0,
+                    "panopoly_magic_display_type": 0
+                }
+            }
+        },
+        "panel_pane_2": {
+            "display_title": "Pane overridden",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "style_plugin": false,
+                    "style_options": false,
+                    "row_plugin": false,
+                    "row_options": false
+                },
+                "style_plugin": "default",
+                "row_plugin": "node",
+                "row_options": {
+                    "view_mode": "featured"
+                },
+                "pane_category": {
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": 0,
+                    "items_per_page": 0,
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "more_text": 0,
+                    "path_override": 0,
+                    "title_override": 0,
+                    "exposed_form": 0,
+                    "fields_override": 0,
+                    "panopoly_magic_display_type": 0
+                }
+            }
+        }
+    }
+}

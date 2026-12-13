@@ -1,0 +1,131 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for the Media WYSIWYG module.
+ */
+
+/**
+ * Implements hook_schema().
+ */
+function media_wysiwyg_schema() {
+  $schema['media_restrict_wysiwyg'] = array(
+    'description' => 'Stores media displays restricted in wysiwyg.',
+    'fields' => array(
+      'type' => array(
+        'description' => 'The machine name of the file type.',
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+      'display' => array(
+        'description' => 'The restricted display.',
+        'type' => 'varchar',
+        'length' => '255',
+        'not null' => TRUE,
+        'default' => '',
+      ),
+    ),
+  );
+  $schema['media_view_mode_wysiwyg'] = array(
+    'description' => 'Maps WYSIWYG view modes to file types.',
+    'fields' => array(
+      'type' => array(
+        'description' => 'The machine name of the file type.',
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+      'view_mode' => array(
+        'description' => 'WYSIWYG view mode mapped to this file type.',
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+
+    ),
+  );
+  return $schema;
+}
+
+/**
+ * Implements hook_install().
+ */
+/**
+ * Implements hook_install().
+ */
+function media_wysiwyg_install() {
+  _media_wysiwyg_set_wysiwyg_override();
+
+  // Start off with the alignment feature enabled.
+  variable_set('media_wysiwyg_alignment', TRUE);
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function media_wysiwyg_uninstall() {
+  // Remove variables.
+  variable_del('media_wysiwyg_wysiwyg_title');
+  variable_del('media_wysiwyg_wysiwyg_icon_title');
+  variable_del('media_wysiwyg_wysiwyg_default_view_mode');
+  variable_del('media_wysiwyg_wysiwyg_upload_directory');
+  variable_del('media_wysiwyg_wysiwyg_allowed_types');
+  variable_del('media_wysiwyg_wysiwyg_allowed_attributes');
+  variable_del('media_wysiwyg_wysiwyg_browser_plugins');
+  variable_del('media_wysiwyg_wysiwyg_override_field_types');
+  variable_del('media_wysiwyg_use_link_text_for_filename');
+  variable_del('media_wysiwyg_alignment');
+  variable_del('media_wysiwyg_external_link');
+  variable_del('media_wysiwyg_remove_media_class');
+}
+
+/**
+ * Implements hook_update_dependencies().
+/**
+ * Implements hook_update_last_removed().
+ *
+ * The D7 update functions were dropped in the Backdrop port.
+ */
+function media_wysiwyg_update_last_removed() {
+  return 7207;
+}
+
+/**
+ * Marks text fields on file entities as overridable in the WYSIWYG.
+ *
+ * This was media_wysiwyg_update_7204() in D7, which hook_install() also ran.
+ */
+function _media_wysiwyg_set_wysiwyg_override() {
+  $instances = field_read_instances(array('entity_type' => 'file'));
+  $updated = array();
+  $set_to_default = array();
+  foreach ($instances as $instance) {
+    $field_info = field_info_field($instance['field_name']);
+    $allowed_field_types = variable_get('media_wysiwyg_wysiwyg_override_field_types', array('text', 'text_long'));
+    if (in_array($field_info['type'], $allowed_field_types)) {
+      if (!isset($instance['settings']['wysiwyg_override'])) {
+        $instance['settings']['wysiwyg_override'] = 1;
+        field_update_instance($instance);
+        $set_to_default[] = $instance['field_name'];
+      }
+    }
+    elseif (isset($instance['settings']['wysiwyg_override'])) {
+      unset($instance['settings']['wysiwyg_override']);
+      field_update_instance($instance);
+      $updated[] = $instance['field_name'];
+    }
+  }
+  if (count($updated) || count($set_to_default)) {
+    $updated_string = implode(', ', $updated);
+    $default_string = implode(', ', $set_to_default);
+    return t("Updated the following field instances: @updated_string so they can't be overridden when the file is inserted in the WYSIWYG. Updated the following fields @default_string so that they continue to show up when a file is inserted.", array(
+      '@updated_string' => $updated_string,
+      '@default_string' => $default_string,
+    ));
+  }
+}
+

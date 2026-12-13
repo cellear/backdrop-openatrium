@@ -1,0 +1,52 @@
+<?php
+
+/**
+ * @file
+ * Test file for Realname module.
+ */
+
+/**
+ * Test entity related functionality.
+ */
+class RealnameEntityTest extends BackdropWebTestCase {
+  /**
+   * @var User
+   */
+  protected $user;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp() {
+    parent::setUp('realname');
+
+    $permissions = array(
+      'change own username',
+    );
+
+    $this->user = $this->backdropCreateUser($permissions);
+  }
+
+  /**
+   * Test realname user update hook.
+   */
+  public function testRealnameUserUpdate() {
+    config_set('realname.settings', 'realname_pattern', '[user:name-raw]');
+    $uid = $this->user->uid;
+
+    $user = user_load($uid);
+    $realname1 = $user->realname;
+    // Change user name.
+    $user->name = $this->randomName();
+    $user->save();
+    // Reload the user.
+    $user = user_load($uid);
+    $realname2 = $user->realname;
+
+    // Check if realname changed.
+    $this->assertTrue($realname1);
+    $this->assertTrue($realname2);
+    $this->assertNotEqual($realname1, $realname2, '[testRealnameUserUpdate]: Real name changed via user_save.');
+  }
+
+}

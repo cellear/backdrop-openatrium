@@ -1,0 +1,35 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.image.field_basic_image_caption",
+    "field_name": "field_basic_image_caption",
+    "entity_type": "fieldable_panels_pane",
+    "bundle": "image",
+    "default_value": null,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 1
+        }
+    },
+    "label": "Caption",
+    "required": 0,
+    "settings": {
+        "display_summary": 0,
+        "text_processing": 1,
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "rows": 3,
+            "summary_rows": 5
+        },
+        "type": "text_textarea_with_summary",
+        "weight": 3
+    },
+    "deleted": 0
+}

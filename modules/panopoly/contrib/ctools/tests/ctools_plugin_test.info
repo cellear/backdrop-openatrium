@@ -1,0 +1,7 @@
+name = Chaos tools plugins test
+description = Provides hooks for testing ctools plugins.
+package = Chaos tool suite
+backdrop = 1.x
+type = module
+dependencies[] = ctools
+hidden = TRUE

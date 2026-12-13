@@ -1,0 +1,49 @@
+<?php
+/**
+ * @file
+ * Panopoly Theme: layouts, the accordion pane style and the Featured view
+ * mode.
+ */
+
+/**
+ * Implements hook_init().
+ */
+function panopoly_theme_init() {
+  // The accordion style plugin's JavaScript needs jQuery UI.
+  backdrop_add_library('system', 'ui.widget');
+  backdrop_add_library('system', 'ui.tabs');
+  backdrop_add_library('system', 'ui.accordion');
+}
+
+/**
+ * Implements hook_ctools_plugin_directory().
+ */
+function panopoly_theme_ctools_plugin_directory($module, $plugin) {
+  return 'plugins/' . $plugin;
+}
+
+/**
+ * Implements hook_theme_registry_alter().
+ *
+ * Adds the templates in templates/ for theme hooks that nothing else
+ * provides (field--quick-links.tpl.php). Existing entries are not replaced.
+ */
+function panopoly_theme_theme_registry_alter(&$theme_registry) {
+  $mod_path = backdrop_get_path('module', 'panopoly_theme') . '/templates';
+  $theme_registry_copy = $theme_registry;
+  _theme_process_registry($theme_registry_copy, 'phptemplate', 'theme_engine', 'pow', $mod_path);
+  $theme_registry += array_diff_key($theme_registry_copy, $theme_registry);
+}
+
+/**
+ * Implements hook_entity_info_alter().
+ */
+function panopoly_theme_entity_info_alter(&$entity_info) {
+  // Add a Featured view mode to nodes, users and taxonomy terms.
+  foreach (array('node', 'user', 'taxonomy_term') as $entity_type) {
+    $entity_info[$entity_type]['view modes']['featured'] = array(
+      'label' => t('Featured'),
+      'custom settings' => TRUE,
+    );
+  }
+}

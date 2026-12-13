@@ -1,0 +1,16 @@
+diff --git a/tablefield.install b/tablefield.install
+index f0491f0..b9e3f97 100644
+--- a/tablefield.install
++++ b/tablefield.install
+@@ -419,6 +419,11 @@ function tablefield_update_7007() {
+  * Move 'Header orientation' from formatter settings to default field value.
+  */
+ function tablefield_update_7008() {
++  // Make sure Drupal is using the updated tablefield_field_formatter_info(),
++  // otherwise, unsetting the 'header_orientation' on the field formatter
++  // will only reset it to its default value, rather than remove it.
++  field_cache_clear();
++
+   $instances = field_info_instances();
+   foreach ($instances as $entity_type => $entities) {
+     foreach ($entities as $bundle => $fields) {

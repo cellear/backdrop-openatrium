@@ -1,0 +1,7 @@
+name = Menu block test
+description = Implements menu_block hooks for its SimpleTests.
+type = module
+backdrop = 1.x
+package = Testing
+hidden = TRUE
+dependencies[] = menu_block

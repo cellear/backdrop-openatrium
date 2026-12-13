@@ -1,0 +1,255 @@
+<?php
+/**
+ * @file
+ * Panopoly Users: user profile fields, Panels layouts for the user pages and
+ * the Panopoly login workflow.
+ *
+ * Fields, the field group and settings are in config/. The Panelizer
+ * defaults, Page Manager handlers and existing-page definitions are Drupal 7
+ * CTools exports, loaded through hook_ctools_plugin_api().
+ */
+
+/**
+ * Implements hook_ctools_plugin_api().
+ */
+function panopoly_users_ctools_plugin_api($module = NULL, $api = NULL) {
+  if ($module == 'page_manager' && $api == 'pages_default') {
+    return array('version' => 1);
+  }
+  if ($module == 'panelizer' && $api == 'panelizer') {
+    return array('version' => 1);
+  }
+  if ($module == 'pm_existing_pages' && $api == 'pm_existing_pages') {
+    return array('version' => 1);
+  }
+}
+
+/**
+ * Implements hook_config_info().
+ */
+function panopoly_users_config_info() {
+  $prefixes['panopoly_users.settings'] = array(
+    'label' => t('Panopoly Users settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Implements hook_menu().
+ */
+function panopoly_users_menu() {
+  // Drupal 7 Panopoly offered this form through the Apps module's
+  // "configure form"; Backdrop has no Apps module.
+  $items['admin/config/people/panopoly-users'] = array(
+    'title' => 'Panopoly Users',
+    'description' => 'Login destination, user page tabs and the one-time login workflow.',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('panopoly_users_configure_form'),
+    'access arguments' => array('administer users'),
+  );
+  return $items;
+}
+
+/**
+ * Configuration form for Panopoly Users.
+ */
+function panopoly_users_configure_form($form, &$form_state) {
+  $config = config('panopoly_users.settings');
+  $form['#config'] = 'panopoly_users.settings';
+
+  $form['login_destination'] = array(
+    '#title' => t('Login Destination'),
+    '#type' => 'textfield',
+    '#required' => TRUE,
+    '#default_value' => $config->get('login_destination'),
+    '#description' => t('Where do you want to redirect users when the login using the standard login link? Use &lt;front&gt; for the Backdrop home page.'),
+  );
+
+  $form['remove_tabs'] = array(
+    '#title' => t('Remove User Tabs'),
+    '#type' => 'select',
+    '#required' => TRUE,
+    '#options' => array(
+      0 => t('Do Not Remove'),
+      1 => t('Remove'),
+    ),
+    '#default_value' => (int) $config->get('remove_tabs'),
+    '#description' => t('Do you want to remove the login, reset password, and register tabs on the user page? These links will be transferred into the relevant field descriptions instead.'),
+  );
+
+  $form['d7_password_reset'] = array(
+    '#title' => t('Drupal 7 style password reset'),
+    '#type' => 'checkbox',
+    '#default_value' => $config->get('d7_password_reset'),
+    '#description' => t('Use the Drupal 7 Panopoly password workflow: a "Request new password" page, and a one-time login link that shows a "Log in" button, then opens the account form to choose a new password. When unchecked, Backdrop\'s own workflow is used (the link opens a "set new password" form).'),
+  );
+
+  return system_settings_form($form);
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ */
+function panopoly_users_form_panopoly_users_configure_form_alter(&$form, &$form_state) {
+  // system_settings_form() saves values as they are: store booleans.
+  array_unshift($form['#submit'], 'panopoly_users_configure_form_cast');
+}
+
+/**
+ * Submit handler: cast the settings to booleans before they are saved.
+ */
+function panopoly_users_configure_form_cast($form, &$form_state) {
+  foreach (array('remove_tabs', 'd7_password_reset') as $key) {
+    $form_state['values'][$key] = (bool) $form_state['values'][$key];
+  }
+  // panopoly_users_menu_alter() reads these settings.
+  state_set('menu_rebuild_needed', TRUE);
+}
+
+/**
+ * Implements hook_menu_alter().
+ */
+function panopoly_users_menu_alter(&$items) {
+  // Remove tabs from user login page.
+  if (config_get('panopoly_users.settings', 'remove_tabs')) {
+    $items['user/login']['type'] = MENU_CALLBACK;
+    $items['user/register']['type'] = MENU_CALLBACK;
+    $items['user/password']['type'] = MENU_CALLBACK;
+  }
+
+  // Drupal 7 password reset workflow (see panopoly_users_pass_reset()).
+  if (config_get('panopoly_users.settings', 'd7_password_reset') && isset($items['user/reset/%/%/%'])) {
+    $items['user/reset/%/%/%']['page callback'] = 'panopoly_users_pass_reset';
+    $items['user/reset/%/%/%']['file'] = 'panopoly_users.pages.inc';
+    $items['user/reset/%/%/%']['file path'] = backdrop_get_path('module', 'panopoly_users');
+    $items['user/password']['title'] = 'Request new password';
+  }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for user_login().
+ */
+function panopoly_users_form_user_login_alter(&$form, &$form_state) {
+  if (!config_get('panopoly_users.settings', 'remove_tabs')) {
+    return;
+  }
+  $site_config = config('system.core');
+
+  // Add a create account link below the username.
+  if ($site_config->get('user_register') != USER_REGISTER_ADMINISTRATORS_ONLY) {
+    $form['name']['#description'] = _panopoly_users_append_description($form['name'], t("If you don't have an username, !create.", array('!create' => l(t('create an account'), 'user/register'))));
+  }
+
+  // Add the request password link below the password.
+  $form['pass']['#description'] = _panopoly_users_append_description($form['pass'], t('If you forgot your password, !request.', array('!request' => l(t('request a new password'), 'user/password'))));
+
+  // Backdrop also lists "Create new account" and "Reset password" links
+  // under the form; the descriptions above replace them, as in Drupal 7.
+  unset($form['links']);
+}
+
+/**
+ * Appends a line to a form element's description.
+ */
+function _panopoly_users_append_description($element, $text) {
+  $description = isset($element['#description']) ? $element['#description'] : '';
+  return ($description === '' ? '' : $description . '<br />') . $text;
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for user_pass().
+ *
+ * Drupal 7 wording for the "request new password" form.
+ */
+function panopoly_users_form_user_pass_alter(&$form, &$form_state) {
+  if (!config_get('panopoly_users.settings', 'd7_password_reset')) {
+    return;
+  }
+  backdrop_set_title(t('Request new password'));
+  $form['actions']['submit']['#value'] = t('E-mail new password');
+  $form['#submit'][] = 'panopoly_users_user_pass_submit';
+}
+
+/**
+ * Submit handler for user_pass(): Drupal 7's confirmation message.
+ */
+function panopoly_users_user_pass_submit($form, &$form_state) {
+  $backdrop = t('Further instructions have been sent to your email address.');
+  if (!empty($_SESSION['messages']['status'])) {
+    foreach ($_SESSION['messages']['status'] as $key => $message) {
+      if ((string) $message === $backdrop) {
+        $_SESSION['messages']['status'][$key] = t('Further instructions have been sent to your e-mail address.');
+      }
+    }
+  }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for user_profile_form().
+ *
+ * After a Drupal 7 style one-time login the account form asks for the new
+ * password twice ("Password" / "Confirm password"), as Drupal 7 did.
+ */
+function panopoly_users_form_user_profile_form_alter(&$form, &$form_state) {
+  if (!config_get('panopoly_users.settings', 'd7_password_reset') || empty($form_state['user_pass_reset']) || !isset($form['account']['pass'])) {
+    return;
+  }
+  $form['account']['pass'] = array(
+    '#type' => 'password_confirm',
+    '#size' => 25,
+    '#description' => t('To change the current user password, enter the new password in both fields.'),
+    '#weight' => isset($form['account']['pass']['#weight']) ? $form['account']['pass']['#weight'] : NULL,
+    '#after_build' => array('panopoly_users_password_confirm_labels'),
+  );
+}
+
+/**
+ * #after_build callback: Drupal 7 labels for the password_confirm element.
+ */
+function panopoly_users_password_confirm_labels($element, &$form_state) {
+  $element['pass1']['#title'] = t('Password');
+  $element['pass2']['#title'] = t('Confirm password');
+  return $element;
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for user_admin_settings().
+ */
+function panopoly_users_form_user_admin_settings_alter(&$form, &$form_state) {
+  // Drupal 7 Panopoly hid the core picture upload settings, because pictures
+  // are uploaded through field_user_picture (user_picture_field copies the
+  // file to the core picture).
+  $hidden_fields = array(
+    'user_picture_path',
+    'user_picture_dimensions',
+    'user_picture_file_size',
+    'user_picture_guidelines',
+  );
+  foreach ($hidden_fields as $name) {
+    if (isset($form['personalization']['pictures'][$name])) {
+      $form['personalization']['pictures'][$name]['#access'] = FALSE;
+    }
+  }
+}
+
+/**
+ * Implements hook_user_login().
+ *
+ * This will redirect the user to a specified page when they log in.
+ */
+function panopoly_users_user_login(&$edit, $account) {
+  $edit['redirect'] = config_get('panopoly_users.settings', 'login_destination');
+}
+
+/**
+ * Implements hook_modules_enabled().
+ */
+function panopoly_users_modules_enabled($modules) {
+  // panopoly_images may arrive after this module: use its thumbnail style
+  // for user pictures, as Drupal 7 Panopoly did.
+  if (in_array('panopoly_images', $modules)) {
+    module_load_install('panopoly_users');
+    _panopoly_users_set_picture_style();
+  }
+}

@@ -1,0 +1,1390 @@
+<?php
+/**
+ * @file
+ * Tests for file_entity, ported from D7 file_entity 7.x-2.30.
+ *
+ * Backdrop core's File module is a port of file_entity, so these tests check
+ * the same behavior through the D7 entry points this module keeps working:
+ * D7 paths (file/%/edit, admin/content/file, ...), D7 function names
+ * (file_entity_access(), file_entity_get_download_token(), file_type_*()),
+ * and D7 form IDs. Where Backdrop core deliberately changed behavior (labels,
+ * permission names, messages, the file type list layout), the assertions
+ * follow core's own port of the same test; see PORTING.md.
+ *
+ * Classes added for this port (not in D7): FileEntityApiTestCase and
+ * FileEntityDisplayChainTestCase.
+ */
+
+class FileEntityTestHelper extends BackdropWebTestCase {
+  protected $profile = 'standard';
+
+  function setUp() {
+    $modules = func_get_args();
+    if (isset($modules[0]) && is_array($modules[0])) {
+      $modules = $modules[0];
+    }
+    $modules[] = 'file_entity';
+    parent::setUp($modules);
+  }
+
+  /**
+   * Retrieves a sample file of the specified type.
+   */
+  function getTestFile($type_name, $size = NULL) {
+    $file = current($this->backdropGetTestFiles($type_name, $size));
+    $file->filesize = filesize($file->uri);
+    $file->status = FILE_STATUS_PERMANENT;
+    return entity_create('file', (array) $file);
+  }
+
+  /**
+   * Retrieves the fid of the last inserted file.
+   */
+  function getLastFileId() {
+    return (int) db_query('SELECT MAX(fid) FROM {file_managed}')->fetchField();
+  }
+
+  /**
+   * Gets a file from the database based on its filename.
+   */
+  function getFileByFilename($filename, $reset = FALSE) {
+    $files = file_load_multiple(array(), array('filename' => $filename), $reset);
+    return reset($files);
+  }
+
+  protected function createFileEntity($settings = array()) {
+    $settings += array(
+      // Non-latin characters make sure all file tests work with international
+      // filenames.
+      'filepath' => 'Файл для тестирования ' . $this->randomName(),
+      'filemime' => 'text/plain',
+      'uid' => 1,
+      'timestamp' => REQUEST_TIME,
+      'status' => FILE_STATUS_PERMANENT,
+      'contents' => "file_put_contents() doesn't seem to appreciate empty strings so let's put in some data.",
+      'scheme' => file_default_scheme(),
+      'type' => NULL,
+    );
+
+    $filepath = $settings['scheme'] . '://' . $settings['filepath'];
+
+    file_put_contents($filepath, $settings['contents']);
+    $this->assertTrue(is_file($filepath), t('The test file exists on the disk.'), 'Create test file');
+
+    $file = entity_create('file', array());
+    $file->uri = $filepath;
+    $file->filename = backdrop_basename($file->uri);
+    $file->filemime = $settings['filemime'];
+    $file->uid = $settings['uid'];
+    $file->timestamp = $settings['timestamp'];
+    $file->filesize = filesize($file->uri);
+    $file->status = $settings['status'];
+    $file->type = $settings['type'];
+
+    if (!isset($file->type)) {
+      $file->type = FILE_TYPE_NONE;
+    }
+    if ($file->type === FILE_TYPE_NONE) {
+      $type = file_get_type($file);
+      if (isset($type)) {
+        $file->type = $type;
+      }
+    }
+
+    // Write the record directly rather than calling file_save() so we don't
+    // invoke the hooks.
+    $this->assertNotIdentical(backdrop_write_record('file_managed', $file), FALSE, t('The file was added to the database.'), 'Create test file');
+
+    return $file;
+  }
+
+  protected function createFileType($overrides = array()) {
+    $type = new stdClass();
+    $type->type = 'test';
+    // D7 'label' is core's 'name'.
+    $type->name = 'Test';
+    $type->module = 'file';
+    $type->description = '';
+    $type->mimetypes = array('image/jpeg', 'image/gif', 'image/png', 'image/tiff');
+
+    foreach ($overrides as $k => $v) {
+      $k = ($k == 'label') ? 'name' : $k;
+      $type->$k = $v;
+    }
+
+    module_load_include('inc', 'file', 'file.admin');
+    file_type_save($type);
+    // As in core's FileTestHelper: core's file_view_file() needs a display.
+    file_display_save($type->type, 'default', array(
+      'formatter' => 'file_field_file_default',
+      'settings' => array(),
+    ));
+    return $type;
+  }
+}
+
+/**
+ * Tests file type classification functionality.
+ *
+ * D7 classified existing files on cron after file_entity was enabled. In
+ * Backdrop the type column is core's, so files are classified on save, with
+ * or without this module.
+ */
+class FileEntityFileTypeClassificationTestCase extends FileEntityTestHelper {
+
+  function testFileTypeClassification() {
+    $text_file = entity_create('file', (array) current($this->backdropGetTestFiles('text')));
+    file_save($text_file);
+    $image_file = entity_create('file', (array) current($this->backdropGetTestFiles('image')));
+    file_save($image_file);
+
+    $this->assertEqual($this->getFileType($text_file), 'document', t('The text file was properly assigned the Document file type.'));
+    $this->assertEqual($this->getFileType($image_file), 'image', t('The image file was properly assigned the Image file type.'));
+
+    // An unclassified file gets its type from file_entity_type_determine().
+    db_update('file_managed')->fields(array('type' => FILE_TYPE_NONE))->condition('fid', $image_file->fid)->execute();
+    entity_get_controller('file')->resetCache();
+    $this->assertEqual($this->getFileType($image_file), FILE_TYPE_NONE, 'The image file has an undefined file type.');
+    file_entity_type_determine($image_file->fid);
+    $this->assertEqual($this->getFileType($image_file), 'image', 'file_entity_type_determine() assigned the Image file type.');
+  }
+
+  function getFileType($file) {
+    return db_query('SELECT type FROM {file_managed} WHERE fid = :fid', array(':fid' => $file->fid))->fetchField();
+  }
+}
+
+/**
+ * Tests basic file entity functionality.
+ */
+class FileEntityUnitTestCase extends FileEntityTestHelper {
+
+  function testMimeTypeMappings() {
+    $tests = array(
+      'public://test.ogg' => 'audio/ogg',
+      'public://test.mka' => 'audio/x-matroska',
+      'public://test.mkv' => 'video/x-matroska',
+      'public://test.webp' => 'image/webp',
+    );
+    foreach ($tests as $input => $expected) {
+      $this->assertEqual(file_get_mimetype($input), $expected);
+    }
+  }
+
+  function testFileEntity() {
+    $file = $this->getTestFile('text');
+    $file->uid = 1;
+    file_save($file);
+
+    $ids = entity_extract_ids('file', $file);
+    $this->assertIdentical($ids, array($file->fid, NULL, 'document'));
+
+    // Core's URI callback returns the URI array.
+    $uri = entity_uri('file', $file);
+    $this->assertEqual($uri['path'], "file/{$file->fid}");
+  }
+
+  function testImageDimensions() {
+    $image_file = entity_create('file', (array) current($this->backdropGetTestFiles('image')));
+    file_save($image_file);
+    $this->assertTrue(isset($image_file->metadata['height']), 'Image height retrieved on file_save() for an image file.');
+    $this->assertTrue(isset($image_file->metadata['width']), 'Image width retrieved on file_save() for an image file.');
+
+    $text_file = entity_create('file', (array) current($this->backdropGetTestFiles('text')));
+    file_save($text_file);
+    $this->assertFalse(isset($text_file->metadata['height']), 'No image height retrieved on file_save() for an text file.');
+
+    entity_get_controller('file')->resetCache();
+    $file = file_load($image_file->fid);
+    $this->assertEqual($file->metadata['height'], $image_file->metadata['height'], 'Loaded image height is equal to saved image height.');
+    $this->assertEqual($file->metadata['width'], $image_file->metadata['width'], 'Loaded image width is equal to saved image width.');
+    $file = file_load($text_file->fid);
+    $this->assertFalse(isset($file->metadata['height']), 'No image height retrieved on file_load() for an text file.');
+
+    $height = $image_file->metadata['width'] / 2;
+    $width = $image_file->metadata['height'] / 2;
+    $image = image_load($image_file->uri);
+    image_resize($image, $width, $height);
+    image_save($image);
+    file_save($image_file);
+    $this->assertEqual($image_file->metadata['height'], $height, 'Image file height updated by file_save().');
+    $this->assertEqual($image_file->metadata['width'], $width, 'Image file width updated by file_save().');
+
+    entity_get_controller('file')->resetCache();
+    $file = file_load($image_file->fid);
+    $this->assertEqual($file->metadata['height'], $height, 'Updated image height retrieved by file_load().');
+
+    file_delete($file->fid);
+    $this->assertFalse(db_query('SELECT COUNT(*) FROM {file_metadata} WHERE fid = :fid', array(':fid' => $file->fid))->fetchField(), 'Row deleted in {file_metadata} on file_delete().');
+  }
+}
+
+/**
+ * Tests editing existing file entities at the D7 path file/%/edit.
+ */
+class FileEntityEditTestCase extends FileEntityTestHelper {
+  protected $web_user;
+  protected $admin_user;
+
+  function setUp() {
+    parent::setUp();
+    $this->web_user = $this->backdropCreateUser(array('edit own document files', 'create files', 'view own files'));
+    // D7 'administer files' is core's 'manage files'.
+    $this->admin_user = $this->backdropCreateUser(array('bypass file access', 'manage files', 'create files'));
+  }
+
+  function testFileEntityEdit() {
+    $this->backdropLogin($this->web_user);
+    $test_file = $this->getTestFile('text');
+    $name_key = 'filename';
+
+    $edit = array();
+    $edit['files[upload][]'] = backdrop_realpath($test_file->uri);
+    $this->backdropPost('file/add', $edit, t('Next'));
+    if ($this->xpath('//input[@name="scheme"]')) {
+      $this->backdropPost(NULL, array(), t('Next'));
+    }
+
+    $file = $this->getFileByFilename($test_file->filename);
+    $this->assertTrue($file, t('File found in database.'));
+
+    // The D7 edit path shows core's manage form.
+    $this->backdropGet("file/$file->fid/edit");
+    $this->assertResponse(200);
+    $this->assertFieldByName($name_key, $file->filename, t('Name field displayed.'));
+    $this->assertNoFieldByName('op', t('Delete'), 'Delete button not found.');
+
+    $edit = array();
+    $edit[$name_key] = $this->randomName(8);
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $this->assertText($edit[$name_key], t('Name displayed.'));
+    $file = file_load($file->fid, TRUE);
+    $this->assertEqual($file->filename, $edit[$name_key], 'File name saved through file/%/edit.');
+  }
+
+  function testFileEntityAssociatedUser() {
+    $this->backdropLogin($this->admin_user);
+
+    $test_file = $this->getTestFile('text');
+    $edit = array();
+    $edit['files[upload][]'] = backdrop_realpath($test_file->uri);
+    $this->backdropPost('file/add', $edit, t('Next'));
+
+    $file = $this->getFileByFilename($test_file->filename);
+    $this->assertEqual($file->uid, $this->admin_user->uid, 'File associated with admin user.');
+
+    $edit = array('name' => 'invalid-name');
+    $this->backdropPost('file/' . $file->fid . '/edit', $edit, t('Save'));
+    $this->assertText('The username invalid-name does not exist.');
+
+    $edit['name'] = '';
+    $this->backdropPost('file/' . $file->fid . '/edit', $edit, t('Save'));
+    $file = file_load($file->fid, TRUE);
+    $this->assertEqual($file->uid, 0, 'File associated with anonymous user.');
+
+    $edit['name'] = $this->web_user->name;
+    $this->backdropPost('file/' . $file->fid . '/edit', $edit, t('Save'));
+    $file = file_load($file->fid, TRUE);
+    $this->assertEqual($file->uid, $this->web_user->uid, 'File associated with normal user.');
+
+    $this->backdropLogin($this->web_user);
+    $this->backdropGet('file/' . $file->fid . '/edit');
+    $this->assertNoFieldByName('name');
+  }
+}
+
+/**
+ * Tests creating new file entities through the file upload wizard.
+ */
+class FileEntityUploadWizardTestCase extends FileEntityTestHelper {
+
+  function setUp() {
+    parent::setUp();
+    $this->private_files_directory = config_get('system.core', 'file_private_path');
+    config_set('system.core', 'file_private_path', '');
+    $web_user = $this->backdropCreateUser(array('create files', 'view own private files', 'view own files'));
+    $this->backdropLogin($web_user);
+  }
+
+  function testFileEntityUploadWizardBasic() {
+    $test_file = $this->getTestFile('text');
+    $edit = array();
+    $edit['files[upload][]'] = backdrop_realpath($test_file->uri);
+    $this->backdropPost('file/add', $edit, t('Next'));
+
+    $file = file_load($this->getLastFileId());
+    $this->assertTrue($file, t('File found in database.'));
+    $this->assertRaw(t('@type %name was uploaded.', array('@type' => 'Document', '%name' => $file->filename)), t('Document file uploaded.'));
+  }
+
+  function testFileEntityUploadWizardTypes() {
+    $test_file = $this->getTestFile('text');
+    $this->createFileType(array('type' => 'document1', 'label' => 'Document 1', 'mimetypes' => array('text/plain')));
+    $this->createFileType(array('type' => 'document2', 'label' => 'Document 2', 'mimetypes' => array('text/plain')));
+
+    $edit = array();
+    $edit['files[upload][]'] = backdrop_realpath($test_file->uri);
+    $this->backdropPost('file/add', $edit, t('Next'));
+    $this->backdropPost(NULL, array('type' => 'document2'), t('Next'));
+
+    $file = file_load($this->getLastFileId());
+    $this->assertTrue($file, t('File found in database.'));
+    $this->assertRaw(t('@type %name was uploaded.', array('@type' => 'Document 2', '%name' => $file->filename)), t('Document 2 file uploaded.'));
+  }
+
+  function testFileEntityUploadWizardSchemes() {
+    $test_file = $this->getTestFile('text');
+    config_set('system.core', 'file_private_path', $this->private_files_directory);
+
+    $edit = array();
+    $edit['files[upload][]'] = backdrop_realpath($test_file->uri);
+    $this->backdropPost('file/add', $edit, t('Next'));
+    $this->backdropPost(NULL, array('scheme' => 'private'), t('Next'));
+
+    $file = file_load($this->getLastFileId());
+    $this->assertTrue($file, t('File found in database.'));
+    $this->assertEqual(file_uri_scheme($file->uri), 'private', 'File saved in the private scheme.');
+    $this->assertRaw(t('@type %name was uploaded.', array('@type' => 'Document', '%name' => $file->filename)), t('Document file uploaded.'));
+  }
+
+  function testFileEntityUploadWizardFields() {
+    // As in D7, file_entity_install() creates the alt/title fields on the
+    // image type (Backdrop core does not).
+    foreach (array('field_file_image_alt_text', 'field_file_image_title_text') as $field_name) {
+      $this->assertTrue(field_info_instance('file', $field_name, 'image'), "Image files have $field_name.");
+    }
+    $test_file = $this->getTestFile('image');
+    $filename = $this->randomName();
+    $alt = $this->randomName();
+    $title = $this->randomName();
+
+    $edit = array();
+    $edit['files[upload][]'] = backdrop_realpath($test_file->uri);
+    $this->backdropPost('file/add', $edit, t('Next'));
+
+    $edit = array();
+    $edit['filename'] = $filename;
+    $edit['field_file_image_alt_text[' . LANGUAGE_NONE . '][0][value]'] = $alt;
+    $edit['field_file_image_title_text[' . LANGUAGE_NONE . '][0][value]'] = $title;
+    $this->backdropPost(NULL, $edit, t('Save'));
+
+    $file = file_load($this->getLastFileId());
+    $this->assertTrue($file, t('File found in database.'));
+    $this->assertRaw(t('@type %name was uploaded.', array('@type' => 'Image', '%name' => $filename)), t('Image file uploaded.'));
+    $this->assertEqual($file->field_file_image_alt_text[LANGUAGE_NONE][0]['value'], $alt, t('Alt text was stored.'));
+    $this->assertEqual($file->field_file_image_title_text[LANGUAGE_NONE][0]['value'], $title, t('Title text was stored.'));
+  }
+
+  function testFileEntityUploadWizardStepSkipping() {
+    $test_file = $this->getTestFile('image');
+    $filename = $this->randomName();
+    config_set('system.core', 'file_private_path', $this->private_files_directory);
+
+    $this->createFileType(array('type' => 'image1', 'label' => 'Image 1', 'mimetypes' => array('image/jpeg', 'image/gif', 'image/png', 'image/tiff')));
+    $this->createFileType(array('type' => 'image2', 'label' => 'Image 2', 'mimetypes' => array('image/jpeg', 'image/gif', 'image/png', 'image/tiff')));
+
+    $field_name = backdrop_strtolower($this->randomName() . '_field_name');
+    field_create_field(array('field_name' => $field_name, 'type' => 'text'));
+    field_create_instance(array(
+      'field_name' => $field_name,
+      'entity_type' => 'file',
+      'bundle' => 'image2',
+      'label' => $this->randomName() . '_label',
+    ));
+
+    // D7 variables file_entity_file_upload_wizard_skip_* are core config.
+    $settings = array(
+      'types' => 'upload_wizard_skip_file_type',
+      'schemes' => 'upload_wizard_skip_scheme',
+      'fields' => 'upload_wizard_skip_fields',
+    );
+    foreach ($settings as $step => $setting) {
+      config_set('file.settings', $setting, TRUE);
+
+      $edit = array();
+      $edit['files[upload][]'] = backdrop_realpath($test_file->uri);
+      $this->backdropPost('file/add', $edit, t('Next'));
+
+      if ($step != 'types') {
+        $this->backdropPost(NULL, array('type' => 'image2'), t('Next'));
+      }
+      if ($step != 'schemes') {
+        $this->backdropPost(NULL, array('scheme' => 'private'), t('Next'));
+      }
+      if ($step != 'fields' && $step != 'types') {
+        $edit = array();
+        $edit['filename'] = $filename;
+        $edit[$field_name . '[' . LANGUAGE_NONE . '][0][value]'] = $this->randomName();
+        $this->backdropPost(NULL, $edit, t('Save'));
+      }
+
+      $file = file_load($this->getLastFileId());
+      $this->assertTrue($file, t('File found in database.'));
+      $type = file_type_load($file->type);
+      $this->assertRaw(t('@type %name was uploaded.', array('@type' => $type->name, '%name' => $file->filename)), t('Image file uploaded.'));
+
+      foreach ($settings as $reset) {
+        config_set('file.settings', $reset, FALSE);
+      }
+    }
+  }
+}
+
+/**
+ * Tests the file administration page at the D7 path admin/content/file.
+ */
+class FileEntityAdminTestCase extends FileEntityTestHelper {
+  // As in core's FileAdminTestCase: the standard profile's sample files share
+  // timestamps, which makes the default sort order ambiguous.
+  protected $profile = 'minimal';
+  protected $admin_user;
+  protected $base_user_1;
+  protected $base_user_4;
+
+  function setUp() {
+    parent::setUp();
+    foreach (user_roles() as $rid => $role) {
+      user_role_revoke_permissions($rid, array('view files'));
+    }
+    // Core's file list needs 'access file overview' (D7: 'administer files').
+    $this->admin_user = $this->backdropCreateUser(array('access file overview', 'manage files', 'delete files', 'bypass file access'));
+    $this->base_user_1 = $this->backdropCreateUser(array('access file overview'));
+  }
+
+  function testFilesAdminSort() {
+    $this->backdropLogin($this->admin_user);
+    $i = 0;
+    foreach (array('dd', 'aa', 'DD', 'bb', 'cc', 'CC', 'AA', 'BB') as $prefix) {
+      $this->createFileEntity(array('filepath' => $prefix . $this->randomName(6), 'timestamp' => $i));
+      $i++;
+    }
+
+    $files_query = db_select('file_managed', 'fm')
+      ->fields('fm', array('fid'))
+      ->orderBy('timestamp', 'DESC')
+      ->execute()
+      ->fetchCol();
+    $files_form = array();
+    $this->backdropGet('admin/content/file');
+    $this->assertUrl('admin/content/files', array(), 'admin/content/file leads to the core file list.');
+    foreach ($this->xpath('//table/tbody/tr/td/div/input/@value') as $input) {
+      $files_form[] = (string) $input;
+    }
+    $this->assertEqual($files_query, $files_form, 'Files are sorted in the form according to the default query.');
+
+    $files_query = db_select('file_managed', 'fm')
+      ->fields('fm', array('fid'))
+      ->orderBy('filename')
+      ->execute()
+      ->fetchCol();
+    $files_form = array();
+    // The sort query survives the redirect. Core's column id is 'filename'.
+    $this->backdropGet('admin/content/file', array('query' => array('sort' => 'asc', 'order' => 'filename')));
+    foreach ($this->xpath('//table/tbody/tr/td/div/input/@value') as $input) {
+      $files_form[] = (string) $input;
+    }
+    $this->assertEqual($files_query, $files_form, 'Files are sorted in the form the same as they are in the query.');
+  }
+
+  function testFilesAdminPages() {
+    $files['public_image'] = $this->createFileEntity(array('scheme' => 'public', 'uid' => $this->base_user_1->uid, 'type' => 'image'));
+    $files['public_document'] = $this->createFileEntity(array('scheme' => 'public', 'uid' => $this->admin_user->uid, 'type' => 'document'));
+
+    $this->backdropLogin($this->admin_user);
+    $this->backdropGet('admin/content/file');
+    $this->assertResponse(200);
+    foreach ($files as $file) {
+      $this->assertLinkByHref('file/' . $file->fid);
+      // The managed_file.feature step: the file name is a link.
+      $this->assertLink($file->filename);
+      $this->assertLinkByHref('file/' . $file->fid . '/manage');
+      $this->assertFieldByName('bulk_form[' . (count($this->xpath('//input[starts-with(@name, "bulk_form")]')) - 1) . ']', NULL, 'Bulk select found.');
+    }
+
+    // Users without file overview access can't see the list.
+    $user = $this->backdropCreateUser(array());
+    $this->backdropLogin($user);
+    $this->backdropGet('admin/content/file');
+    $this->assertResponse(403);
+
+    // Users with overview access but no edit rights see no edit links.
+    $this->backdropLogin($this->base_user_1);
+    $this->backdropGet('admin/content/file');
+    $this->assertResponse(200);
+    $this->assertNoLinkByHref('file/' . $files['public_document']->fid . '/manage');
+  }
+}
+
+/**
+ * Tests the file usage page.
+ */
+class FileEntityUsageTestCase extends FileEntityTestHelper {
+
+  function setUp() {
+    parent::setUp();
+    $web_user = $this->backdropCreateUser(array('create files', 'bypass file access', 'edit own post content'));
+    $this->backdropLogin($web_user);
+  }
+
+  function testFileEntityUsagePage() {
+    $image_field = 'field_image';
+    $image = $this->getTestFile('image');
+
+    // Backdrop's standard profile has field_image on 'post' (D7 'article').
+    $node = $this->backdropCreateNode(array('type' => 'post', 'uid' => $this->loggedInUser->uid));
+    $edit = array(
+      'files[' . $image_field . '_' . LANGUAGE_NONE . '_0]' => backdrop_realpath($image->uri),
+    );
+    $this->backdropPost('node/' . $node->nid . '/edit', $edit, t('Save'));
+
+    $file = file_load($this->getLastFileId());
+    $this->backdropGet('file/' . $file->fid . '/usage');
+    $this->assertLink($node->title);
+    $this->assertLinkByHref(backdrop_get_path_alias('node/' . $node->nid));
+    foreach (array('type' => 'node', 'count' => 1) as $name => $value) {
+      $this->assertTrue($this->xpath('//table/tbody/tr/td[normalize-space(text())=:text]', array(':text' => $value)), t('File usage @name was found in the table.', array('@name' => $name)));
+    }
+
+    file_usage_add($file, 'example_module', 'node', $node->nid, 2);
+    $this->backdropGet('file/' . $file->fid . '/usage');
+    $this->assertTrue($this->xpath('//table/tbody/tr/td[normalize-space(text())=:text]', array(':text' => 3)), 'File usage count was incremented.');
+
+    file_usage_add($file, 'test_module', 'imaginary', 1);
+    $this->backdropGet('file/' . $file->fid . '/usage');
+    $this->assertNoLink('test_module');
+    // Core shows the module name where D7 said "(entity not loaded)".
+    $this->assertRaw('test_module', 'Module name used in place of link to the entity.');
+    $this->assertTrue($this->xpath('//table/tbody/tr/td[normalize-space(text())=:text]', array(':text' => 'imaginary')), 'File usage type was found in the table.');
+  }
+}
+
+/**
+ * Tests changing the scheme of a file at file/%/edit.
+ */
+class FileEntityChangeSchemeTestCase extends FileEntityTestHelper {
+
+  function testChangeScheme() {
+    $file = $this->createFileEntity(array('type' => 'document'));
+    $this->assertEqual(file_uri_scheme($file->uri), 'public', 'File is public.');
+
+    $user = $this->backdropCreateUser(array('edit any document files'));
+    $this->backdropLogin($user);
+    $this->backdropGet('file/' . $file->fid . '/edit');
+    $this->assertNoFieldByName('scheme');
+
+    $user = $this->backdropCreateUser(array('edit any document files', 'manage files'));
+    $this->backdropLogin($user);
+    $this->backdropGet('file/' . $file->fid . '/edit');
+    $this->assertFieldByName('scheme', 'public');
+
+    $this->backdropPost(NULL, array('scheme' => 'private'), 'Save');
+    $file = entity_load_unchanged('file', $file->fid);
+    $this->assertEqual(file_uri_scheme($file->uri), 'private', 'File has changed to private.');
+  }
+}
+
+/**
+ * Tests replacing the file associated with a file entity.
+ */
+class FileEntityReplaceTestCase extends FileEntityTestHelper {
+
+  function testReplaceFile() {
+    $file = $this->createFileEntity(array('type' => 'document'));
+
+    $user = $this->backdropCreateUser(array('edit any document files'));
+    $this->backdropLogin($user);
+
+    $this->backdropGet('file/' . $file->fid . '/edit');
+    $this->assertFieldByName('files[replace_upload]');
+
+    $this->backdropPost(NULL, array(), t('Save'));
+    $this->assertText(t('File: @file has been updated.', array('@file' => $file->filename)), 'File was updated without file upload.');
+
+    $original = clone $file;
+    $replacement = $this->getTestFile('text');
+
+    $edit = array();
+    $edit['files[replace_upload]'] = backdrop_realpath($replacement->uri);
+    $this->backdropPost('file/' . $file->fid . '/edit', $edit, t('Save'));
+    $this->assertText(t('File: @file has been updated.', array('@file' => $file->filename)), 'File was updated with file upload.');
+
+    $file = file_load($file->fid, TRUE);
+    $this->assertEqual($file->filename, $original->filename, 'Updated file name did not change.');
+    $this->assertNotEqual($file->filesize, $original->filesize, 'Updated file size changed from previous file.');
+    $this->assertEqual($file->filesize, $replacement->filesize, 'Updated file size matches uploaded file.');
+    $this->assertEqual(file_get_contents($file->uri), file_get_contents($replacement->uri), 'Updated file contents matches uploaded file.');
+    $this->assertFalse(file_load_multiple(array(), array('status' => 0)), 'Temporary file used for replacement was deleted.');
+
+    $image = $this->getTestFile('image');
+    $edit['files[replace_upload]'] = backdrop_realpath($image->uri);
+    $this->backdropPost('file/' . $file->fid . '/edit', $edit, t('Save'));
+    $this->assertRaw(t('The specified file %file could not be uploaded.', array('%file' => $image->filename)), 'File validation works, upload failed correctly.');
+
+    // A non-local file gets no upload widget.
+    $file2 = entity_create('file', array());
+    $file2->uri = 'oembed://' . $this->randomName();
+    $file2->filename = backdrop_basename($file2->uri);
+    $file2->filemime = 'image/oembed';
+    $file2->type = 'image';
+    $file2->uid = 1;
+    $file2->timestamp = REQUEST_TIME;
+    $file2->filesize = 0;
+    $file2->status = 0;
+    $this->assertTrue(backdrop_write_record('file_managed', $file2), 'Non-local file was added to the database.');
+    $this->assertFalse(file_entity_file_is_local($file2), 'file_entity_file_is_local() is FALSE for an oembed:// file.');
+
+    $user = $this->backdropCreateUser(array('edit any image files'));
+    $this->backdropLogin($user);
+    $this->backdropGet('file/' . $file2->fid . '/edit');
+    $this->assertNoFieldByName('files[replace_upload]');
+  }
+}
+
+/**
+ * Tests file entity tokens.
+ */
+class FileEntityTokenTestCase extends FileEntityTestHelper {
+
+  function testFileEntityTokens() {
+    $file = $this->createFileEntity(array('type' => 'document'));
+    $tokens = array(
+      'type' => 'Document',
+      'type:name' => 'Document',
+      'type:machine-name' => 'document',
+      'type:count' => 1,
+    );
+    $this->assertTokens('file', array('file' => $file), $tokens);
+
+    $file = $this->createFileEntity(array('type' => 'image'));
+    // Backdrop's standard profile ships sample images, so count them.
+    $image_count = (int) db_query("SELECT COUNT(*) FROM {file_managed} WHERE type = 'image'")->fetchField();
+    $tokens = array(
+      'type' => 'Image',
+      'type:name' => 'Image',
+      'type:machine-name' => 'image',
+      'type:count' => $image_count,
+    );
+    $this->assertTokens('file', array('file' => $file), $tokens);
+  }
+
+  function assertTokens($type, array $data, array $tokens, array $options = array()) {
+    $token_input = backdrop_map_assoc(array_keys($tokens));
+    $values = token_generate($type, $token_input, $data, $options);
+    foreach ($tokens as $token => $expected) {
+      if (!isset($values[$token])) {
+        $this->fail(t('Token value for [@type:@token] was not generated.', array('@type' => $type, '@token' => $token)));
+      }
+      else {
+        $this->assertEqual($values[$token], $expected, t("Token value for [@type:@token] was '@actual', expected value '@expected'.", array('@type' => $type, '@token' => $token, '@actual' => $values[$token], '@expected' => $expected)));
+      }
+    }
+    return $values;
+  }
+}
+
+/**
+ * Tests file types and the D7 file type API.
+ */
+class FileEntityTypeTestCase extends FileEntityTestHelper {
+
+  function testAdminPages() {
+    $user = $this->backdropCreateUser(array('administer file types'));
+    $this->backdropLogin($user);
+    $this->backdropGet('admin/structure/file-types');
+    $this->assertResponse(200, 'File types admin page is accessible');
+  }
+
+  function testCreate() {
+    $this->createFileType(array('type' => 'foo', 'label' => 'foobar'));
+    $loaded_type = file_type_load('foo');
+    $this->assertEqual($loaded_type->name, 'foobar', 'Was able to create a type and retrieve it.');
+
+    // D7 file type API.
+    $all = file_type_load_all(TRUE);
+    $this->assertTrue(isset($all['foo']) && isset($all['image']), 'file_type_load_all() returns new and default types.');
+    $multiple = file_type_load_multiple(array('foo', 'image'));
+    $this->assertEqual(array_keys($multiple), array('foo', 'image'), 'file_type_load_multiple() returns the requested types.');
+    $this->assertTrue(file_type_is_enabled($loaded_type), 'New type is enabled.');
+    $this->assertTrue(isset(file_type_get_enabled_types()['foo']), 'New type is listed as enabled.');
+
+    file_type_disable($loaded_type);
+    file_type_cache_reset();
+    $loaded_type = file_type_load('foo');
+    $this->assertTrue(file_type_is_disabled($loaded_type), 'file_type_disable() disabled the type.');
+    $this->assertTrue(isset(file_type_get_disabled_types()['foo']), 'Disabled type is listed as disabled.');
+    $this->assertFalse(isset(file_type_get_enabled_types()['foo']), 'Disabled type is not listed as enabled.');
+
+    file_type_enable('foo');
+    file_type_cache_reset();
+    $this->assertTrue(file_type_is_enabled(file_type_load('foo')), 'file_type_enable() enabled the type.');
+
+    $names = file_entity_type_get_names();
+    $this->assertEqual($names['foo'], 'foobar', 'file_entity_type_get_names() returns the label.');
+    $this->assertEqual(file_entity_type_get_name('image'), 'Image', 'file_entity_type_get_name() returns the label.');
+  }
+
+  function testTypesCrudUi() {
+    $this->backdropGet('admin/structure/file-types');
+    $this->assertResponse(403, 'File types UI page is not accessible to unauthorized users.');
+
+    $user = $this->backdropCreateUser(array('administer file types', 'administer fields'));
+    $this->backdropLogin($user);
+    $this->backdropGet('admin/structure/file-types');
+    $this->assertResponse(200, 'File types UI page is accessible to users with adequate permission.');
+
+    $edit = array(
+      'name' => t('Test type'),
+      'type' => 'test_type',
+      'description' => t('This is dummy file type used just for testing.'),
+      'mimetypes' => 'image/png',
+    );
+    $this->backdropPost('admin/structure/file-types/add', $edit, t('Save'));
+    $this->assertText(t('The file type @type has been updated.', array('@type' => $edit['name'])), 'New file type successfully created.');
+    $this->assertText($edit['description'], 'New file type created: description found.');
+    $this->assertLinkByHref('admin/structure/file-types/manage/' . str_replace('_', '-', $edit['type']) . '/disable', 0, 'Disable link found.');
+
+    // The D7 edit path.
+    $this->backdropGet('admin/structure/file-types/manage/' . $edit['type'] . '/edit');
+    $this->assertRaw(t('Save'), 'Save button found on edit page.');
+    $this->assertRaw($edit['name'], 'Label found on file type edit page');
+    $this->assertText($edit['mimetypes'], 'Mime-type configuration found on file type edit page');
+
+    $edit['name'] = t('New type label');
+    $this->backdropPost(NULL, array('name' => $edit['name']), t('Save'));
+    $this->assertRaw(t('The file type %type has been updated.', array('%type' => $edit['name'])), 'File type was modified.');
+
+    // Delete.
+    $this->backdropPost('admin/structure/file-types/manage/' . $edit['type'] . '/delete', array(), t('Delete'));
+    $this->assertText(t('The file type @type has been deleted.', array('@type' => $edit['name'])), 'Delete confirmation message found.');
+    $this->backdropGet('admin/structure/file-types');
+    $this->assertNoText($edit['name'], 'File type successfully deleted.');
+  }
+}
+
+/**
+ * Tests the file entity access API.
+ */
+class FileEntityAccessTestCase extends FileEntityTestHelper {
+
+  function setUp() {
+    parent::setUp();
+    foreach (user_roles() as $rid => $role) {
+      user_role_revoke_permissions($rid, array('view files'));
+    }
+  }
+
+  function testFileEntityAccess() {
+    $file = $this->createFileEntity(array('type' => 'image'));
+
+    $web_user = $this->backdropCreateUser(array('bypass file access'));
+    $this->assertFileEntityAccess(array('create' => TRUE), NULL, $web_user);
+    $this->assertFileEntityAccess(array('view' => TRUE, 'download' => TRUE, 'update' => TRUE, 'delete' => TRUE), $file, $web_user);
+
+    // D7 'administer files' gave no CRUD access. Core's 'manage files' grants
+    // update (see core's FileAccessTestCase).
+    $web_user = $this->backdropCreateUser(array('manage files'));
+    $this->assertFileEntityAccess(array('view' => FALSE, 'download' => FALSE, 'update' => TRUE, 'delete' => FALSE), $file, $web_user);
+
+    $web_user = $this->backdropCreateUser(array('create files'));
+    $this->assertFileEntityAccess(array('view' => FALSE), $file, $web_user);
+    $this->assertFileEntityAccess(array('create' => TRUE), NULL, $web_user);
+
+    $web_user = $this->backdropCreateUser(array('create files', 'view own files'));
+    $this->assertFileEntityAccess(array('view' => FALSE), $file, $web_user);
+    $file->uid = $web_user->uid;
+    $this->assertFileEntityAccess(array('view' => TRUE), $file, $web_user);
+
+    $web_user = $this->backdropCreateUser(array('create files', 'download own image files'));
+    $this->assertFileEntityAccess(array('download' => FALSE), $file, $web_user);
+    $file->uid = $web_user->uid;
+    $this->assertFileEntityAccess(array('download' => TRUE), $file, $web_user);
+
+    $web_user = $this->backdropCreateUser(array('create files', 'view own files', 'edit own image files'));
+    $this->assertFileEntityAccess(array('update' => FALSE), $file, $web_user);
+    $file->uid = $web_user->uid;
+    $this->assertFileEntityAccess(array('update' => TRUE), $file, $web_user);
+
+    $web_user = $this->backdropCreateUser(array('create files', 'view own files', 'edit own image files', 'delete own image files'));
+    $this->assertFileEntityAccess(array('delete' => FALSE), $file, $web_user);
+    $file->uid = $web_user->uid;
+    $this->assertFileEntityAccess(array('delete' => TRUE), $file, $web_user);
+
+    $web_user = $this->backdropCreateUser(array('create files', 'view files'));
+    $this->assertFileEntityAccess(array('view' => TRUE), $file, $web_user);
+
+    $web_user = $this->backdropCreateUser(array('create files', 'download any image files'));
+    $this->assertFileEntityAccess(array('download' => TRUE), $file, $web_user);
+
+    $web_user = $this->backdropCreateUser(array('create files', 'view files', 'edit any image files'));
+    $this->assertFileEntityAccess(array('update' => TRUE), $file, $web_user);
+
+    $web_user = $this->backdropCreateUser(array('create files', 'view files', 'edit any image files', 'delete any image files'));
+    $this->assertFileEntityAccess(array('delete' => TRUE), $file, $web_user);
+  }
+
+  /**
+   * Tests page access at the D7 paths, including file/%/edit.
+   */
+  function testFileEntityPageAccess() {
+    $web_user = $this->backdropCreateUser();
+    $this->backdropLogin($web_user);
+    $this->backdropGet('file/add');
+    $this->assertResponse(403, 'Users without access can not access the file add page');
+
+    user_role_change_permissions(BACKDROP_AUTHENTICATED_ROLE, array('create files' => TRUE));
+    $this->backdropGet('file/add');
+    $this->assertResponse(200, 'Users with access can access the file add page');
+
+    $file = $this->createFileEntity(array('type' => 'document', 'uid' => $web_user->uid));
+
+    $this->backdropGet("file/{$file->fid}/view");
+    $this->assertResponse(403, 'Users without access can not view their own files');
+    user_role_change_permissions(BACKDROP_AUTHENTICATED_ROLE, array('view own files' => TRUE));
+    $this->backdropGet("file/{$file->fid}/view");
+    $this->assertResponse(200, 'Users with access can view their own files');
+
+    $file->uid = 1;
+    file_save($file);
+    $this->backdropGet("file/{$file->fid}/view");
+    $this->assertResponse(403, 'Users with access can not view any file');
+    user_role_change_permissions(BACKDROP_AUTHENTICATED_ROLE, array('view files' => TRUE));
+    $this->backdropGet("file/{$file->fid}/view");
+    $this->assertResponse(200, 'Users with access can view any file');
+
+    $file->uid = $web_user->uid;
+    file_save($file);
+    $url = "file/{$file->fid}/download";
+    $this->backdropGet($url, array('query' => array('token' => file_entity_get_download_token($file))));
+    $this->assertResponse(403, 'Users without access can not download their own files');
+    user_role_change_permissions(BACKDROP_AUTHENTICATED_ROLE, array('download own document files' => TRUE));
+    $this->backdropGet($url, array('query' => array('token' => file_entity_get_download_token($file))));
+    $this->assertResponse(200, 'Users with access can download their own files');
+
+    $file->uid = 1;
+    file_save($file);
+    $this->backdropGet($url, array('query' => array('token' => file_entity_get_download_token($file))));
+    $this->assertResponse(403, 'Users without access can not download any file');
+    user_role_change_permissions(BACKDROP_AUTHENTICATED_ROLE, array('download any document files' => TRUE));
+    $this->backdropGet($url, array('query' => array('token' => file_entity_get_download_token($file))));
+    $this->assertResponse(200, 'Users with access can download any file');
+
+    // file_entity_download_uri() builds the same tokenized link.
+    $uri = file_entity_download_uri($file);
+    $this->assertEqual($uri['path'], $url, 'file_entity_download_uri() returns the download path.');
+    $this->assertEqual($uri['options']['query']['token'], file_entity_get_download_token($file), 'file_entity_download_uri() adds the token.');
+
+    $this->backdropGet($url, array('query' => array('token' => 'invalid-token')));
+    $this->assertResponse(403, 'Cannot download file with an invalid token.');
+    $this->backdropGet($url);
+    $this->assertResponse(403, 'Cannot download file without a token.');
+    // D7 variable file_entity_allow_insecure_download is core config.
+    config_set('file.settings', 'allow_insecure_download', TRUE);
+    $this->backdropGet($url);
+    $this->assertResponse(200, 'Users with access can download the file without a token when allow_insecure_download is set.');
+
+    $file->uid = $web_user->uid;
+    file_save($file);
+    $this->backdropGet("file/{$file->fid}/edit");
+    $this->assertResponse(403, 'Users without access can not edit own files');
+    $this->backdropGet("file/{$file->fid}/usage");
+    $this->assertResponse(403, 'Users without access can not check the usage of their own files');
+    user_role_change_permissions(BACKDROP_AUTHENTICATED_ROLE, array('edit own document files' => TRUE));
+    $this->backdropGet("file/{$file->fid}/edit");
+    $this->assertResponse(200, 'Users with access can edit own files');
+    $this->backdropGet("file/{$file->fid}/usage");
+    $this->assertResponse(200, 'Users with access can check the usage of their own files');
+
+    $file->uid = 1;
+    file_save($file);
+    $this->backdropGet("file/{$file->fid}/edit");
+    $this->assertResponse(403, 'Users without access can not edit any file');
+    $this->backdropGet("file/{$file->fid}/usage");
+    $this->assertResponse(403, 'Users without access can not check the usage of any file');
+    user_role_change_permissions(BACKDROP_AUTHENTICATED_ROLE, array('edit any document files' => TRUE));
+    $this->backdropGet("file/{$file->fid}/edit");
+    $this->assertResponse(200, 'Users with access can edit any file');
+    $this->backdropGet("file/{$file->fid}/usage");
+    $this->assertResponse(200, 'Users with access can check the usage of any file');
+
+    $file->uid = $web_user->uid;
+    file_save($file);
+    $this->backdropGet("file/{$file->fid}/delete");
+    $this->assertResponse(403, 'Users without access can not delete their own files');
+    user_role_change_permissions(BACKDROP_AUTHENTICATED_ROLE, array('delete own document files' => TRUE));
+    $this->backdropGet("file/{$file->fid}/delete");
+    $this->assertResponse(200, 'Users with access can delete their own files');
+
+    $file->uid = 1;
+    file_save($file);
+    $this->backdropGet("file/{$file->fid}/delete");
+    $this->assertResponse(403, 'Users without access can not delete any file');
+    user_role_change_permissions(BACKDROP_AUTHENTICATED_ROLE, array('delete any document files' => TRUE));
+    $this->backdropGet("file/{$file->fid}/delete");
+    $this->assertResponse(200, 'Users with access can delete any file');
+  }
+
+  function testFileEntityPrivateDownloadAccess() {
+    foreach ($this->getPrivateDownloadAccessCases() as $case) {
+      $authenticated_user = !is_null($case['permissions']);
+      if ($authenticated_user) {
+        $account = $this->backdropCreateUser($case['permissions']);
+        $this->backdropLogin($account);
+      }
+      if (!empty($case['owner'])) {
+        $file = $this->createFileEntity(array('type' => 'document', 'uid' => $account->uid, 'scheme' => 'private'));
+        $this->assertTrue(is_file($file->uri), format_string('File %name created at %uri.', array('%name' => $file->filename, '%uri' => $file->uri)));
+        $url = file_create_url($file->uri);
+        $message_file_info = ' ' . format_string('File %uri was checked.', array('%uri' => $file->uri));
+      }
+      $this->backdropGet($url);
+      $this->assertResponse($case['expect'], $case['message'] . $message_file_info);
+      if ($authenticated_user) {
+        $this->backdropLogout();
+      }
+    }
+  }
+
+  function assertFileEntityAccess($ops, $file, $account) {
+    backdrop_static_reset('file_access');
+    foreach ($ops as $op => $result) {
+      $msg = t("file_entity_access returns @result with operation '@op'.", array('@result' => $result ? 'true' : 'false', '@op' => $op));
+      $this->assertEqual($result, file_entity_access($op, $file, $account), $msg);
+    }
+  }
+
+  function getPrivateDownloadAccessCases() {
+    return array(
+      array(
+        'message' => "File owners cannot download their own files unless they are granted the 'view own private files' permission.",
+        'permissions' => array(),
+        'expect' => 403,
+        'owner' => TRUE,
+      ),
+      array(
+        'message' => "File owners can download their own files as they have been granted the 'view own private files' permission.",
+        'permissions' => array('view own private files'),
+        'expect' => 200,
+        'owner' => TRUE,
+      ),
+      array(
+        'message' => 'Anonymous users cannot download private files.',
+        'permissions' => NULL,
+        'expect' => 403,
+      ),
+      array(
+        'message' => "Authenticated users cannot download each other's private files.",
+        'permissions' => array(),
+        'expect' => 403,
+      ),
+      array(
+        'message' => 'Users who can view public files are not able to download private files.',
+        'permissions' => array('view files'),
+        'expect' => 403,
+      ),
+      array(
+        'message' => 'Users who bypass file access can download any file.',
+        'permissions' => array('bypass file access'),
+        'expect' => 200,
+      ),
+    );
+  }
+}
+
+/**
+ * Tests overriding file attributes.
+ */
+class FileEntityAttributeOverrideTestCase extends FileEntityTestHelper {
+
+  function testFileEntityFileAttributeOverrides() {
+    $overrides = array(
+      'width' => 40,
+      'height' => 20,
+      'alt' => $this->randomName(),
+      'title' => $this->randomName(),
+    );
+    $file = $this->createFileEntity(array('type' => 'image', 'filemime' => 'image/png', 'filepath' => $this->randomName() . '.png'));
+    foreach ($overrides as $override => $value) {
+      $file->override['attributes'][$override] = $value;
+    }
+    $build = file_view_file($file, 'full');
+    foreach ($overrides as $attribute => $expected_value) {
+      // Core passes the overrides to the formatter in '#item' (D7 checked
+      // '#file'); see core's FileAttributeOverrideTestCase.
+      $this->assertEqual($build['#item'][$attribute], $expected_value, format_string('The %attribute was overridden correctly.', array('%attribute' => $attribute)));
+    }
+  }
+}
+
+/**
+ * Tests the D7 helper functions this module adds on top of core.
+ */
+class FileEntityApiTestCase extends FileEntityTestHelper {
+
+  function setUp() {
+    parent::setUp('file_entity_test');
+  }
+
+  function testApiFunctions() {
+    // file_uri_to_object(): existing file.
+    $file = $this->createFileEntity(array('type' => 'document'));
+    $loaded = file_uri_to_object($file->uri);
+    $this->assertEqual($loaded->fid, $file->fid, 'file_uri_to_object() loads an existing file.');
+    $this->assertTrue($loaded instanceof File, 'file_uri_to_object() returns a File entity.');
+
+    // file_uri_to_object(): new file.
+    $uri = 'public://' . $this->randomName() . '.png';
+    file_unmanaged_copy(current($this->backdropGetTestFiles('image'))->uri, $uri);
+    $new = file_uri_to_object($uri);
+    $this->assertTrue(empty($new->fid), 'file_uri_to_object() returns an unsaved file for an unknown URI.');
+    $this->assertEqual($new->filemime, 'image/png', 'The new file has its MIME type.');
+    $this->assertEqual($new->filename, backdrop_basename($uri), 'The new file has its file name.');
+    $this->assertEqual($new->status, FILE_STATUS_PERMANENT, 'The new file is permanent.');
+    file_save($new);
+    $this->assertTrue($new->fid, 'The new file can be saved.');
+    $this->assertEqual($new->type, 'image', 'Saving the new file assigned its file type.');
+    $this->assertEqual(file_uri_to_object($uri)->fid, $new->fid, 'file_uri_to_object() finds the saved file.');
+    $this->assertTrue(empty(file_uri_to_object($uri, FALSE)->fid), 'file_uri_to_object() ignores existing files when asked.');
+
+    // MIME type matching.
+    $this->assertTrue(file_entity_match_mimetypes('image/*', 'image/png'), 'image/* matches image/png.');
+    $this->assertTrue(file_entity_match_mimetypes(array('video/*', 'image/*'), array('text/plain', 'image/jpeg')), 'Arrays of patterns match.');
+    $this->assertFalse(file_entity_match_mimetypes('image/*', 'text/plain'), 'image/* does not match text/plain.');
+    $this->assertTrue(file_entity_fnmatch('video/*', 'video/youtube'), 'file_entity_fnmatch() matches wildcards.');
+
+    // Stream wrappers.
+    $this->assertTrue(file_entity_file_is_local($file), 'public:// file is local.');
+    $this->assertTrue(file_entity_file_is_readable($file), 'public:// file is readable.');
+    $this->assertTrue(file_entity_file_is_writeable($file), 'public:// file is writeable.');
+    $wrappers = file_entity_get_public_and_private_stream_wrapper_names();
+    $this->assertTrue(isset($wrappers['public']['public']), 'public:// is listed as a public stream wrapper.');
+    $this->assertTrue(isset($wrappers['private']['private']), 'private:// is listed as a private stream wrapper.');
+    $public = file_entity_get_stream_wrapper('public');
+    $this->assertTrue(!empty($public['name']), 'file_entity_get_stream_wrapper() returns wrapper info.');
+    $this->assertFalse(file_entity_get_stream_wrapper('nonexistent'), 'file_entity_get_stream_wrapper() returns FALSE for unknown schemes.');
+    $this->assertTrue(isset(file_entity_get_hidden_stream_wrappers()['temporary']), 'temporary:// is a hidden stream wrapper.');
+
+    // Types and permissions.
+    $candidates = file_entity_get_filetype_candidates($new);
+    $this->assertTrue(isset($candidates['image']), 'An image file can be an Image.');
+    $permissions = file_entity_list_permissions('image');
+    $this->assertTrue(isset($permissions['edit own image files']), 'file_entity_list_permissions() lists per-type permissions.');
+    $this->assertTrue(in_array('image', file_entity_permissions_get_configured_types()), 'Image has per-type permissions.');
+
+    // Upload helpers.
+    $this->assertEqual(file_entity_upload_destination_uri(array('uri_scheme' => 'public', 'file_directory' => 'foo/bar')), 'public://foo/bar', 'file_entity_upload_destination_uri() builds the destination.');
+    $validators = file_entity_get_upload_validators(array('file_extensions' => 'txt'));
+    $this->assertEqual($validators['file_validate_extensions'], array('txt'), 'file_entity_get_upload_validators() sets the extensions.');
+
+    // View modes.
+    $labels = file_entity_view_mode_labels();
+    $this->assertEqual(key($labels), 'default', 'Default view mode is listed first.');
+    $this->assertEqual(file_entity_view_mode_label('preview'), t('Preview'), 'file_entity_view_mode_label() returns the label.');
+    $this->assertFalse(file_entity_view_mode_label('nonexistent'), 'Unknown view modes have no label.');
+
+    // file_entity_has_file_changed().
+    $changed = clone $file;
+    $changed->original = clone $file;
+    $this->assertFalse(file_entity_has_file_changed($changed), 'An unchanged file has not changed.');
+    $changed->filesize++;
+    $this->assertTrue(file_entity_has_file_changed($changed), 'A file with a new size has changed.');
+
+    // file_display_new().
+    $display = file_display_new('image', 'teaser', 'file_image');
+    $this->assertEqual($display->name, 'image__teaser__file_image', 'file_display_new() names the display.');
+  }
+
+  /**
+   * Tests that D7 form IDs work and their form alters run.
+   */
+  function testFormAliases() {
+    $file = $this->createFileEntity(array('type' => 'document'));
+    $user = $this->backdropCreateUser(array('edit any document files', 'create files'));
+    $this->backdropLogin($user);
+
+    // Core's form, built at file/%/edit, runs hook_form_file_entity_edit_alter().
+    $this->backdropGet('file/' . $file->fid . '/edit');
+    $this->assertText('file_entity_test: file_entity_edit altered', 'hook_form_file_entity_edit_alter() ran on the core manage form.');
+    $this->backdropGet('file/add');
+    $this->assertText('file_entity_test: file_entity_add_upload altered', 'hook_form_file_entity_add_upload_alter() ran on the core add form.');
+
+    // backdrop_get_form() with the D7 form ID builds core's form, and both D7
+    // and core alters run (once each).
+    $form = backdrop_get_form('file_entity_edit', $file);
+    $this->assertEqual($form['filename']['#default_value'], $file->filename, 'file_entity_edit builds the manage form.');
+    $this->assertEqual($form['file_entity_test']['#markup'], 'file_entity_test: file_entity_edit altered', 'The D7 form alter ran.');
+    $this->assertEqual($form['#file_entity_test_count'], 1, 'The D7 form alter ran once.');
+  }
+
+  /**
+   * Tests the redirect from the D7 settings page.
+   */
+  function testSettingsRedirect() {
+    $user = $this->backdropCreateUser(array('administer file types'));
+    $this->backdropLogin($user);
+    $this->backdropGet('admin/config/media/file-settings');
+    $this->assertUrl('admin/structure/file-types/settings');
+    $this->assertFieldByName('default_allowed_extensions');
+  }
+}
+
+/**
+ * Tests weighted file display chains and hook_file_default_displays().
+ */
+class FileEntityDisplayChainTestCase extends FileEntityTestHelper {
+
+  function setUp() {
+    parent::setUp('file_entity_test');
+  }
+
+  /**
+   * Tests the import of default displays into core's display config.
+   */
+  function testDefaultDisplayImport() {
+    // file_entity_test provides displays for the 'document' type.
+    $display = file_display_load('document', 'default');
+    $this->assertEqual($display['formatter'], 'file_entity_chain', 'Default displays were imported as a chain when the module was enabled.');
+    $chain = $display['settings']['file_entity_chain']['displays'];
+    $this->assertEqual(array_keys($chain), array('file_entity_test_never', 'file_entity_test_text', 'file_field_file_default'), 'Chain sorted by weight.');
+    $this->assertFalse($chain['file_field_file_default']['status'], 'hook_file_default_displays_alter() disabled a display.');
+    $this->assertEqual($chain['file_entity_test_text']['settings']['prefix'], 'Altered', 'hook_file_default_displays_alter() changed settings.');
+
+    // file_entity's own D7 defaults are imported too.
+    $list = file_entity_displays('image', 'preview');
+    $this->assertEqual(array_keys($list), array('file_field_image', 'file_field_file_default'), 'D7 file_entity default displays imported for images.');
+    $this->assertEqual($list['file_field_image']['settings']['image_style'], 'thumbnail', 'Image preview uses the thumbnail style.');
+
+    // D7-style list.
+    $list = file_entity_displays('document', 'default');
+    $this->assertEqual(array_keys($list), array_keys($chain), 'file_entity_displays() returns the D7 list.');
+    // A core single display becomes a one-item list.
+    $list = file_entity_displays('audio', 'default');
+    $this->assertEqual(array_keys($list), array('file_field_file_audio'), 'Core single display converts to a one-item D7 list.');
+    $this->assertTrue($list['file_field_file_audio']['status'], 'Core single display is enabled.');
+
+    // A display customized after import is left alone on re-import.
+    $custom = array('formatter' => 'file_field_file_default', 'settings' => array());
+    file_display_save('document', 'default', $custom);
+    file_entity_import_default_displays();
+    $this->assertEqual(file_display_load('document', 'default'), $custom, 'Customized display kept on re-import.');
+    file_entity_import_default_displays(TRUE);
+    $this->assertEqual(file_display_load('document', 'default'), $display, 'Forced re-import restores the default.');
+
+    // An unchanged imported display follows changed defaults.
+    state_set('file_entity_test_weight', -20);
+    backdrop_flush_all_caches();
+    $display = file_display_load('document', 'default');
+    $chain = $display['settings']['file_entity_chain']['displays'];
+    $this->assertEqual(key($chain), 'file_field_file_default', 'Changed defaults re-imported on cache flush.');
+  }
+
+  /**
+   * Tests rendering through a chain.
+   */
+  function testChainRendering() {
+    $file = $this->createFileEntity(array('type' => 'document'));
+
+    // The first display returns NULL (falls through); the second renders.
+    $build = file_view_file($file, 'default');
+    $output = backdrop_render($build);
+    $this->assertTrue(strpos($output, 'Altered: ' . check_plain($file->filename)) !== FALSE, 'The first display that returns output is used.');
+    $this->assertEqual(state_get('file_entity_test_never_called'), 1, 'Earlier displays were tried first.');
+
+    // hook_file_displays_alter() runs with the view mode.
+    $this->assertEqual(state_get('file_entity_test_displays_alter'), 'default', 'hook_file_displays_alter() ran with the view mode.');
+
+    // Disabled displays are skipped and MIME types are respected.
+    $displays = array(
+      'file_entity_test_text' => array('status' => FALSE, 'weight' => 0, 'settings' => array()),
+      'file_entity_test_image_only' => array('status' => TRUE, 'weight' => 1, 'settings' => array()),
+    );
+    file_entity_displays_save('document', 'teaser', $displays);
+    $this->assertNull(file_entity_view_displays($file, $displays, 'teaser'), 'No display applies.');
+    // Core falls back to a file link.
+    field_view_mode_settings('file', 'document');
+    $build = file_view_file($file, array(
+      'formatter' => 'file_entity_chain',
+      'settings' => array('file_entity_chain' => array('displays' => $displays)),
+    ));
+    $this->assertEqual($build['#theme'], 'file_link', 'Core falls back to a link when no display applies.');
+
+    // An image file is shown by the image-only display.
+    $image = $this->createFileEntity(array('type' => 'image', 'filemime' => 'image/png', 'filepath' => $this->randomName() . '.png'));
+    $element = file_entity_view_displays($image, $displays, 'teaser');
+    $this->assertEqual($element['#markup'], 'image-only', 'MIME-restricted display applies to a matching file.');
+  }
+
+  /**
+   * Tests the chain settings form in core's "Manage file display" UI.
+   */
+  function testChainSettingsForm() {
+    $user = $this->backdropCreateUser(array('administer file types'));
+    $this->backdropLogin($user);
+    $this->backdropGet('admin/structure/file-types/manage/document/file-display');
+    $this->assertFieldChecked('edit-display-formatter-file-entity-chain', 'The chain formatter is selected.');
+    $this->assertFieldByName('display[settings][file_entity_chain][displays][file_entity_test_text][status]');
+
+    $edit = array(
+      'display[settings][file_entity_chain][displays][file_entity_test_text][weight]' => 10,
+      'display[settings][file_entity_chain][displays][file_field_file_default][status]' => TRUE,
+      'display[settings][file_entity_chain][displays][file_field_file_default][weight]' => -10,
+    );
+    $this->backdropPost(NULL, $edit, t('Save configuration'));
+    $this->assertText(t('Your settings have been saved.'));
+    backdrop_static_reset('file_display');
+    $list = file_entity_displays('document', 'default');
+    $this->assertTrue($list['file_field_file_default']['status'], 'Display enabled through the UI.');
+    $this->assertEqual($list['file_field_file_default']['weight'], -10, 'Weight saved through the UI.');
+
+    $file = $this->createFileEntity(array('type' => 'document'));
+    $build = file_view_file($file, 'default');
+    $this->assertEqual($build['#theme'], 'file_link', 'The lowest-weight enabled display (core file link formatter) is used.');
+  }
+}
+
+/**
+ * Tests the file usage link Views field.
+ */
+class FileEntityViewsFieldLinkUsageHandlerTest extends FileEntityTestHelper {
+
+  public function setUp() {
+    parent::setUp('views');
+    // The test runner cached Views data before file_entity was enabled.
+    views_include_handlers(TRUE);
+    module_implements_reset();
+    backdrop_static_reset();
+    views_invalidate_cache();
+  }
+
+  /**
+   * Test views file usage handlers.
+   */
+  public function testViewsUsageField() {
+    $account = $this->backdropCreateUser(array('bypass file access'));
+    $this->backdropLogin($account);
+    // The handler checks access for the current user, as in D7 (where the
+    // test ran as uid 1).
+    $GLOBALS['user'] = user_load($account->uid);
+
+    $file = $this->createFileEntity();
+    file_usage_add($file, 'foo', 'bar', 1, 1);
+    file_usage_add($file, 'foo', 'bar', 1, 2);
+    $file2 = $this->createFileEntity();
+    file_usage_add($file2, 'foo', 'bar', 1, 99);
+
+    $view = $this->getTestView();
+    $view->set_display();
+    $view->pre_execute();
+    $view->execute();
+
+    // Backdrop's standard profile ships files of its own, so pick the rows of
+    // the two test files.
+    $rows = array();
+    foreach ($view->result as $result_row) {
+      $rows[$result_row->fid] = $result_row;
+    }
+    $view->result = array($rows[$file->fid], $rows[$file2->fid]);
+
+    // Core's file_access() needs a File entity (D7's took any object), so
+    // pass the row's entity rather than the row.
+    $row = $view->result[0];
+    $render = $view->field['usage']->render_link(file_load($row->fid), $row);
+    $this->assertEqual($render, '1 place');
+
+    $row = $view->result[1];
+    $render = $view->field['usage']->render_link(file_load($row->fid), $row);
+    $this->assertEqual($render, '1 place');
+
+    $view->field['usage']->options['count_entities_once'] = 0;
+
+    $row = $view->result[0];
+    $render = $view->field['usage']->render_link(file_load($row->fid), $row);
+    $this->assertEqual($render, '3 places');
+
+    $row = $view->result[1];
+    $render = $view->field['usage']->render_link(file_load($row->fid), $row);
+    $this->assertEqual($render, '99 places');
+
+    // The link and download fields render for the same rows.
+    $entity = file_load($view->result[0]->fid);
+    $this->assertEqual($view->field['link']->render_link($entity, $view->result[0]), t('View'), 'Link field renders.');
+    $this->assertEqual($view->field['download']->render_link($entity, $view->result[0]), t('Download'), 'Download field renders.');
+
+    backdrop_static_reset();
+    $GLOBALS['user'] = user_load(0);
+  }
+
+  /**
+   * Tests the schema type filter.
+   */
+  public function testSchemaTypeFilter() {
+    $public = $this->createFileEntity(array('scheme' => 'public'));
+    $private = $this->createFileEntity(array('scheme' => 'private'));
+
+    $view = $this->getTestView();
+    $view->set_display('default');
+    $view->display_handler->override_option('filters', array(
+      'schema_type' => array(
+        'id' => 'schema_type',
+        'table' => 'file_managed',
+        'field' => 'schema_type',
+        'operator' => 'in',
+        'value' => array('private' => 'private'),
+      ),
+    ));
+    $view->pre_execute();
+    $view->execute();
+    $this->assertEqual(count($view->result), 1, 'One private file found.');
+    $this->assertEqual($view->result[0]->fid, $private->fid, 'The private file was found.');
+  }
+
+  /**
+   * Creates a test view containing a file usage field.
+   */
+  protected function getTestView() {
+    $view = new view();
+    $view->name = 'file_list';
+    $view->description = '';
+    $view->tag = 'default';
+    $view->base_table = 'file_managed';
+    $view->human_name = 'File List';
+    $view->core = 7;
+    $view->api_version = '3.0';
+    $view->disabled = FALSE;
+
+    $handler = $view->new_display('default', 'Master', 'default');
+    $handler->display->display_options['title'] = 'File List';
+    $handler->display->display_options['use_more_always'] = FALSE;
+    $handler->display->display_options['access']['type'] = 'none';
+    $handler->display->display_options['cache']['type'] = 'none';
+    $handler->display->display_options['query']['type'] = 'views_query';
+    $handler->display->display_options['exposed_form']['type'] = 'basic';
+    $handler->display->display_options['pager']['type'] = 'none';
+    $handler->display->display_options['style_plugin'] = 'default';
+    $handler->display->display_options['row_plugin'] = 'fields';
+    $handler->display->display_options['sorts']['fid']['id'] = 'fid';
+    $handler->display->display_options['sorts']['fid']['table'] = 'file_managed';
+    $handler->display->display_options['sorts']['fid']['field'] = 'fid';
+    $handler->display->display_options['fields']['filename']['id'] = 'filename';
+    $handler->display->display_options['fields']['filename']['table'] = 'file_managed';
+    $handler->display->display_options['fields']['filename']['field'] = 'filename';
+    $handler->display->display_options['fields']['filename']['label'] = '';
+    $handler->display->display_options['fields']['usage']['id'] = 'usage';
+    $handler->display->display_options['fields']['usage']['table'] = 'file_managed';
+    $handler->display->display_options['fields']['usage']['field'] = 'usage';
+    $handler->display->display_options['fields']['usage']['count_entities_once'] = 1;
+    $handler->display->display_options['fields']['link']['id'] = 'link';
+    $handler->display->display_options['fields']['link']['table'] = 'file_managed';
+    $handler->display->display_options['fields']['link']['field'] = 'link';
+    $handler->display->display_options['fields']['download']['id'] = 'download';
+    $handler->display->display_options['fields']['download']['table'] = 'file_managed';
+    $handler->display->display_options['fields']['download']['field'] = 'download';
+    $handler->display->display_options['fields']['count']['id'] = 'count';
+    $handler->display->display_options['fields']['count']['table'] = 'file_usage';
+    $handler->display->display_options['fields']['count']['field'] = 'count';
+
+    $handler = $view->new_display('page', 'Page', 'page');
+    $handler->display->display_options['path'] = 'file-list';
+
+    return $view;
+  }
+}

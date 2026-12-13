@@ -1,0 +1,11 @@
+[HeadLinksTestCase]
+name = Head links test
+description = Checks that the shortlink and canonical links are present on a node page overriden by Page manager
+group = ctools
+file = tests/head_links.test
+
+[PageManagerNodeAddTestCase]
+name = Node add and edit through Page Manager
+description = Checks that node add and edit forms work when Page Manager overrides them.
+group = ctools
+file = tests/node_add.test

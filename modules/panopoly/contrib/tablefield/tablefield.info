@@ -1,0 +1,11 @@
+type = module
+name = TableField
+description = Defines a tabular data field.
+backdrop = 1.x
+package = Fields
+dependencies[] = field
+configure = admin/config/content/tablefield
+
+; Ported from Drupal 7 tablefield 7.x-3.6 (+ patches 3128030, 3137640) for
+; Backdrop Panopoly. See PORTING.md.
+version = 1.x-3.6

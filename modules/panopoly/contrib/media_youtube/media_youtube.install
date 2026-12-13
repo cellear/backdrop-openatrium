@@ -1,0 +1,17 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for the Media: YouTube module.
+ */
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * The Drupal 7 updates (up to 7.x-3.10) only migrated D7 file display
+ * exportables and removed old variables; a Backdrop upgrade from D7 starts
+ * from the final D7 schema.
+ */
+function media_youtube_update_last_removed() {
+  return 7204;
+}

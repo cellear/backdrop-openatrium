@@ -1,0 +1,189 @@
+<?php
+/**
+ * @file
+ * Panopoly Search: site search on Search API, with a database server (on)
+ * and a Solr server (off until configured), a Page Manager page at
+ * search/site/%keywords, and facets.
+ *
+ * The search servers, indexes, Page Manager page and facets are the Drupal 7
+ * exports, loaded through the same default hooks (entity_plus exportables,
+ * CTools, Facet API). The two Views are in config/.
+ */
+
+/**
+ * Implements hook_ctools_plugin_directory().
+ */
+function panopoly_search_ctools_plugin_directory($module, $plugin) {
+  if ($module == 'ctools' || $module == 'panels') {
+    return 'plugins/' . $plugin;
+  }
+}
+
+/**
+ * Implements hook_ctools_plugin_api().
+ */
+function panopoly_search_ctools_plugin_api($module = NULL, $api = NULL) {
+  if ($module == 'facetapi' && $api == 'facetapi_defaults') {
+    return array('version' => 1);
+  }
+  if ($module == 'page_manager' && $api == 'pages_default') {
+    return array('version' => 1);
+  }
+}
+
+/**
+ * Implements hook_block_info().
+ *
+ * Drupal 7 Panopoly had no search box outside the search page: the demo
+ * home page (panopoly_demo) carried this module's "Search form" pane, and
+ * search.feature searches from the home page. Backdrop's layouts place
+ * blocks, so the same form is offered as a block (placed in the default
+ * layout's header on install).
+ */
+function panopoly_search_block_info() {
+  $blocks['search_box'] = array(
+    'info' => t('Panopoly search form'),
+    'description' => t('The site search form ("Enter your keywords"); searches go to search/site.'),
+  );
+  return $blocks;
+}
+
+/**
+ * Implements hook_block_view().
+ */
+function panopoly_search_block_view($delta = '', $settings = array(), $contexts = array()) {
+  if ($delta == 'search_box' && user_access('search content')) {
+    ctools_include('content');
+    $conf = array(
+      'type' => 'node',
+      'form' => 'simple',
+      'path_type' => 'default',
+      'path' => '',
+      'override_prompt' => FALSE,
+      'prompt' => '',
+    );
+    $pane = ctools_content_render('search_box', 'search_box', $conf);
+    return array(
+      'subject' => NULL,
+      'content' => $pane ? $pane->content : '',
+    );
+  }
+}
+
+/**
+ * Implements hook_form_alter().
+ */
+function panopoly_search_form_alter(&$form, &$form_state, $form_id) {
+  if ($form_id == 'search_form' || $form_id == 'search_block_form' || $form_id == 'search_theme_form') {
+    $form['#submit'][] = 'panopoly_search_all_form_submit';
+    if (!empty($form['basic']['keys'])) {
+      $form['basic']['keys']['#size'] = '';
+    }
+  }
+}
+
+/**
+ * Form submit handler: send searches to the Panopoly search page.
+ */
+function panopoly_search_all_form_submit($form, &$form_state) {
+  // The block provided by core's Search module uses the form ID as the value
+  // key, not keys.
+  if (!isset($form_state['values']['keys'])) {
+    $keys = trim($form_state['values'][$form['#form_id']]);
+  }
+  else {
+    $keys = trim($form_state['values']['keys']);
+  }
+
+  $module = !empty($form_state['values']['module']) ? $form_state['values']['module'] : 'site';
+  $module = ($module === 'node') ? 'site' : $module;
+  $form_state['redirect'] = array('search/' . $module . '/' . $keys);
+}
+
+/**
+ * Helper function to enable the Solr server and index.
+ */
+function panopoly_search_enable_solr() {
+  module_load_include('inc', 'search_api', 'search_api.admin');
+  $solr_server = search_api_server_load('solr_server');
+  $solr_server->update(array('enabled' => 1));
+  $solr_index = search_api_index_load('node_index');
+  $solr_index->update(array('server' => 'solr_server', 'enabled' => 1));
+
+  // Clear index and rebuild.
+  $solr_index->clear();
+  $solr_index->reindex();
+}
+
+/**
+ * Implements hook_default_search_api_server().
+ */
+function panopoly_search_default_search_api_server() {
+  module_load_include('inc', 'panopoly_search', 'panopoly_search.search_api_defaults');
+  return _panopoly_search_default_search_api_server();
+}
+
+/**
+ * Implements hook_default_search_api_index().
+ */
+function panopoly_search_default_search_api_index() {
+  module_load_include('inc', 'panopoly_search', 'panopoly_search.search_api_defaults');
+  return _panopoly_search_default_search_api_index();
+}
+
+/**
+ * Implements hook_default_search_api_server_alter().
+ */
+function panopoly_search_default_search_api_server_alter(&$items) {
+  if (isset($items['solr_server'])) {
+    // Allow 'options' and 'enabled' to be changed without the default
+    // becoming overridden (will still be overridden in the Search API admin).
+    if ($solr_server = search_api_server_load('solr_server')) {
+      $items['solr_server']->options = $solr_server->options;
+      $items['solr_server']->enabled = $solr_server->enabled;
+    }
+  }
+}
+
+/**
+ * Implements hook_default_search_api_index_alter().
+ */
+function panopoly_search_default_search_api_index_alter(&$items) {
+  if (isset($items['node_index'])) {
+    // Allow 'enabled' to be changed without the default becoming overridden
+    // (will still be overridden in the Search API admin).
+    if ($solr_index = search_api_index_load('node_index')) {
+      $items['node_index']->server = $solr_index->server;
+      $items['node_index']->enabled = $solr_index->enabled;
+    }
+  }
+}
+
+/**
+ * Implements hook_search_api_query_alter().
+ */
+function panopoly_search_search_api_query_alter($query) {
+  // Mimic the logging from core's Search module so that the 'Top search
+  // phrases' report works.
+  $keys = $query->getOriginalKeys();
+  if (empty($keys) || !is_string($keys)) {
+    // Don't log if keywords are empty.
+    return;
+  }
+
+  $type = $query->getIndex()->getEntityType();
+
+  // Try to make the type names match if possible.
+  $search_info = search_get_info();
+  $type_title = $type;
+  if (isset($search_info[$type])) {
+    $type_title = $search_info[$type]['title'];
+  }
+
+  $link = NULL;
+  if ($type == 'node') {
+    $link = l(t('results'), 'search/site/' . $keys);
+  }
+
+  watchdog('search', 'Searched %type for %keys.', array('%keys' => $keys, '%type' => $type_title), WATCHDOG_NOTICE, $link);
+}

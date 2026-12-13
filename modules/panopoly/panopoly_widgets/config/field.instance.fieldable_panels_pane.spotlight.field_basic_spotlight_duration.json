@@ -1,0 +1,37 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.spotlight.field_basic_spotlight_duration",
+    "field_name": "field_basic_spotlight_duration",
+    "entity_type": "fieldable_panels_pane",
+    "bundle": "spotlight",
+    "default_value": [
+        {
+            "value": 5
+        }
+    ],
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "settings": [],
+            "type": "hidden",
+            "weight": 1
+        }
+    },
+    "label": "Slide Duration",
+    "required": 1,
+    "settings": {
+        "max": 60,
+        "min": 1,
+        "prefix": "",
+        "suffix": "seconds",
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 0,
+        "module": "number",
+        "settings": [],
+        "type": "number",
+        "weight": 1
+    },
+    "deleted": 0
+}

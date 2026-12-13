@@ -1,0 +1,7 @@
+name = Entity Tokens
+description = Provides token replacements for all properties that have no tokens and are known to the entity API.
+backdrop = 1.x
+type = module
+
+dependencies[] = entity
+dependencies[] = entity_plus (>=1.0.14)

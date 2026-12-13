@@ -1,0 +1,9 @@
+name = Feeds Admin UI
+description = Administrative UI for Feeds module.
+package = Feeds
+backdrop = 1.x
+type = module
+dependencies[] = feeds
+configure = admin/structure/feeds
+
+files[] = feeds_ui.test

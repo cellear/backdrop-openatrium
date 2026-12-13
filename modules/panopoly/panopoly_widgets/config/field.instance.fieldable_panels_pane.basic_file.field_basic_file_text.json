@@ -1,0 +1,33 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.basic_file.field_basic_file_text",
+    "field_name": "field_basic_file_text",
+    "entity_type": "fieldable_panels_pane",
+    "bundle": "basic_file",
+    "default_value": null,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 1
+        }
+    },
+    "label": "Text",
+    "required": 0,
+    "settings": {
+        "text_processing": 1,
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "rows": 5
+        },
+        "type": "text_textarea",
+        "weight": 1
+    },
+    "deleted": 0
+}

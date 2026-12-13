@@ -1,0 +1,192 @@
+<?php
+/**
+ * @file
+ * Tests for the Panopoly Test module (the fixtures Panopoly's Behat features
+ * rely on).
+ */
+
+class PanopolyTestTestCase extends BackdropWebTestCase {
+
+  /**
+   * The 'testing' profile, with panopoly_test and its dependencies.
+   *
+   * Not the panopoly profile: SimpleTest enables a profile's dependencies
+   * without resolving theirs (see LEARNINGS/porting.md). Enabling the module
+   * here resolves them, as the profile installer does. panopoly_theme brings
+   * the Radix layouts that the Panelizer defaults use (Panels renders nothing
+   * for a missing layout); on a Panopoly site it is always there.
+   */
+  protected $profile = 'testing';
+
+  public function setUp() {
+    parent::setUp('panopoly_test', 'panopoly_theme');
+    // Views plugins from modules enabled in setUp() (entity_plus's row
+    // plugin, views_content's pane display) need a Views reset.
+    views_include_handlers(TRUE);
+    module_implements_reset();
+    backdrop_static_reset();
+    views_invalidate_cache();
+  }
+
+  /**
+   * The converted D7 exports are installed.
+   */
+  public function testInstall() {
+    $types = node_type_get_names();
+    $this->assertEqual($types['panopoly_test_landing_page'], 'Test landing page');
+    $this->assertEqual($types['panopoly_test_page'], 'Test Page');
+    $this->assertEqual($types['panopoly_test_page_simple'], 'Test Page (without Panelizer)');
+
+    $page = node_type_get_type('panopoly_test_page');
+    $this->assertTrue($page->settings['node_preview'], 'Test Page has preview on.');
+    $this->assertTrue($page->settings['node_submitted'], 'Test Page shows author info.');
+    $this->assertFalse($page->settings['promote_default'], 'Test Page is not promoted by default.');
+    $this->assertEqual($page->settings['menu_options'], array('main-menu'));
+    $this->assertEqual($page->help, 'This message appears in the system help region when you create a node.');
+    $landing = node_type_get_type('panopoly_test_landing_page');
+    $this->assertFalse($landing->settings['node_submitted'], 'Test landing page hides author info.');
+
+    $expected = array(
+      'panopoly_test_page' => array(
+        'body' => 'Body',
+        'field_featured_categories' => 'Categories',
+        'field_featured_image' => 'Primary Image',
+        'field_featured_status' => 'Feature content',
+      ),
+      'panopoly_test_page_simple' => array('body' => 'Body'),
+    );
+    foreach ($expected as $bundle => $fields) {
+      $instances = field_info_instances('node', $bundle);
+      $this->assertEqual(array_keys($instances), array_keys($fields), "$bundle has the expected fields.");
+      foreach ($fields as $field => $label) {
+        $this->assertEqual($instances[$field]['label'], $label, "$bundle field $field is labeled $label.");
+      }
+    }
+    // D7 max_resolution became Backdrop's max_dimensions.
+    $image = field_info_instance('node', 'field_featured_image', 'panopoly_test_page');
+    $this->assertEqual($image['settings']['max_dimensions'], '300x200');
+    $this->assertFalse(isset($image['settings']['max_resolution']), 'No D7 image resolution keys.');
+
+    $formats = filter_formats();
+    $this->assertEqual($formats['_panopoly_custom']->name, 'Panopoly Custom');
+    $this->assertEqual($formats['_panopoly_custom_kitchen']->name, 'Panopoly Custom Kitchen Sink');
+    $this->assertEqual($formats['_panopoly_custom']->editor, 'ckeditor5');
+
+    // Panelizer.
+    $this->assertEqual(variable_get('panelizer_node:panopoly_test_page:page_manager_selection'), 'node:panopoly_test_page:default');
+    $handler = panelizer_entity_plugin_get_handler('node');
+    $this->assertTrue($handler->is_panelized('panopoly_test_page'), 'Test Page is panelized.');
+    $this->assertTrue($handler->is_panelized('panopoly_test_landing_page'), 'Test landing page is panelized.');
+    $this->assertFalse($handler->is_panelized('panopoly_test_page_simple'), 'Test Page (without Panelizer) is not panelized.');
+    foreach (array('node:panopoly_test_landing_page:default', 'node:panopoly_test_page:body_only', 'node:panopoly_test_page:default', 'node:panopoly_test_page:default:default', 'node:panopoly_test_page:default:featured', 'node:panopoly_test_page:default:teaser') as $name) {
+      $this->assertTrue(ctools_export_crud_load('panelizer_defaults', $name), "Panelizer default $name exists.");
+    }
+
+    // Permissions: D7 gave these to "authenticated user".
+    $role = user_role_load(BACKDROP_AUTHENTICATED_ROLE);
+    foreach (array('create panopoly_test_page content', 'edit any panopoly_test_page_simple content', 'delete own panopoly_test_landing_page content', 'administer panelizer node panopoly_test_page content', 'administer panelizer node panopoly_test_landing_page layout') as $permission) {
+      $this->assertTrue(in_array($permission, $role->permissions), "Authenticated users have '$permission'.");
+    }
+    $this->assertFalse(in_array('administer panelizer node panopoly_test_page defaults', $role->permissions), 'Authenticated users cannot change Panelizer defaults.');
+  }
+
+  /**
+   * The four test views load, validate and have no broken handlers.
+   */
+  public function testViews() {
+    $views = array(
+      'panopoly_test_magic_display_content' => array('Pane default', 'Pane overridden'),
+      'panopoly_test_magic_display_type' => array('Fields and allowed', 'Fields but not allowed'),
+      'panopoly_test_magic_view_modes' => array('Fields', 'Entity Featured', 'Entity Full', 'No Override'),
+      'panopoly_test_magic_views_cache' => array('Cached Content'),
+    );
+    foreach ($views as $name => $titles) {
+      $view = views_get_view($name);
+      $this->assertTrue($view, "View $name exists.");
+      if (!$view) {
+        continue;
+      }
+      $found = array();
+      foreach ($view->display as $id => $display) {
+        if ($display->display_plugin == 'panel_pane') {
+          $found[] = $display->display_title;
+        }
+        $view->set_display($id);
+        $this->assertIdentical($view->validate(), TRUE, "$name/$id validates.");
+        $view->init_handlers();
+        foreach (views_object_types() as $type => $info) {
+          foreach ((array) $view->$type as $handler_id => $handler) {
+            $this->assertTrue(empty($handler->broken), "$name/$id $type $handler_id is not broken.");
+          }
+        }
+      }
+      $this->assertEqual($found, $titles, "$name has its panes.");
+      $view->destroy();
+    }
+    $view = views_get_view('panopoly_test_magic_view_modes');
+    $this->assertEqual($view->display['panel_pane_2']->display_options['row_plugin'], 'entity');
+    $this->assertTrue(views_get_plugin('row', 'entity'), 'The "Rendered entity" row plugin exists.');
+
+    // The cached view lists Test Page nodes (livepreview.feature).
+    $this->backdropCreateNode(array('type' => 'panopoly_test_page', 'title' => 'Test Page 1'));
+    $view = views_get_view('panopoly_test_magic_views_cache');
+    $output = $view->preview('panel_pane_1');
+    $this->assertTrue(strpos($output, 'Test Page 1') !== FALSE, 'The cached view lists a Test Page.');
+  }
+
+  /**
+   * The test panes and pane style are available and render.
+   */
+  public function testPlugins() {
+    ctools_include('content');
+    $simple = ctools_get_content_type('panopoly_test_simple');
+    $this->assertEqual($simple['title'], 'Simple Pane');
+    $this->assertEqual($simple['category'], 'Panopoly Test');
+    $pane = ctools_content_render('panopoly_test_simple', 'panopoly_test_simple', array());
+    $this->assertEqual($pane->content, 'Abracadabra! Here is a simple pane.');
+
+    $advanced = ctools_get_content_type('panopoly_test_advanced');
+    $this->assertEqual($advanced['category'], 'Panopoly Test Advanced');
+    $pane = ctools_content_render('panopoly_test_advanced', 'panopoly_test_advanced', array('who' => 'mortals'));
+    $this->assertEqual($pane->content, 'This pane is not for mere <em class="placeholder">mortals</em>.');
+
+    ctools_include('plugins', 'panels');
+    $style = panels_get_style('panopoly_test_settings_style');
+    $this->assertEqual($style['title'], 'Panopoly Test: Style with settings');
+    $form = panopoly_test_settings_style_style_settings_form(array());
+    $this->assertEqual(array_keys($form['add_text']['#options']), array('awesome', 'terrible'));
+    $content = new stdClass();
+    $content->content = array('#markup' => 'Pane body');
+    $output = theme($style['render pane'], array('content' => $content, 'settings' => array('add_text' => 'terrible'), 'pane' => NULL, 'display' => NULL, 'style' => $style));
+    $this->assertTrue(strpos($output, 'Avert your eyes!') !== FALSE && strpos($output, 'Pane body') !== FALSE, 'The style renders its text and the pane.');
+  }
+
+  /**
+   * Users can add each test content type, and it renders.
+   */
+  public function testAddContent() {
+    $account = $this->backdropCreateUser(array('access content'));
+    $this->backdropLogin($account);
+
+    foreach (array('panopoly-test-page' => 'Test Page', 'panopoly-test-page-simple' => 'Test Page (without Panelizer)', 'panopoly-test-landing-page' => 'Test landing page') as $path => $label) {
+      $this->backdropGet("node/add/$path");
+      $this->assertResponse(200, "An authenticated user can add a $label.");
+      $edit = array('title' => "Testing $label");
+      if ($path != 'panopoly-test-landing-page') {
+        $edit['body[und][0][value]'] = "Body of $label";
+      }
+      $this->backdropPost(NULL, $edit, t('Save'));
+      $node = $this->backdropGetNodeByTitle("Testing $label");
+      $this->assertTrue($node, "$label was saved.");
+      $this->assertTitle("Testing $label | Backdrop CMS");
+      if ($path != 'panopoly-test-landing-page') {
+        $this->assertText("Body of $label");
+      }
+    }
+    // The Test Page renders through its Panelizer default (radix_bryant).
+    $node = $this->backdropGetNodeByTitle('Testing Test Page');
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertRaw('radix-bryant', 'Test Page uses the radix_bryant layout.');
+  }
+
+}

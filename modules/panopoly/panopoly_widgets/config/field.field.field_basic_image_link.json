@@ -1,0 +1,34 @@
+{
+    "_config_name": "field.field.field_basic_image_link",
+    "field_name": "field_basic_image_link",
+    "type": "link_field",
+    "module": "link",
+    "entity_types": [],
+    "active": 1,
+    "locked": 0,
+    "cardinality": 1,
+    "translatable": 0,
+    "deleted": 0,
+    "settings": {
+        "attributes": {
+            "class": "",
+            "rel": "",
+            "target": "default"
+        },
+        "display": {
+            "url_cutoff": 80
+        },
+        "enable_tokens": 1,
+        "title": "optional",
+        "title_maxlength": 128,
+        "title_value": "",
+        "url": 0
+    },
+    "indexes": [],
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

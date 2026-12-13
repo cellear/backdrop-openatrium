@@ -1,0 +1,31 @@
+{
+    "_config_name": "field.field.field_basic_spotlight_pager",
+    "field_name": "field_basic_spotlight_pager",
+    "type": "list_text",
+    "module": "list",
+    "entity_types": [],
+    "active": 1,
+    "locked": 0,
+    "cardinality": 1,
+    "translatable": 0,
+    "deleted": 0,
+    "settings": {
+        "allowed_values": {
+            "full": "Full pager (slide numbers)",
+            "mini": "Mini pager (previous/next buttons)",
+            "hide": "Hidden (no way to manually change the slide)"
+        },
+        "allowed_values_function": ""
+    },
+    "indexes": {
+        "value": [
+            "value"
+        ]
+    },
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

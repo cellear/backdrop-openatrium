@@ -1,0 +1,8 @@
+name = Organic groups UI
+description = "Organic groups UI."
+package = "Organic groups"
+backdrop = 1.x
+type = module
+configure = admin/config/group
+
+dependencies[] = og

@@ -1,0 +1,6 @@
+name = Mime Mail
+description = Send MIME-encoded emails with embedded images and attachments.
+package = Mail
+backdrop = 1.x
+type = module
+configure = admin/config/system/mimemail

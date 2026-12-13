@@ -1,0 +1,29 @@
+[FormatFormViewModesTest]
+name = Format Form WYSIWYG View Modes
+description = Test configuring view modes available on the format form.
+group = Media WYSIWYG
+file = media_wysiwyg.test
+
+[MediaWYSIWYGFileUsageTest]
+name = File usage tracking
+description = Tests tracking of usage for files in text fields.
+group = Media WYSIWYG
+file = tests/media_wysiwyg.file_usage.test
+
+[MediaWYSIWYGRenderMacrosTest]
+name = Media WYSIWYG Rendered Macros test
+description = Test that rendered macros are displayed correctly.
+group = Media WYSIWYG
+file = tests/media_wysiwyg.macro.test
+
+[MediaWYSIWYGWYSIWYGOverridesTest]
+name = Media WYSIWYG WYSIWYG overrides
+description = Tests that overridden attributes display correct.
+group = Media WYSIWYG
+file = tests/media_wysiwyg.macro.test
+
+[MediaWYSIWYGParagraphFixFilterTest]
+name = Media WYSIWYG Paragraph Filter Test
+description = Tests that this media filter is working.
+group = Media WYSIWYG
+file = tests/media_wysiwyg.paragraph_fix_filter.test

@@ -1,0 +1,469 @@
+<?php
+/**
+ * @file
+ * SimpleTests for Menu Block.
+ *
+ * D7 menu_block 7.x-2.8 shipped no tests. These cover the behavior Panopoly
+ * relies on (the menu_tree CTools content type and hook_menu_block_tree_alter)
+ * plus the tree options and the Backdrop Layout block.
+ */
+
+/**
+ * Shared setup: a content type, nodes and a main-menu hierarchy.
+ *
+ * Main menu:
+ * - Alpha (node 1)
+ *   - Alpha One (node 2)
+ *     - Alpha One A (node 3)
+ * - Bravo (node 4)
+ *   - Bravo One (node 5)
+ */
+abstract class MenuBlockTestBase extends BackdropWebTestCase {
+
+  /**
+   * Nodes keyed by link title.
+   *
+   * @var array
+   */
+  protected $nodes = array();
+
+  /**
+   * Menu link IDs keyed by link title.
+   *
+   * @var array
+   */
+  protected $mlids = array();
+
+  /**
+   * An administrative user.
+   *
+   * @var object
+   */
+  protected $adminUser;
+
+  /**
+   * The UUID of the menu block placed by placeMenuBlock().
+   *
+   * @var string
+   */
+  protected $blockUuid;
+
+  protected function setUp() {
+    $modules = func_get_args();
+    if (isset($modules[0]) && is_array($modules[0])) {
+      $modules = $modules[0];
+    }
+    $modules[] = 'menu_block';
+    parent::setUp($modules);
+
+    $this->backdropCreateContentType(array('type' => 'page', 'name' => 'Page'));
+    $tree = array(
+      'Alpha' => NULL,
+      'Alpha One' => 'Alpha',
+      'Alpha One A' => 'Alpha One',
+      'Bravo' => NULL,
+      'Bravo One' => 'Bravo',
+    );
+    $weight = 0;
+    foreach ($tree as $title => $parent) {
+      $node = $this->backdropCreateNode(array('type' => 'page', 'title' => $title));
+      $this->nodes[$title] = $node;
+      $link = array(
+        'link_title' => $title,
+        'link_path' => 'node/' . $node->nid,
+        'menu_name' => 'main-menu',
+        'plid' => $parent ? $this->mlids[$parent] : 0,
+        'weight' => $weight++,
+      );
+      $this->mlids[$title] = menu_link_save($link);
+    }
+    menu_cache_clear_all();
+
+    $this->adminUser = $this->backdropCreateUser(array(
+      'access content',
+      'administer layouts',
+      'administer menu',
+      'administer site configuration',
+    ));
+  }
+
+  /**
+   * Places a "Menu block" block in the default layout with the given settings.
+   *
+   * Any menu block placed earlier is removed first.
+   */
+  protected function placeMenuBlock(array $settings) {
+    layout_reset_caches();
+    $layout = layout_load('default');
+    foreach ($layout->content as $uuid => $existing) {
+      if ($existing->module == 'menu_block') {
+        $layout->removeBlock($uuid);
+      }
+    }
+    $settings += array('parent' => 'main-menu:0');
+    $edit = $settings;
+    menu_block_block_save('menu_block', $edit);
+    $block = $layout->addBlock('menu_block', 'menu_block', 'content');
+    $block->settings['block_settings'] = $edit;
+    $layout->save();
+    $this->blockUuid = $block->uuid;
+    layout_reset_caches();
+    return $block;
+  }
+
+  /**
+   * Returns the link titles in the menu block on the current page, in order.
+   *
+   * @return array|false
+   *   The link titles, or FALSE if no menu block is on the page.
+   */
+  protected function getMenuBlockLinks() {
+    $wrapper = $this->xpath('//div[contains(concat(" ", normalize-space(@class), " "), " menu-block-menu-block ")]');
+    if (empty($wrapper)) {
+      return FALSE;
+    }
+    $titles = array();
+    foreach ($wrapper[0]->xpath('.//a') as $link) {
+      $titles[] = (string) $link;
+    }
+    return $titles;
+  }
+
+  /**
+   * Visits a node page.
+   */
+  protected function visitNode($title) {
+    $this->backdropGet('node/' . $this->nodes[$title]->nid);
+  }
+
+  /**
+   * Asserts the menu block on the current page shows exactly these links.
+   */
+  protected function assertMenuBlockLinks(array $expected, $message) {
+    $links = $this->getMenuBlockLinks();
+    $this->assertIdentical($links, $expected, $message . ' Found: ' . var_export($links, TRUE));
+  }
+
+  /**
+   * Asserts there is no menu block on the current page.
+   */
+  protected function assertNoMenuBlock($message) {
+    $this->assertIdentical($this->getMenuBlockLinks(), FALSE, $message);
+  }
+}
+
+/**
+ * Tests tree options: level, depth, expanded, parent, follow and sort.
+ */
+class MenuBlockTreeTestCase extends MenuBlockTestBase {
+
+  protected function setUp() {
+    parent::setUp();
+    $this->backdropLogin($this->adminUser);
+  }
+
+  /**
+   * Starting level 2 shows the active trail's children only.
+   */
+  function testStartingLevel() {
+    $this->placeMenuBlock(array('level' => 2));
+
+    $this->visitNode('Alpha');
+    $this->assertMenuBlockLinks(array('Alpha One'), 'Level 2 on Alpha shows its child.');
+    $title = $this->xpath('//div[contains(@class, "block-menu-block-menu-block")]//h2');
+    $this->assertEqual(isset($title[0]) ? trim((string) $title[0]) : '', 'Alpha', 'Level 2 block title is the parent item.');
+
+    $this->visitNode('Alpha One A');
+    $this->assertMenuBlockLinks(array('Alpha One', 'Alpha One A'), 'Level 2 on a grandchild expands the active trail.');
+
+    $this->backdropGet('user');
+    $this->assertNoMenuBlock('Level 2 block is hidden outside the menu.');
+  }
+
+  /**
+   * Maximum depth trims the tree and marks trimmed parents.
+   */
+  function testDepth() {
+    $this->placeMenuBlock(array('level' => 1, 'depth' => 1));
+    $this->visitNode('Alpha One A');
+    $links = $this->getMenuBlockLinks();
+    $this->assertTrue(in_array('Alpha', $links) && in_array('Bravo', $links), 'Depth 1 shows top-level links.');
+    $this->assertFalse(in_array('Alpha One', $links), 'Depth 1 hides children, even on the active trail.');
+    $this->assertRaw('has-children', 'Trimmed parents get the has-children class.');
+  }
+
+  /**
+   * "Expand all children" shows the whole tree.
+   */
+  function testExpanded() {
+    $this->placeMenuBlock(array('level' => 1));
+    $this->visitNode('Bravo');
+    $links = $this->getMenuBlockLinks();
+    $this->assertFalse(in_array('Alpha One', $links), 'Without expanded, inactive branches are collapsed.');
+
+    $this->placeMenuBlock(array('level' => 1, 'expanded' => 1));
+    $this->visitNode('Bravo');
+    $links = $this->getMenuBlockLinks();
+    foreach (array('Alpha', 'Alpha One', 'Alpha One A', 'Bravo', 'Bravo One') as $title) {
+      $this->assertTrue(in_array($title, $links), format_string('Expanded tree shows @title.', array('@title' => $title)));
+    }
+  }
+
+  /**
+   * A fixed parent item roots the tree at that item.
+   */
+  function testFixedParent() {
+    $this->placeMenuBlock(array('parent' => 'main-menu:' . $this->mlids['Alpha'], 'expanded' => 1));
+    $this->visitNode('Bravo');
+    $this->assertMenuBlockLinks(array('Alpha One', 'Alpha One A'), 'Fixed parent shows only its descendants, on any page.');
+    $this->assertRaw('parent-mlid-' . $this->mlids['Alpha'], 'Wrapper has the D7 parent-mlid class.');
+
+    $this->placeMenuBlock(array('parent' => 'main-menu:' . $this->mlids['Alpha']));
+    $this->visitNode('Bravo');
+    $this->assertMenuBlockLinks(array('Alpha One'), 'Not expanded: fixed parent tree is trimmed to the active path.');
+  }
+
+  /**
+   * The starting level can follow the active menu item.
+   */
+  function testFollow() {
+    $this->placeMenuBlock(array('follow' => 'child'));
+    $this->visitNode('Alpha One');
+    $this->assertMenuBlockLinks(array('Alpha One A'), 'Follow "child" shows the active item\'s children.');
+
+    $this->placeMenuBlock(array('follow' => 'active'));
+    $this->visitNode('Alpha One');
+    $this->assertMenuBlockLinks(array('Alpha One', 'Alpha One A'), 'Follow "active" starts at the active item\'s level.');
+  }
+
+  /**
+   * Sorting moves the active trail to the top.
+   */
+  function testSort() {
+    $this->placeMenuBlock(array());
+    $this->visitNode('Bravo One');
+    $links = $this->getMenuBlockLinks();
+    $this->assertTrue(array_search('Alpha', $links) < array_search('Bravo', $links), 'Unsorted: Alpha comes first.');
+
+    $this->placeMenuBlock(array('sort' => 1));
+    $this->visitNode('Bravo One');
+    $links = $this->getMenuBlockLinks();
+    $this->assertTrue(array_search('Bravo', $links) < array_search('Alpha', $links), 'Sorted: the active trail (Bravo) comes first.');
+  }
+}
+
+/**
+ * Tests the Menu block in a Backdrop layout, through the UI.
+ */
+class MenuBlockLayoutTestCase extends MenuBlockTestBase {
+
+  /**
+   * The block appears in the add-block list and saves normalized settings.
+   */
+  function testConfigureForm() {
+    $this->backdropLogin($this->adminUser);
+    $this->backdropGet('admin/structure/layouts/manage/default/add-block/editor/content');
+    $this->assertText('Menu block', 'Menu block is offered when adding a block.');
+
+    $this->backdropGet('admin/structure/layouts/manage/default/add-block/editor/content/menu_block:menu_block');
+    $this->assertFieldByName('block_settings[level]', 1, 'Starting level field is present with its default.');
+    $this->assertFieldByName('block_settings[parent]', 'main-menu:0', 'Fixed parent field is present with its default.');
+    $this->assertRaw('menu-block.js', 'Settings form JavaScript is attached.');
+
+    $edit = array(
+      'block_settings[display_options]' => 'advanced',
+      'block_settings[level]' => 1,
+      'block_settings[follow]' => 1,
+      'block_settings[follow_parent]' => 'child',
+      'block_settings[parent]' => 'main-menu:0',
+      'block_settings[admin_title]' => 'Follow test',
+    );
+    $this->backdropPost(NULL, $edit, t('Add block'));
+    $this->backdropPost(NULL, array(), t('Save layout'));
+
+    layout_reset_caches();
+    $layout = layout_load('default');
+    $settings = NULL;
+    foreach ($layout->content as $uuid => $block) {
+      if ($block->module == 'menu_block') {
+        $settings = $block->settings['block_settings'];
+        $this->blockUuid = $uuid;
+      }
+    }
+    $this->assertTrue(is_array($settings), 'Menu block saved in the layout.');
+    $this->assertIdentical($settings['follow'], 'child', 'Follow is stored as the follow_parent value, as in D7.');
+    $this->assertEqual($settings['menu_name'], 'main-menu', 'Menu name derived from the parent item.');
+    $this->assertEqual($settings['parent_mlid'], 0, 'Parent mlid derived from the parent item.');
+    $this->assertFalse(isset($settings['follow_parent']) || isset($settings['display_options']), 'Form-only values are not stored.');
+
+    $this->visitNode('Alpha One');
+    $this->assertMenuBlockLinks(array('Alpha One A'), 'Block placed through the UI renders with its settings.');
+
+    // The block is listed in the layout with its admin label.
+    $this->backdropGet('admin/structure/layouts/manage/default');
+    $this->assertText('Menu block', 'Block is listed in the layout editor.');
+  }
+
+  /**
+   * "Always display title" shows an empty block with its title.
+   */
+  function testDisplayEmpty() {
+    $this->backdropLogin($this->adminUser);
+    $this->placeMenuBlock(array('level' => 2, 'display_empty' => 1));
+    $this->backdropGet('user');
+    $block = $this->xpath('//div[contains(@class, "block-menu-block-menu-block")]');
+    $this->assertTrue(!empty($block), 'Empty block is displayed when "Always display title" is on.');
+
+    $this->placeMenuBlock(array('level' => 2));
+    $this->backdropGet('user');
+    $block = $this->xpath('//div[contains(@class, "block-menu-block-menu-block")]');
+    $this->assertTrue(empty($block), 'Empty block is hidden by default.');
+  }
+}
+
+/**
+ * Tests the hooks, the settings page and "the menu selected by the page".
+ */
+class MenuBlockApiTestCase extends MenuBlockTestBase {
+
+  protected function setUp() {
+    parent::setUp(array('menu_block_test'));
+  }
+
+  /**
+   * hook_menu_block_tree_alter() can change the tree (Panopoly widgets use it).
+   */
+  function testTreeAlter() {
+    state_set('menu_block_test_alter', TRUE);
+    $config = menu_block_get_config();
+    list($config['menu_name'], $config['parent_mlid']) = explode(':', $config['parent']);
+    $config['delta'] = 'test';
+    $data = menu_tree_build($config);
+    $output = backdrop_render($data['content']);
+    $this->assertTrue(strpos($output, 'Alpha (altered)') !== FALSE, 'hook_menu_block_tree_alter() changed the tree.');
+    $this->assertEqual($data['subject'], 'Primary navigation', 'Level 1 subject is the menu title.');
+  }
+
+  /**
+   * hook_menu_block_blocks() defines read-only blocks.
+   */
+  function testExportedBlocks() {
+    $info = menu_block_block_info();
+    $this->assertTrue(isset($info['menu_block']), 'The configurable Menu block is defined.');
+    $this->assertEqual($info['menu_block_test-exported']['info'], 'Exported test menu block', 'Exported block uses its admin title.');
+
+    $form = menu_block_block_configure('menu_block_test-exported', array());
+    $this->assertTrue(isset($form['exported_message']) && !isset($form['level']), 'Exported blocks are not configurable.');
+
+    $config = menu_block_get_config('menu_block_test-exported', array('depth' => 5));
+    $this->assertEqual($config['depth'], 1, 'Exported configuration wins over instance settings.');
+  }
+
+  /**
+   * The settings page orders the menus used by "the menu selected by the page".
+   */
+  function testSettingsPageAndActiveMenu() {
+    $this->backdropLogin($this->adminUser);
+    $this->backdropGet('admin/config/user-interface/menu-block');
+    $this->assertResponse(200);
+    $this->assertFieldByName('menu_order[main-menu][available]', TRUE, 'Main menu is available by default.');
+
+    $this->backdropPost(NULL, array('menu_order[user-menu][available]' => FALSE), t('Save configuration'));
+    $menu_order = config_get('menu_block.settings', 'menu_order');
+    $this->assertTrue(isset($menu_order['main-menu']) && !isset($menu_order['user-menu']), 'Menu order saved to config.');
+
+    $this->placeMenuBlock(array('parent' => MENU_TREE__CURRENT_PAGE_MENU . ':0', 'menu_name' => MENU_TREE__CURRENT_PAGE_MENU));
+    $this->visitNode('Bravo');
+    $links = $this->getMenuBlockLinks();
+    $this->assertTrue(is_array($links) && in_array('Bravo One', $links), 'The menu selected by the page is the main menu on a main-menu page.');
+
+    $this->backdropGet('admin/config');
+    $this->assertNoMenuBlock('No menu block on a page whose menu is not available.');
+
+    // Menus can opt in on the menu form, and are removed when deleted.
+    $this->backdropPost('admin/structure/menu/add', array(
+      'title' => 'Block test',
+      'menu_name' => 'block-test',
+      'menu_block_menu_order' => 1,
+    ), t('Save'));
+    $menu_order = config('menu_block.settings')->get('menu_order');
+    $this->assertTrue(isset($menu_order['menu-block-test']), 'New menu added to the menu order.');
+    backdrop_static_reset();
+    $this->assertTrue(isset(menu_block_get_all_menus()['menu-block-test']), 'New menu listed by menu_block_get_all_menus().');
+    menu_delete(menu_load('menu-block-test'));
+    $menu_order = config_get('menu_block.settings', 'menu_order');
+    $this->assertFalse(isset($menu_order['menu-block-test']), 'Deleted menu removed from the menu order.');
+  }
+}
+
+/**
+ * Tests the menu_tree CTools content type.
+ */
+class MenuBlockCtoolsTestCase extends MenuBlockTestBase {
+
+  protected function setUp() {
+    parent::setUp(array('ctools'));
+  }
+
+  /**
+   * Subtypes, rendering, admin title and the edit form.
+   */
+  function testContentType() {
+    ctools_include('content');
+    $plugin = ctools_get_content_type('menu_tree');
+    $this->assertTrue(!empty($plugin), 'menu_tree content type is defined.');
+    $subtypes = ctools_content_get_subtypes($plugin);
+    $this->assertTrue(isset($subtypes['main-menu']), 'main-menu subtype exists (used by Panopoly panes).');
+    $this->assertTrue(isset($subtypes[MENU_TREE__CURRENT_PAGE_MENU]), 'Active menu subtype exists.');
+    $this->assertEqual($subtypes['main-menu']['defaults']['parent'], 'main-menu:0', 'Subtype defaults point at its menu.');
+
+    // Configuration as stored in Panopoly's panes (panopoly_pages /
+    // panopoly_test), with level 1 so no active trail is needed.
+    $conf = array(
+      'menu_name' => 'main-menu',
+      'parent_mlid' => '0',
+      'title_link' => 0,
+      'admin_title' => '',
+      'level' => '1',
+      'follow' => 0,
+      'depth' => 0,
+      'expanded' => 1,
+      'sort' => 0,
+      'override_title' => 1,
+      'override_title_text' => '',
+    );
+    $block = ctools_content_render('menu_tree', 'main-menu', $conf);
+    $this->assertTrue(is_object($block), 'Content type rendered.');
+    $output = backdrop_render($block->content);
+    foreach (array('Alpha', 'Alpha One', 'Alpha One A', 'Bravo One') as $title) {
+      $this->assertTrue(strpos($output, '>' . $title . '<') !== FALSE, format_string('Rendered pane contains @title.', array('@title' => $title)));
+    }
+    $this->assertTrue(strpos($output, 'menu-block-ctools-main-menu-1') !== FALSE, 'Pane wrapper has the ctools delta class.');
+    $this->assertEqual($block->module, 'menu_block', 'Rendered block reports its module.');
+    $this->assertTrue(isset($block->content['#contextual_links']['menu_block']), 'Contextual links added.');
+
+    $conf['parent_mlid'] = $this->mlids['Bravo'];
+    $block = ctools_content_render('menu_tree', 'main-menu', $conf);
+    $output = backdrop_render($block->content);
+    $this->assertTrue(strpos($output, '>Bravo One<') !== FALSE && strpos($output, '>Alpha<') === FALSE, 'Fixed parent mlid roots the pane.');
+
+    $title = ctools_content_admin_title('menu_tree', 'main-menu', array('admin_title' => '') + $conf);
+    $this->assertEqual($title, 'Bravo (expanded levels 1+)', 'Admin title describes the tree.');
+
+    // Edit form, as panopoly_widgets alters it.
+    module_load_include('inc', 'menu_block', 'plugins/content_types/menu_tree/menu_tree');
+    $form_state = array('conf' => menu_block_get_config() + array('menu_name' => 'main-menu', 'parent_mlid' => 0));
+    $form = menu_block_menu_tree_content_type_edit_form(array(), $form_state);
+    $this->assertEqual($form['menu_name']['#type'], 'hidden', 'Menu selector is hidden in the pane form.');
+    $this->assertTrue(isset($form['parent']['#options']['main-menu:' . $this->mlids['Alpha One']]), 'Parent options list the menu\'s links.');
+
+    $form_state = array(
+      'subtype' => $subtypes['main-menu'],
+      'conf' => array(),
+      'values' => array('parent' => 'main-menu:' . $this->mlids['Alpha']) + $subtypes['main-menu']['defaults'],
+    );
+    menu_block_menu_tree_content_type_edit_form_submit($form, $form_state);
+    $this->assertEqual($form_state['conf']['parent_mlid'], $this->mlids['Alpha'], 'Submit stores the parent mlid.');
+    $this->assertEqual($form_state['conf']['menu_name'], 'main-menu', 'Submit stores the menu name.');
+  }
+}

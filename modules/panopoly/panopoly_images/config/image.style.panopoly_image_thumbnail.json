@@ -1,0 +1,29 @@
+{
+    "_config_name": "image.style.panopoly_image_thumbnail",
+    "storage": 4,
+    "module": "panopoly_images",
+    "label": "Thumbnail",
+    "name": "panopoly_image_thumbnail",
+    "effects": [
+        {
+            "name": "manualcrop_crop",
+            "data": {
+                "width": 20,
+                "height": 20,
+                "keepproportions": 1,
+                "reuse_crop_style": "panopoly_image_full",
+                "style_name": "panopoly_image_thumbnail"
+            },
+            "weight": 0
+        },
+        {
+            "name": "image_scale",
+            "data": {
+                "width": 80,
+                "height": 80,
+                "upscale": 0
+            },
+            "weight": 1
+        }
+    ]
+}

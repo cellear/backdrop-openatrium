@@ -1,0 +1,316 @@
+{
+    "_config_name": "views.view.panopoly_widgets_general_content",
+    "name": "panopoly_widgets_general_content",
+    "description": "Administrative view to show content.",
+    "tag": "default",
+    "disabled": false,
+    "base_table": "node",
+    "human_name": "Panopoly General",
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": {
+                        "query_comment": false
+                    }
+                },
+                "use_more_always": false,
+                "access": {
+                    "type": "perm"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "some",
+                    "options": {
+                        "items_per_page": "1",
+                        "offset": "0"
+                    }
+                },
+                "style_plugin": "default",
+                "style_options": {
+                    "row_class": "clearfix"
+                },
+                "row_plugin": "fields",
+                "relationships": {
+                    "uid": {
+                        "id": "uid",
+                        "table": "node",
+                        "field": "uid"
+                    }
+                },
+                "fields": {
+                    "field_featured_image": {
+                        "id": "field_featured_image",
+                        "table": "field_data_field_featured_image",
+                        "field": "field_featured_image",
+                        "ui_name": "Image",
+                        "label": "",
+                        "element_class": "listing-image",
+                        "element_label_colon": false,
+                        "click_sort_column": "fid",
+                        "settings": {
+                            "image_style": "panopoly_image_quarter",
+                            "image_link": "content"
+                        }
+                    },
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "ui_name": "Title",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "created": {
+                        "id": "created",
+                        "table": "node",
+                        "field": "created",
+                        "ui_name": "Post date",
+                        "label": "",
+                        "element_label_colon": false,
+                        "date_format": "panopoly_day",
+                        "second_date_format": "panopoly_time"
+                    },
+                    "changed": {
+                        "id": "changed",
+                        "table": "node",
+                        "field": "changed",
+                        "ui_name": "Updated date",
+                        "label": "Updated",
+                        "exclude": true,
+                        "element_label_colon": false,
+                        "date_format": "panopoly_day",
+                        "second_date_format": "panopoly_time"
+                    },
+                    "name": {
+                        "id": "name",
+                        "table": "users",
+                        "field": "name",
+                        "relationship": "uid",
+                        "ui_name": "Author",
+                        "label": "Posted by",
+                        "element_label_colon": false
+                    }
+                },
+                "sorts": {
+                    "created": {
+                        "id": "created",
+                        "table": "node",
+                        "field": "created",
+                        "order": "DESC",
+                        "exposed": true,
+                        "expose": {
+                            "label": "Post date"
+                        }
+                    },
+                    "changed": {
+                        "id": "changed",
+                        "table": "node",
+                        "field": "changed",
+                        "order": "DESC",
+                        "exposed": true,
+                        "expose": {
+                            "label": "Updated date"
+                        }
+                    },
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "exposed": true,
+                        "expose": {
+                            "label": "Title"
+                        }
+                    },
+                    "random": {
+                        "id": "random",
+                        "table": "views",
+                        "field": "random",
+                        "ui_name": "Random",
+                        "exposed": true,
+                        "expose": {
+                            "label": "Random"
+                        }
+                    }
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "node",
+                        "field": "status",
+                        "value": 1,
+                        "group": 1,
+                        "expose": {
+                            "operator": false
+                        }
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "ui_name": "Content Type",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "type_op",
+                            "label": "Content Type",
+                            "operator": "type_op",
+                            "identifier": "type"
+                        }
+                    }
+                }
+            }
+        },
+        "list_of_content": {
+            "display_title": "List of Content",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "title": false,
+                    "hide_admin_links": false,
+                    "pager": false
+                },
+                "display_description": "This is a customizable list of site content!",
+                "pager": {
+                    "type": "some",
+                    "options": {
+                        "items_per_page": "3",
+                        "offset": "0"
+                    }
+                },
+                "pane_title": "List of Content",
+                "pane_category": {
+                    "name": "General",
+                    "weight": "-100"
+                },
+                "allow": {
+                    "use_pager": 0,
+                    "items_per_page": "items_per_page",
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": "title_override",
+                    "exposed_form": "exposed_form",
+                    "fields_override": "fields_override"
+                }
+            }
+        },
+        "piece_of_content": {
+            "display_title": "Piece of Content",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "title": false,
+                    "hide_admin_links": false,
+                    "sorts": false,
+                    "filter_groups": false,
+                    "filters": false
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "node",
+                        "field": "status",
+                        "value": 1,
+                        "group": 1,
+                        "expose": {
+                            "operator": false
+                        }
+                    },
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "ui_name": "Piece of Content",
+                        "operator": "contains",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "title_op",
+                            "label": "Piece of Content",
+                            "operator": "title_op",
+                            "identifier": "title",
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            },
+                            "autocomplete_filter": 1,
+                            "autocomplete_items": "10",
+                            "autocomplete_min_chars": "0",
+                            "autocomplete_field": "title",
+                            "autocomplete_raw_suggestion": 1,
+                            "autocomplete_raw_dropdown": 1,
+                            "autocomplete_dependent": 1
+                        }
+                    },
+                    "nid": {
+                        "id": "nid",
+                        "table": "node",
+                        "field": "nid",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "nid_op",
+                            "label": "Piece of Content (NID)",
+                            "operator": "nid_op",
+                            "identifier": "nid",
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            }
+                        }
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "type_op",
+                            "label": "Content Type",
+                            "operator": "type_op",
+                            "identifier": "type",
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            }
+                        }
+                    }
+                },
+                "pane_title": "Piece of Content",
+                "pane_category": {
+                    "name": "General",
+                    "weight": "-100"
+                },
+                "allow": {
+                    "use_pager": 0,
+                    "items_per_page": 0,
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": "title_override",
+                    "exposed_form": "exposed_form",
+                    "fields_override": "fields_override"
+                }
+            }
+        }
+    }
+}

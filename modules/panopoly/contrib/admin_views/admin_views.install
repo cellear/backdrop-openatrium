@@ -1,0 +1,29 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for Administration views.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function admin_views_install() {
+  // Run after Views' hook_menu_alter() to fix the router item properties of
+  // overridden pages.
+  db_update('system')
+    ->fields(array('weight' => 12))
+    ->condition('name', 'admin_views')
+    ->execute();
+
+  admin_views_install_default_views();
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function admin_views_uninstall() {
+  foreach (admin_views_default_view_files() as $name => $info) {
+    config('views.view.' . $name)->delete();
+  }
+}

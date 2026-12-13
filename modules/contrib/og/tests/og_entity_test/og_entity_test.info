@@ -1,0 +1,4 @@
+name = OG Entity CRUD test module
+description = Provides entity types based upon the CRUD API for OG tests
+backdrop = 1.x
+hidden = TRUE

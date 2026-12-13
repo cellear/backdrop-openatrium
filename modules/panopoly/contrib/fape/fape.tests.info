@@ -1,0 +1,5 @@
+[FapeFieldEditTestCase]
+name = FAPE field editing
+description = Edit field values, node title, author and created date through admin/field/edit, and check the Panels pane contextual link.
+group = FAPE
+file = tests/fape.test

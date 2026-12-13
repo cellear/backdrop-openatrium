@@ -1,0 +1,17 @@
+/**
+ * @file
+ * Media widgets in the CKEditor 5 editing area.
+ */
+.ck-content .media-wysiwyg-widget {
+  display: inline-block;
+  max-width: 100%;
+}
+.ck-content .media-wysiwyg-widget img {
+  max-width: 100%;
+  height: auto;
+}
+.ck-content .media-wysiwyg-missing {
+  display: inline-block;
+  padding: 0.5em 1em;
+  border: 1px dashed #999;
+}

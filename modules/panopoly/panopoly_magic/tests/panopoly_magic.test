@@ -1,0 +1,232 @@
+<?php
+/**
+ * @file
+ * Tests for the Panopoly Magic Backdrop port.
+ *
+ * D7 Panopoly tested panopoly_magic only through Behat
+ * (features/panopoly_magic/*.feature). These SimpleTests cover the PHP side
+ * of the same behavior without a browser.
+ */
+
+/**
+ * Settings: config, legacy variable overrides, settings form.
+ */
+class PanopolyMagicSettingsTestCase extends BackdropWebTestCase {
+  protected $profile = 'testing';
+
+  function setUp() {
+    parent::setUp(array('panopoly_magic'));
+  }
+
+  function testSettings() {
+    // Defaults come from config/panopoly_magic.settings.json.
+    $this->assertIdentical(panopoly_magic_setting('live_preview'), 1, 'Live preview defaults to automatic.');
+    $this->assertEqual(panopoly_magic_setting('pane_add_preview'), PANOPOLY_ADD_PREVIEW_SINGLE, 'Add content preview defaults to single.');
+    $this->assertEqual(_panopoly_magic_add_content_preview_mode_name(), 'single');
+    $this->assertNull(panopoly_magic_setting('no_such_setting'));
+
+    // A D7-style variable overrides config (the Behat steps rely on this).
+    variable_set('panopoly_magic_pane_add_preview', PANOPOLY_ADD_PREVIEW_MANUAL);
+    $this->assertEqual(panopoly_magic_setting('pane_add_preview'), PANOPOLY_ADD_PREVIEW_MANUAL, 'Variable overrides config.');
+    $this->assertEqual(_panopoly_magic_add_content_preview_mode_name(), 'manual');
+
+    // Hidden view modes.
+    $options = panopoly_magic_view_mode_options('node');
+    $this->assertTrue(isset($options['teaser']), 'Teaser view mode offered.');
+    $this->assertFalse(isset($options['rss']), 'RSS view mode hidden by default.');
+    config_set('panopoly_magic.settings', 'hidden_view_mode_options', "teaser\n");
+    $options = panopoly_magic_view_mode_options('node');
+    $this->assertFalse(isset($options['teaser']), 'Teaser hidden once configured.');
+    $this->assertTrue(isset($options['rss']), 'RSS offered once no longer hidden.');
+
+    // The settings form saves to config and drops the overriding variable.
+    $admin = $this->backdropCreateUser(array('administer site configuration'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/panopoly/settings/panopoly_magic');
+    $this->assertResponse(200);
+    $this->assertText('Hidden view mode options');
+    $edit = array(
+      'panopoly_magic_live_preview' => '2',
+      'panopoly_magic_pane_add_preview' => (string) PANOPOLY_ADD_PREVIEW_AUTOMATIC,
+      'panopoly_magic_hidden_view_mode_options' => "rss\ntoken",
+    );
+    $this->backdropPost(NULL, $edit, t('Save configuration'));
+    $this->assertText('The configuration options have been saved.');
+    $config = config('panopoly_magic.settings');
+    $this->assertIdentical($config->get('live_preview'), 2);
+    $this->assertIdentical($config->get('pane_add_preview'), PANOPOLY_ADD_PREVIEW_AUTOMATIC);
+    $this->assertIdentical($config->get('hidden_view_mode_options'), "rss\ntoken");
+    $this->refreshVariables();
+    $this->assertNull(variable_get('panopoly_magic_pane_add_preview'), 'Overriding variable removed on save.');
+
+    // Anonymous users can't reach the settings.
+    $this->backdropLogout();
+    $this->backdropGet('admin/panopoly/settings/panopoly_magic');
+    $this->assertResponse(403);
+  }
+}
+
+/**
+ * Previews in the "Add content" dialog and on pane configuration forms.
+ */
+class PanopolyMagicPreviewTestCase extends BackdropWebTestCase {
+  protected $profile = 'testing';
+
+  function setUp() {
+    parent::setUp(array('panopoly_magic', 'panopoly_magic_test'));
+    ctools_include('plugins', 'panels');
+    ctools_include('content');
+    ctools_include('display-edit', 'panels');
+    ctools_include('ajax');
+    ctools_include('modal');
+    ctools_include('add-content', 'panels');
+  }
+
+  /**
+   * Returns a Panels editor renderer for a fresh display.
+   */
+  protected function getRenderer() {
+    $display = panels_new_display();
+    $display->layout = 'onecol';
+    $display->cache_key = 'panopoly_magic_test';
+    $display->context = array();
+    return panels_get_renderer_handler('editor', $display);
+  }
+
+  /**
+   * Renders the add content dialog for the 'magic' category.
+   */
+  protected function renderAddContent() {
+    $content = array();
+    foreach (array('magic_rendered', 'magic_image') as $name) {
+      $type = ctools_get_content_type($name);
+      $subtype = ctools_content_get_subtype($type, $name);
+      $subtype += array('type_name' => $name, 'subtype_name' => $name);
+      $content[$subtype['title']] = $subtype;
+    }
+    $vars = array(
+      'renderer' => $this->getRenderer(),
+      'categories' => array('magic' => array('title' => 'Magic', 'content' => $content)),
+      'region' => 'middle',
+      'category' => 'magic',
+    );
+    // backdrop_get_query_parameters() caches $_GET statically.
+    backdrop_static_reset('backdrop_get_query_parameters');
+    return theme('panels_add_content_modal', $vars);
+  }
+
+  /**
+   * The add content dialog in each preview mode.
+   */
+  function testAddContentPreview() {
+    // Single (default): a list of preview links and one preview panel.
+    $output = $this->renderAddContent();
+    $this->assertTrue(strpos($output, 'panels-section-column-0') !== FALSE, 'Single preview column rendered (Panels and Magic "process" functions ran).');
+    $this->assertTrue(strpos($output, 'Select a widget to show its preview') !== FALSE, 'Single preview prompt shown.');
+    $this->assertTrue(strpos($output, 'panopoly-magic-preview-link') !== FALSE, 'Preview links rendered.');
+    $this->assertTrue(strpos($output, 'panopoly_magic_preview=single') !== FALSE, 'Preview links ask for a single preview.');
+    $this->assertTrue(strpos($output, 'A rendered pane for testing.') !== FALSE, 'Pane description shown.');
+    $this->assertFalse(strpos($output, 'Magic preview text'), 'Nothing previewed yet.');
+
+    // Single, with a widget selected: rendered with its 'preview settings'.
+    $_GET['type_name'] = 'magic_rendered';
+    $_GET['subtype_name'] = 'magic_rendered';
+    $output = $this->renderAddContent();
+    $this->assertTrue(strpos($output, 'Magic preview text') !== FALSE, 'Selected widget rendered with its preview settings.');
+    $this->assertTrue(strpos($output, 'Magic rendered title') !== FALSE, 'Selected widget title shown.');
+
+    // Single, with an image-previewed widget selected.
+    $_GET['type_name'] = 'magic_image';
+    $_GET['subtype_name'] = 'magic_image';
+    $output = $this->renderAddContent();
+    $this->assertTrue(strpos($output, 'Magic preview alt') !== FALSE, 'Preview image shown for the selected widget.');
+    $this->assertFalse(strpos($output, 'Magic image pane content'), 'Image-previewed widget not rendered.');
+    unset($_GET['type_name'], $_GET['subtype_name']);
+
+    // Automatic: every widget is previewed.
+    variable_set('panopoly_magic_pane_add_preview', PANOPOLY_ADD_PREVIEW_AUTOMATIC);
+    $output = $this->renderAddContent();
+    $this->assertTrue(strpos($output, 'panopoly-magic-preview-magic_image') !== FALSE, 'Preview wrapper per widget.');
+    $this->assertTrue(strpos($output, 'Magic preview alt') !== FALSE, 'Image preview rendered automatically.');
+    $this->assertTrue(strpos($output, 'Magic preview text') !== FALSE, 'Rendered preview shown automatically.');
+
+    // Manual: preview buttons instead of previews.
+    variable_set('panopoly_magic_pane_add_preview', PANOPOLY_ADD_PREVIEW_MANUAL);
+    $output = $this->renderAddContent();
+    $this->assertTrue(strpos($output, 'modal-content-preview-button') !== FALSE, 'Manual preview buttons rendered.');
+    $this->assertFalse(strpos($output, 'Magic preview text'), 'No preview rendered until asked.');
+    $_GET['preview_panes'] = 'magic_rendered';
+    $output = $this->renderAddContent();
+    $this->assertTrue(strpos($output, 'Magic preview text') !== FALSE, 'Requested manual preview rendered.');
+    unset($_GET['preview_panes']);
+
+    // Disabled: plain Panels output.
+    variable_set('panopoly_magic_pane_add_preview', PANOPOLY_ADD_PREVIEW_DISABLED);
+    $output = $this->renderAddContent();
+    $this->assertFalse(strpos($output, 'panopoly-magic-preview'), 'No Panopoly Magic markup when disabled.');
+    $this->assertTrue(strpos($output, 'Magic rendered pane') !== FALSE, 'Panels still lists the content.');
+  }
+
+  /**
+   * Builds and renders the configuration form for a new test pane.
+   */
+  protected function renderPaneForm() {
+    $renderer = $this->getRenderer();
+    $pane = panels_new_pane('magic_rendered', 'magic_rendered', TRUE);
+    $pane->configuration['text'] = 'Magic configured text';
+    $form_state = array(
+      'display' => $renderer->display,
+      'contexts' => array(),
+      'pane' => $pane,
+      'ajax' => TRUE,
+      'modal' => TRUE,
+      'modal return' => TRUE,
+      'commands' => array(),
+    );
+    $form_info = array(
+      'path' => 'panopoly-magic-test/%step',
+      'show cancel' => TRUE,
+    );
+    $content_type = ctools_get_content_type('magic_rendered');
+    $subtype = ctools_content_get_subtype($content_type, 'magic_rendered');
+    $output = ctools_content_form('add', $form_info, $form_state, $content_type, 'magic_rendered', $subtype, $pane->configuration, NULL);
+    return is_array($output) ? backdrop_render($output) : $output;
+  }
+
+  /**
+   * The live preview on a pane configuration form.
+   */
+  function testPaneFormPreview() {
+    $output = $this->renderPaneForm();
+    $this->assertTrue(strpos($output, 'id="panopoly-form-widget-preview"') !== FALSE, 'Preview wrapper rendered.');
+    $this->assertTrue(strpos($output, 'Magic configured text') !== FALSE, 'Pane content rendered in the preview.');
+    $this->assertTrue(strpos($output, 'Update Preview') !== FALSE, 'Preview button present.');
+    $this->assertTrue(strpos($output, 'ctools-auto-submit-click') !== FALSE, 'Automatic live preview auto-submits.');
+    $this->assertTrue(strpos($output, 'value="Add"') !== FALSE, 'Return button relabelled "Add".');
+    $js = backdrop_add_js();
+    $this->assertTrue(strpos(json_encode($js['settings']), 'system\/panopoly-magic') !== FALSE, 'Preview button posts to system/panopoly-magic.');
+
+    // Manual live preview shows the button instead of auto-submitting.
+    variable_set('panopoly_magic_live_preview', 2);
+    $output = $this->renderPaneForm();
+    $this->assertTrue(strpos($output, 'Update Preview') !== FALSE, 'Preview button present.');
+    $this->assertFalse(strpos($output, 'ctools-auto-submit-click'), 'Manual preview does not auto-submit.');
+
+    // Disabled: no preview.
+    variable_set('panopoly_magic_live_preview', 0);
+    $output = $this->renderPaneForm();
+    $this->assertFalse(strpos($output, 'panopoly-form-widget-preview'), 'No preview when live preview is disabled.');
+  }
+
+  /**
+   * The views_content panel pane display handler is replaced.
+   */
+  function testViewsPanePlugin() {
+    views_include_handlers(TRUE);
+    module_implements_reset();
+    _views_fetch_plugin_data(NULL, NULL, TRUE);
+    $plugins = views_fetch_plugin_data('display');
+    $this->assertEqual($plugins['panel_pane']['handler'], 'panopoly_magic_plugin_display_panel_pane', 'Panel pane display uses the Panopoly Magic handler.');
+    $this->assertTrue(class_exists('panopoly_magic_plugin_display_panel_pane'), 'Handler class autoloads.');
+  }
+}

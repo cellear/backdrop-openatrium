@@ -1,0 +1,16 @@
+name = Panopoly Images
+description = Provides scaling and cropping to images.
+backdrop = 1.x
+type = module
+package = Panopoly
+version = 1.x-1.0.0-dev
+
+; Drupal 7 dependencies kept (core in Backdrop, or ported under
+; modules/contrib/). Dropped: ctools, features, strongarm, defaultconfig
+; (replaced by config/ and hook_install()).
+dependencies[] = file
+dependencies[] = file_entity
+dependencies[] = image
+dependencies[] = imagesloaded
+dependencies[] = manualcrop
+dependencies[] = media

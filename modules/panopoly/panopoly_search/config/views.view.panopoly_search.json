@@ -1,0 +1,173 @@
+{
+    "_config_name": "views.view.panopoly_search",
+    "name": "panopoly_search",
+    "description": "",
+    "tag": "default",
+    "disabled": false,
+    "base_table": "search_api_index_node_index",
+    "human_name": "Panopoly Solr Search",
+    "core": 1,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "use_more_always": false,
+                "access": {
+                    "type": "perm",
+                    "perm": "search content"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "full",
+                    "options": {
+                        "items_per_page": "15",
+                        "offset": "0",
+                        "id": "0"
+                    }
+                },
+                "style_plugin": "default",
+                "style_options": {
+                    "row_class": "clearfix"
+                },
+                "row_plugin": "fields",
+                "empty": {
+                    "area": {
+                        "id": "area",
+                        "table": "views",
+                        "field": "area",
+                        "label": "Empty Text",
+                        "content": "Your search did not return any results.",
+                        "format": "panopoly_html_text"
+                    }
+                },
+                "fields": {
+                    "field_featured_image": {
+                        "id": "field_featured_image",
+                        "table": "search_api_index_node_index",
+                        "field": "field_featured_image",
+                        "ui_name": "Image",
+                        "label": "",
+                        "element_label_colon": false,
+                        "hide_empty": true,
+                        "click_sort_column": "fid",
+                        "settings": {
+                            "image_style": "panopoly_image_quarter",
+                            "image_link": "content"
+                        }
+                    },
+                    "title": {
+                        "id": "title",
+                        "table": "search_api_index_node_index",
+                        "field": "title",
+                        "ui_name": "Title",
+                        "label": "",
+                        "element_type": "h3",
+                        "element_label_colon": false,
+                        "link_to_entity": 1
+                    },
+                    "body": {
+                        "id": "body",
+                        "table": "search_api_index_node_index",
+                        "field": "body",
+                        "ui_name": "Teaser",
+                        "label": "",
+                        "alter": {
+                            "max_length": "270",
+                            "word_boundary": false,
+                            "strip_tags": true,
+                            "trim": true
+                        },
+                        "element_label_colon": false,
+                        "type": "text_summary_or_trimmed",
+                        "settings": {
+                            "trim_length": "600"
+                        }
+                    }
+                },
+                "sorts": {
+                    "search_api_relevance": {
+                        "id": "search_api_relevance",
+                        "table": "search_api_index_node_index",
+                        "field": "search_api_relevance",
+                        "order": "DESC"
+                    }
+                },
+                "arguments": {
+                    "search_api_views_fulltext": {
+                        "id": "search_api_views_fulltext",
+                        "table": "search_api_index_node_index",
+                        "field": "search_api_views_fulltext",
+                        "default_action": "empty",
+                        "default_argument_type": "raw",
+                        "default_argument_options": {
+                            "index": "2"
+                        },
+                        "summary": {
+                            "format": "default_summary"
+                        },
+                        "break_phrase": 0
+                    }
+                },
+                "filters": {
+                    "status_1": {
+                        "id": "status_1",
+                        "table": "search_api_index_node_index",
+                        "field": "status",
+                        "value": {
+                            "1": "1"
+                        }
+                    }
+                }
+            }
+        },
+        "search_solr_results": {
+            "display_title": "Solr Search Results",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "hide_admin_links": false
+                },
+                "pane_title": "Solr Search Results",
+                "pane_category": {
+                    "name": "Search",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": 0,
+                    "items_per_page": "items_per_page",
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": "title_override",
+                    "exposed_form": "exposed_form",
+                    "fields_override": "fields_override"
+                },
+                "argument_input": {
+                    "search_api_views_fulltext": {
+                        "type": "context",
+                        "context": "string.html_safe",
+                        "context_optional": 0,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "Search: Fulltext search"
+                    }
+                }
+            }
+        }
+    }
+}

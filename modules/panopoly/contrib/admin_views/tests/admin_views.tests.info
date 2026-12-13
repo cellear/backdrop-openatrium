@@ -1,0 +1,23 @@
+[AdminViewsSystemDisplayTestCase]
+name = Views System display plugin
+description = Tests Views System display plugin functionality.
+group = Administration views
+file = admin_views.test
+
+[AdminViewsDefaultViewsTestCase]
+name = Default views
+description = Tests default views.
+group = Administration views
+file = admin_views.test
+
+[AdminViewsPageDisplayTestCase]
+name = Views Page display plugin
+description = Tests views page functionality for children of system plugins.
+group = Administration views
+file = admin_views.test
+
+[AdminViewsAccessHandlerTestCase]
+name = Access handler
+description = Tests views_plugin_access_menu handler.
+group = Administration views
+file = admin_views.test

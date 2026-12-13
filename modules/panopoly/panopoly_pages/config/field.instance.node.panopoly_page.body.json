@@ -1,0 +1,68 @@
+{
+    "_config_name": "field.instance.node.panopoly_page.body",
+    "field_name": "body",
+    "entity_type": "node",
+    "bundle": "panopoly_page",
+    "default_value": null,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 1
+        },
+        "featured": {
+            "label": "hidden",
+            "module": "text",
+            "settings": {
+                "trim_length": 400
+            },
+            "type": "text_summary_or_trimmed",
+            "weight": 1
+        },
+        "grid": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "search_result": {
+            "label": "hidden",
+            "module": "text",
+            "settings": {
+                "trim_length": 600
+            },
+            "type": "text_trimmed",
+            "weight": 1
+        },
+        "teaser": {
+            "label": "hidden",
+            "module": "text",
+            "settings": {
+                "trim_length": 600
+            },
+            "type": "text_summary_or_trimmed",
+            "weight": 1
+        }
+    },
+    "label": "Body",
+    "required": 1,
+    "settings": {
+        "display_summary": 0,
+        "text_processing": 1,
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "rows": 30,
+            "summary_rows": 5
+        },
+        "type": "text_textarea_with_summary",
+        "weight": 4
+    },
+    "deleted": 0
+}

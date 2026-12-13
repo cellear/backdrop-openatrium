@@ -1,0 +1,98 @@
+<?php
+/**
+ * @file
+ * Install, update and uninstall functions for the Linkit module.
+ */
+
+/**
+ * Implements hook_schema().
+ */
+function linkit_schema() {
+  $schema = array();
+  $schema['linkit_profiles'] = array(
+    'description' => 'Base table holding Linkit profiles.',
+    'export' => array(
+      'key' => 'name',
+      'key name' => 'Name',
+      'primary key' => 'pid',
+      'object' => 'LinkitProfile',
+      'identifier' => 'linkit_profile',
+      'status' => 'linkit_profiles_status',
+      'load callback' => 'linkit_profile_load',
+      'load all callback' => 'linkit_profile_load_all',
+      'bulk export' => TRUE,
+      'api' => array(
+        'owner' => 'linkit',
+        'api' => 'linkit_profiles',
+        'minimum_version' => 1,
+        'current_version' => 1,
+      ),
+    ),
+    'fields' => array(
+      'pid' => array(
+        'type' => 'serial',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'no export' => TRUE,
+        'description' => 'Serial id for this profile.',
+      ),
+      'name' => array(
+        'type' => 'varchar',
+        'length' => 128,
+        'not null' => TRUE,
+        'description' => 'Machine-readable name for this profile.',
+      ),
+      'admin_title' => array(
+        'type' => 'varchar',
+        'length' => 128,
+        'not null' => TRUE,
+        'description' => 'Administrative title for this profile.',
+      ),
+      'admin_description' => array(
+        'type' => 'text',
+        'not null' => FALSE,
+        'size' => 'medium',
+        'description' => 'Administrative description for this profile.',
+      ),
+      'profile_type' => array(
+        'type' => 'varchar',
+        'length' => 128,
+        'not null' => TRUE,
+        'description' => 'The profile type.',
+        'default' => 1,
+      ),
+      'data' => array(
+        'type' => 'blob',
+        'size' => 'big',
+        'not null' => TRUE,
+        'serialize' => TRUE,
+        'description' => 'Serialized data containing the profile settings.',
+      ),
+      'weight' => array(
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'The profile weight to set order of profile options.',
+      ),
+    ),
+    'primary key' => array('pid'),
+    'unique keys' => array(
+      'name' => array('name'),
+    ),
+    'indexes' => array(
+      'pid' => array('pid'),
+      'profile_type' => array('profile_type'),
+    ),
+  );
+  return $schema;
+}
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * Backdrop port: the D7 updates 7300-7305 are dropped. Sites upgrading from
+ * Drupal 7 must run them on D7 (linkit 7.x-3.6) first.
+ */
+function linkit_update_last_removed() {
+  return 7305;
+}

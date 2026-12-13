@@ -1,0 +1,78 @@
+<?php
+
+/**
+ * @file
+ * Tests the "User: role" access plugin.
+ */
+
+/**
+ * Test role-based access checks.
+ *
+ * Backdrop port: added because Backdrop stores $account->roles as a list of
+ * role machine names, so the D7 code only ever matched anonymous and
+ * authenticated.
+ */
+class CtoolsRoleAccessTestCase extends BackdropWebTestCase {
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setUp(array $modules = array()) {
+    $modules[] = 'ctools';
+    parent::setUp($modules);
+  }
+
+  /**
+   * Checks the role access plugin against a user context.
+   */
+  protected function checkRoleAccess($account, array $rids) {
+    ctools_include('context');
+    $context = ctools_context_create('user', $account);
+    $settings = array(
+      'plugins' => array(
+        array(
+          'name' => 'role',
+          'settings' => array('rids' => $rids),
+          'context' => 'argument_user_1',
+        ),
+      ),
+      'logic' => 'and',
+    );
+    return ctools_access($settings, array('argument_user_1' => $context));
+  }
+
+  /**
+   * Test custom, authenticated and anonymous roles.
+   */
+  public function testRoleAccess() {
+    $editor_role = $this->backdropCreateRole(array(), 'ctools_editor');
+    $other_role = $this->backdropCreateRole(array(), 'ctools_other');
+
+    $editor = $this->backdropCreateUser();
+    $editor->roles[] = $editor_role;
+    user_save($editor);
+    $editor = user_load($editor->uid, TRUE);
+    $plain = $this->backdropCreateUser();
+    $anonymous = backdrop_anonymous_user();
+
+    $this->assertTrue($this->checkRoleAccess($editor, array($editor_role)), 'User with a custom role passes for that role.');
+    $this->assertFalse($this->checkRoleAccess($editor, array($other_role)), 'User fails for a custom role they lack.');
+    $this->assertTrue($this->checkRoleAccess($editor, array($other_role, $editor_role)), 'User passes when one of several roles matches.');
+    $this->assertFalse($this->checkRoleAccess($plain, array($editor_role)), 'User without the custom role fails.');
+
+    $this->assertTrue($this->checkRoleAccess($plain, array(BACKDROP_AUTHENTICATED_ROLE)), 'Logged-in user passes for authenticated.');
+    $this->assertFalse($this->checkRoleAccess($plain, array(BACKDROP_ANONYMOUS_ROLE)), 'Logged-in user fails for anonymous.');
+    $this->assertTrue($this->checkRoleAccess($anonymous, array(BACKDROP_ANONYMOUS_ROLE)), 'Anonymous user passes for anonymous.');
+    $this->assertFalse($this->checkRoleAccess($anonymous, array($editor_role)), 'Anonymous user fails for a custom role.');
+
+    // The summary names the custom role.
+    $plugin = ctools_get_access_plugin('role');
+    $context = ctools_context_create('user', $editor);
+    $summary = ctools_access_summary($plugin, array('argument_user_1' => $context), array(
+      'settings' => array('rids' => array($editor_role)),
+      'context' => 'argument_user_1',
+    ));
+    $this->assertTrue(strpos($summary, 'ctools_editor') !== FALSE, 'Summary names the custom role.');
+  }
+
+}

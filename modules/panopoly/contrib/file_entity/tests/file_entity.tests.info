@@ -1,0 +1,90 @@
+[FileEntityFileTypeClassificationTestCase]
+name = File entity classification
+description = Test existing file entity classification functionality.
+group = File entity
+file = file_entity.test
+
+[FileEntityUnitTestCase]
+name = File entity unit tests
+description = Test basic file entity functionality.
+group = File entity
+file = file_entity.test
+
+[FileEntityEditTestCase]
+name = File entity edit
+description = Create a file and test file edit functionality at file/%/edit.
+group = File entity
+file = file_entity.test
+
+[FileEntityUploadWizardTestCase]
+name = File entity upload wizard
+description = Upload a file using the multi-step wizard.
+group = File entity
+file = file_entity.test
+
+[FileEntityAdminTestCase]
+name = File administration
+description = Test file administration page functionality at admin/content/file.
+group = File entity
+file = file_entity.test
+
+[FileEntityUsageTestCase]
+name = File entity usage
+description = Create a file and verify its usage.
+group = File entity
+file = file_entity.test
+
+[FileEntityChangeSchemeTestCase]
+name = Changing file scheme
+description = Test changing the scheme of a file.
+group = File entity
+file = file_entity.test
+
+[FileEntityReplaceTestCase]
+name = File replacement
+description = Test file replace functionality.
+group = File entity
+file = file_entity.test
+
+[FileEntityTokenTestCase]
+name = File entity tokens
+description = Test the file entity tokens.
+group = File entity
+file = file_entity.test
+
+[FileEntityTypeTestCase]
+name = File entity types
+description = Test the file entity types and the D7 file type API.
+group = File entity
+file = file_entity.test
+
+[FileEntityAccessTestCase]
+name = File entity access
+description = Test the access aspects of file entity.
+group = File entity
+file = file_entity.test
+
+[FileEntityAttributeOverrideTestCase]
+name = File entity attribute override
+description = Test overriding file entity attributes.
+group = File entity
+file = file_entity.test
+
+[FileEntityApiTestCase]
+name = File entity D7 API
+description = Test the D7 helper functions, paths and form IDs on top of core.
+group = File entity
+file = file_entity.test
+
+[FileEntityDisplayChainTestCase]
+name = File entity display chains
+description = Test weighted file display chains and hook_file_default_displays().
+group = File entity
+file = file_entity.test
+
+[FileEntityViewsFieldLinkUsageHandlerTest]
+name = File entity views integration: file link usage
+description = Test file usage Views field.
+group = File entity
+file = file_entity.test
+

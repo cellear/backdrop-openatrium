@@ -1,0 +1,5 @@
+[EntityPlusMetadataTestCase]
+name = Entity Plus
+description = Tests for Entity Plus functionality.
+group = Entity Plus
+file = entity_plus.test

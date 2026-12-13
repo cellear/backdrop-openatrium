@@ -1,0 +1,94 @@
+{
+    "_config_name": "field.instance.node.panopoly_page.field_featured_image",
+    "field_name": "field_featured_image",
+    "entity_type": "node",
+    "bundle": "panopoly_page",
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "image",
+            "settings": {
+                "image_link": "",
+                "image_style": "panopoly_image_half"
+            },
+            "type": "image",
+            "weight": 0
+        },
+        "featured": {
+            "label": "hidden",
+            "module": "image",
+            "settings": {
+                "image_link": "content",
+                "image_style": "panopoly_image_half"
+            },
+            "type": "image",
+            "weight": 0
+        },
+        "grid": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "search_result": {
+            "label": "hidden",
+            "module": "image",
+            "settings": {
+                "image_link": "content",
+                "image_style": "panopoly_image_quarter"
+            },
+            "type": "image",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "hidden",
+            "module": "image",
+            "settings": {
+                "image_link": "content",
+                "image_style": "panopoly_image_quarter"
+            },
+            "type": "image",
+            "weight": 0
+        }
+    },
+    "label": "Primary Image",
+    "required": 0,
+    "settings": {
+        "alt_field": 1,
+        "default_image": 0,
+        "file_directory": "pages",
+        "file_extensions": "png gif jpg jpeg",
+        "max_filesize": "",
+        "max_dimensions": "",
+        "min_dimensions": "300x200",
+        "title_field": 0,
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "image",
+        "settings": {
+            "manualcrop_crop_info": 1,
+            "manualcrop_default_crop_area": 1,
+            "manualcrop_enable": 1,
+            "manualcrop_inline_crop": 0,
+            "manualcrop_instant_crop": 0,
+            "manualcrop_instant_preview": 1,
+            "manualcrop_keyboard": 1,
+            "manualcrop_maximize_default_crop_area": 1,
+            "manualcrop_require_cropping": [],
+            "manualcrop_styles_list": {
+                "panopoly_image_full": "panopoly_image_full"
+            },
+            "manualcrop_styles_mode": "include",
+            "manualcrop_thumblist": 0,
+            "preview_image_style": "panopoly_image_full",
+            "progress_indicator": "throbber"
+        },
+        "type": "image_image",
+        "weight": 1
+    },
+    "default_value": null,
+    "deleted": 0
+}

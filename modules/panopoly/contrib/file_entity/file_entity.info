@@ -1,0 +1,14 @@
+name = File Entity
+description = "Drupal 7 File Entity API on top of Backdrop core file entities: D7 function names and paths, and weighted file display chains fed by hook_file_default_displays()."
+package = Media
+type = module
+backdrop = 1.x
+
+dependencies[] = field
+dependencies[] = file
+dependencies[] = text
+
+configure = admin/structure/file-types/settings
+
+; Ported from Drupal 7 file_entity 7.x-2.30.
+version = 1.x-2.30.0

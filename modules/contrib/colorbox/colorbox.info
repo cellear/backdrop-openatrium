@@ -1,0 +1,6 @@
+type = module
+name = Colorbox
+description = A light-weight, customizable lightbox plugin
+backdrop = 1.x
+
+configure = admin/config/media/colorbox

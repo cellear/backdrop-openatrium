@@ -1,0 +1,7 @@
+name = Save Draft
+description = Adds a 'Save as Draft' button to content types.
+backdrop = 1.x
+type = module
+package = User interface
+
+dependencies[] = system (>1.9.99)

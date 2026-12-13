@@ -1,0 +1,11 @@
+name = Manual Crop
+description = Lets you manually crop an image based upon the image style effects.
+package = Image
+backdrop = 1.x
+type = module
+
+configure = admin/config/media/manualcrop
+
+dependencies[] = image
+dependencies[] = imgareaselect (>= 1.0.1)
+dependencies[] = imagesloaded

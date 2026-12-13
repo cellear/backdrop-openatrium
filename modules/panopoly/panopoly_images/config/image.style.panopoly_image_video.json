@@ -1,0 +1,17 @@
+{
+    "_config_name": "image.style.panopoly_image_video",
+    "storage": 4,
+    "module": "panopoly_images",
+    "label": "Video widget",
+    "name": "panopoly_image_video",
+    "effects": [
+        {
+            "name": "image_scale_and_crop",
+            "data": {
+                "width": 640,
+                "height": 390
+            },
+            "weight": 1
+        }
+    ]
+}

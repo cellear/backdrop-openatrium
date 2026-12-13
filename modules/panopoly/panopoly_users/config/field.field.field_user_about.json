@@ -1,0 +1,19 @@
+{
+    "_config_name": "field.field.field_user_about",
+    "cardinality": 1,
+    "field_name": "field_user_about",
+    "settings": [],
+    "translatable": 0,
+    "type": "text_with_summary",
+    "module": "text",
+    "active": 1,
+    "locked": 0,
+    "deleted": 0,
+    "entity_types": [],
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

@@ -1,0 +1,134 @@
+{
+    "_config_name": "filter.format.panopoly_wysiwyg_text",
+    "format": "panopoly_wysiwyg_text",
+    "name": "WYSIWYG",
+    "weight": -10,
+    "editor": "ckeditor5",
+    "editor_settings": {
+        "toolbar": [
+            "bold",
+            "italic",
+            "strikethrough",
+            "|",
+            "bulletedList",
+            "numberedList",
+            "blockQuote",
+            "|",
+            "alignment:left",
+            "alignment:center",
+            "alignment:right",
+            "|",
+            "linkit",
+            "backdropLink",
+            "|",
+            "maximize",
+            "mediaWysiwyg",
+            "backdropImage",
+            "-",
+            "heading",
+            "|",
+            "underline",
+            "|",
+            "alignment:justify",
+            "|",
+            "removeFormat",
+            "|",
+            "specialCharacters",
+            "|",
+            "outdent",
+            "indent"
+        ],
+        "heading_list": [
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6"
+        ],
+        "style_list": [],
+        "image_upload": {
+            "status": 1,
+            "dimensions": {
+                "max_width": "",
+                "max_height": ""
+            },
+            "max_size": null,
+            "scheme": "public",
+            "directory": "inline-images"
+        }
+    },
+    "filters": {
+        "image_resize_filter": {
+            "weight": -50,
+            "status": 1,
+            "module": "image_resize_filter",
+            "settings": {
+                "webp": 0,
+                "link": 0,
+                "link_class": "",
+                "link_rel": "",
+                "image_locations": {
+                    "local": "local",
+                    "remote": "remote"
+                }
+            }
+        },
+        "filter_html": {
+            "weight": -49,
+            "status": 1,
+            "module": "filter",
+            "settings": {
+                "allowed_html": "<a> <div> <br> <em> <i> <strong> <b> <cite> <code> <blockquote> <ul> <ol> <li> <dl> <dt> <dd> <span> <p> <h1> <h2> <h3> <h4> <h5> <h6> <img> <figure> <figcaption> <u> <s> <del>",
+                "filter_html_help": 0,
+                "filter_html_nofollow": 0
+            }
+        },
+        "filter_image_caption": {
+            "weight": -48,
+            "status": 1,
+            "module": "filter",
+            "settings": []
+        },
+        "filter_image_align": {
+            "weight": -48,
+            "status": 1,
+            "module": "filter",
+            "settings": []
+        },
+        "media_filter": {
+            "weight": -47,
+            "status": 1,
+            "module": "media_wysiwyg",
+            "settings": []
+        },
+        "panopoly_wysiwyg_legacy_markup": {
+            "weight": -47,
+            "status": 1,
+            "module": "panopoly_wysiwyg",
+            "settings": []
+        },
+        "filter_htmlcorrector": {
+            "weight": -46,
+            "status": 1,
+            "module": "filter",
+            "settings": []
+        },
+        "filter_url": {
+            "weight": -44,
+            "status": 1,
+            "module": "filter",
+            "settings": {
+                "filter_url_length": 72
+            }
+        },
+        "panopoly_images_fix_captions": {
+            "weight": 0,
+            "status": 1,
+            "module": "panopoly_wysiwyg",
+            "settings": []
+        }
+    },
+    "cache": true,
+    "status": 1
+}

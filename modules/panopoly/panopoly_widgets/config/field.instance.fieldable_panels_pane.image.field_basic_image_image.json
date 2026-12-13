@@ -1,0 +1,74 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.image.field_basic_image_image",
+    "field_name": "field_basic_image_image",
+    "entity_type": "fieldable_panels_pane",
+    "bundle": "image",
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "image",
+            "settings": {
+                "image_link": "",
+                "image_style": "panopoly_image_full"
+            },
+            "type": "image",
+            "weight": 0
+        }
+    },
+    "label": "Image",
+    "required": 1,
+    "settings": {
+        "alt_field": 1,
+        "default_image": 0,
+        "file_directory": "general",
+        "file_extensions": "png gif jpg jpeg",
+        "max_filesize": "",
+        "title_field": 0,
+        "user_register_form": false,
+        "min_dimensions": "",
+        "max_dimensions": ""
+    },
+    "widget": {
+        "active": 1,
+        "module": "media",
+        "settings": {
+            "allowed_schemes": {
+                "private": "private",
+                "public": "public",
+                "vimeo": 0,
+                "youtube": 0
+            },
+            "allowed_types": {
+                "audio": 0,
+                "document": 0,
+                "image": "image",
+                "video": 0
+            },
+            "browser_plugins": {
+                "media_default--media_browser_1": "media_default--media_browser_1",
+                "media_default--media_browser_my_files": 0,
+                "media_internet": 0,
+                "upload": "upload",
+                "youtube": 0
+            },
+            "manualcrop_crop_info": 1,
+            "manualcrop_default_crop_area": 1,
+            "manualcrop_enable": 1,
+            "manualcrop_inline_crop": 0,
+            "manualcrop_instant_crop": false,
+            "manualcrop_instant_preview": 1,
+            "manualcrop_keyboard": 1,
+            "manualcrop_maximize_default_crop_area": 1,
+            "manualcrop_require_cropping": [],
+            "manualcrop_styles_list": {
+                "panopoly_image_full": "panopoly_image_full"
+            },
+            "manualcrop_styles_mode": "include",
+            "manualcrop_thumblist": 0
+        },
+        "type": "media_generic",
+        "weight": 1
+    },
+    "deleted": 0
+}

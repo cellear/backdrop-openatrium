@@ -1,0 +1,185 @@
+{
+    "_config_name": "views.view.admin_views_taxonomy_term",
+    "name": "admin_views_taxonomy_term",
+    "description": "Manage tagging, categorization, and classification of your content.",
+    "module": "admin_views",
+    "tag": "admin",
+    "disabled": true,
+    "base_table": "taxonomy_term_data",
+    "human_name": "Administration: Taxonomy terms",
+    "core": 0,
+    "display": {
+        "default": {
+            "display_title": "Defaults",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "title": "Terms",
+                "use_ajax": true,
+                "use_more_always": false,
+                "access": {
+                    "type": "perm",
+                    "perm": "access administration pages"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic",
+                    "options": {
+                        "reset_button": true
+                    }
+                },
+                "pager": {
+                    "type": "none"
+                },
+                "style_plugin": "table",
+                "style_options": {
+                    "columns": {
+                        "name_1": "name_1",
+                        "name": "name",
+                        "tid": "tid"
+                    },
+                    "default": "name",
+                    "info": {
+                        "name_1": {
+                            "sortable": 0,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": "",
+                            "empty_column": 0
+                        },
+                        "name": {
+                            "sortable": 1,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": "",
+                            "empty_column": 0
+                        },
+                        "tid": {
+                            "sortable": 0,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": "",
+                            "empty_column": 0
+                        }
+                    },
+                    "sticky": true
+                },
+                "fields": {
+                    "name_1": {
+                        "id": "name_1",
+                        "table": "taxonomy_term_data",
+                        "field": "vocabulary_label",
+                        "label": "",
+                        "exclude": true
+                    },
+                    "name": {
+                        "id": "name",
+                        "table": "taxonomy_term_data",
+                        "field": "name",
+                        "label": "Term",
+                        "link_to_taxonomy": true
+                    },
+                    "tid": {
+                        "id": "tid",
+                        "table": "taxonomy_term_data",
+                        "field": "tid",
+                        "label": "Operations",
+                        "alter": {
+                            "alter_text": true,
+                            "text": "edit",
+                            "make_link": true,
+                            "path": "taxonomy\/term\/[tid]\/edit"
+                        },
+                        "separator": ""
+                    }
+                },
+                "sorts": {
+                    "weight": {
+                        "id": "weight",
+                        "table": "taxonomy_term_data",
+                        "field": "weight"
+                    },
+                    "name": {
+                        "id": "name",
+                        "table": "taxonomy_term_data",
+                        "field": "name"
+                    }
+                },
+                "arguments": {
+                    "vocabulary": {
+                        "id": "vocabulary",
+                        "table": "taxonomy_term_data",
+                        "field": "vocabulary",
+                        "title_enable": true,
+                        "title": "Terms in %1",
+                        "breadcrumb_enable": true,
+                        "breadcrumb": "%1",
+                        "default_argument_type": "fixed",
+                        "summary": {
+                            "number_of_records": "0",
+                            "format": "default_summary"
+                        },
+                        "summary_options": {
+                            "items_per_page": "25"
+                        },
+                        "specify_validation": true,
+                        "validate": {
+                            "fail": "ignore"
+                        },
+                        "limit": "0"
+                    }
+                },
+                "filters": {
+                    "vocabulary": {
+                        "id": "vocabulary",
+                        "table": "taxonomy_term_data",
+                        "field": "vocabulary",
+                        "group": "0",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "vocabulary_op",
+                            "label": "Vocabulary",
+                            "operator": "vocabulary_op",
+                            "identifier": "vocabulary",
+                            "remember": true
+                        }
+                    },
+                    "name": {
+                        "id": "name",
+                        "table": "taxonomy_term_data",
+                        "field": "name",
+                        "operator": "word",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "name_op",
+                            "label": "Name",
+                            "operator": "name_op",
+                            "identifier": "name",
+                            "remember": true
+                        }
+                    }
+                }
+            }
+        },
+        "system_1": {
+            "display_title": "System",
+            "display_plugin": "system",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "hide_admin_links": false,
+                    "access": false
+                },
+                "path": "admin\/structure\/taxonomy\/%"
+            }
+        }
+    }
+}

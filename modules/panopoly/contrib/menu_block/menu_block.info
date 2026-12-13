@@ -1,0 +1,11 @@
+name = Menu Block
+description = Provides configurable blocks of menu items.
+type = module
+backdrop = 1.x
+package = Menus
+dependencies[] = menu
+
+configure = admin/config/user-interface/menu-block
+
+; Ported from Drupal 7 menu_block 7.x-2.8 (ftp.drupal.org/files/projects/menu_block-7.x-2.8.tar.gz).
+version = 1.x-2.8.0

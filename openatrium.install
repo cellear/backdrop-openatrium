@@ -1,0 +1,47 @@
+<?php
+/**
+ * @file
+ * Install, update and uninstall functions for the Open Atrium installation
+ * profile.
+ */
+
+/**
+ * Implements hook_install().
+ *
+ * Performs actions to set up the site for this profile.
+ *
+ * @see system_install()
+ */
+function openatrium_install() {
+  // Use Bartik as the front-end theme (Drupal 7 Panopoly used the contrib
+  // Responsive Bartik) and Seven for administration. The "Choose a theme"
+  // install task from panopoly_theme can change the front-end theme.
+  $default_theme = 'bartik';
+  config_set('system.core', 'theme_default', $default_theme);
+  config_set('system.core', 'admin_theme', 'seven');
+  config_set('system.core', 'node_admin_theme', TRUE);
+  theme_enable(array($default_theme, 'seven'));
+  theme_disable(array('stark'));
+
+  // Set home page to "node".
+  config_set('system.core', 'site_frontpage', 'node');
+
+  // Drupal 7 Pathauto's default node pattern, which Panopoly relied on (the
+  // pathauto features visit /content/<title>). Backdrop's default is
+  // [node:content-type]/[node:title].
+  config_set('path.settings', 'node_pattern', 'content/[node:title]');
+
+  // Drupal 7 called the main menu "Main menu" (Backdrop: "Primary
+  // navigation"). Panopoly's UI text and tests use the D7 name, e.g. the
+  // "<Main menu>" parent in the node form's menu settings.
+  $menu = menu_load('main-menu');
+  if ($menu) {
+    $menu['title'] = 'Main menu';
+    $menu['description'] = 'The <em>Main</em> menu is used on many sites to show the major sections of the site, often in a top navigation bar.';
+    menu_save($menu);
+  }
+
+  // Enable default permissions for system roles.
+  user_role_grant_permissions(BACKDROP_ANONYMOUS_ROLE, array('access content'));
+  user_role_grant_permissions(BACKDROP_AUTHENTICATED_ROLE, array('access content'));
+}

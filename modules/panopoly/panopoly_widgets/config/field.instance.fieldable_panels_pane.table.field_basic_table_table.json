@@ -1,0 +1,77 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.table.field_basic_table_table",
+    "field_name": "field_basic_table_table",
+    "entity_type": "fieldable_panels_pane",
+    "bundle": "table",
+    "default_value": [
+        {
+            "tablefield": {
+                "caption": null,
+                "import": {
+                    "rebuild_field_basic_table_table_0": "Upload CSV",
+                    "tablefield_csv_field_basic_table_table_0": ""
+                },
+                "paste": null,
+                "rebuild": {
+                    "count_cols": 2,
+                    "count_rows": 3,
+                    "header_orientation": "Horizontal",
+                    "rebuild": "Rebuild Table"
+                },
+                "tabledata": {
+                    "row_0": {
+                        "col_0": "",
+                        "col_1": ""
+                    },
+                    "row_1": {
+                        "col_0": "",
+                        "col_1": ""
+                    },
+                    "row_2": {
+                        "col_0": "",
+                        "col_1": ""
+                    }
+                }
+            }
+        }
+    ],
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "tablefield",
+            "settings": {
+                "export_csv": 0,
+                "hide_cols_skip_head": 0,
+                "hide_empty_cols": 0,
+                "hide_empty_rows": 0,
+                "hide_header": 0,
+                "sortable": 0,
+                "sticky_header": 1,
+                "striping": 1,
+                "table_custom_class_attributes": "table",
+                "trim_trailing_cols": 1,
+                "trim_trailing_rows": 1
+            },
+            "type": "tablefield_default",
+            "weight": 0
+        }
+    },
+    "label": "Table",
+    "required": 1,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 0,
+        "module": "tablefield",
+        "settings": {
+            "cell_processing": 0,
+            "lock_values": 0,
+            "restrict_rebuild": 0
+        },
+        "type": "tablefield",
+        "weight": -4
+    },
+    "deleted": 0
+}

@@ -1,0 +1,5 @@
+[PanopolyAdminWebTestCase]
+name = Panopoly Admin
+description = Admin section, libraries, settings, administrator/editor permissions, node edit panel and pathauto (pathauto_administrator.feature, pathauto_editor.feature).
+group = Panopoly
+file = panopoly_admin.test

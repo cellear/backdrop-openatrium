@@ -1,0 +1,145 @@
+<?php
+/**
+ * @file
+ * Tests for Panopoly Theme on a site installed with the panopoly profile.
+ */
+
+/**
+ * Tests Panopoly Theme together with radix_layouts and panopoly_core.
+ */
+class PanopolyThemeWebTestCase extends BackdropWebTestCase {
+
+  /**
+   * {@inheritdoc}
+   */
+  protected $profile = 'panopoly';
+
+  /**
+   * {@inheritdoc}
+   *
+   * Simpletest enables the profile's dependencies without their own
+   * dependencies (module_enable(..., FALSE)), unlike the real installer.
+   * Enable what panopoly_core and panopoly_theme require, as install does.
+   */
+  public function setUp() {
+    parent::setUp();
+    $files = system_rebuild_module_data();
+    $required = array();
+    foreach (array('panopoly_core', 'panopoly_theme') as $module) {
+      $required += $files[$module]->requires;
+    }
+    module_enable(array_keys($required), TRUE);
+    $this->resetAll();
+  }
+
+  /**
+   * The Drupal 7 Panopoly layout names that panopoly_theme still provides.
+   */
+  protected $deprecated = array(
+    'bartlett', 'bartlett_flipped', 'boxton', 'brenham', 'brenham_flipped',
+    'brown', 'bryant', 'bryant_flipped_flipped', 'burr', 'burr_flipped',
+    'geary', 'harris', 'hewston', 'hewston_flipped', 'mccoppin', 'moscone',
+    'moscone_flipped', 'phelan', 'pond', 'rolph', 'sanderson',
+    'sanderson_flipped', 'selby', 'selby_flipped', 'sutro', 'sutro_double',
+    'taylor', 'taylor_flipped', 'webb', 'webb_flipped', 'whelan',
+  );
+
+  /**
+   * The profile installs Bartik as the front-end theme.
+   */
+  public function testDefaultTheme() {
+    $this->assertTrue(module_exists('panopoly_theme'), 'panopoly_theme is enabled by the profile.');
+    $this->assertTrue(module_exists('radix_layouts'), 'radix_layouts is enabled by the profile.');
+    $this->assertEqual(config_get('system.core', 'theme_default'), 'bartik', 'Bartik is the default theme.');
+    $this->backdropGet('<front>');
+    $this->assertRaw('core/themes/bartik/css/style.css', 'Pages use Bartik.');
+    $this->assertRaw('panopoly-layouts.css', 'panopoly_theme stylesheets are added.');
+    $this->assertRaw('panopoly-accordion.js', 'panopoly_theme script is added.');
+  }
+
+  /**
+   * Old Panopoly layout names resolve to the Radix templates.
+   */
+  public function testDeprecatedLayouts() {
+    ctools_include('plugins', 'panels');
+    $layouts = panels_get_layouts();
+    foreach ($this->deprecated as $name) {
+      $this->assertTrue(isset($layouts[$name]), "Layout $name exists.");
+      if (isset($layouts[$name])) {
+        $this->assertEqual($layouts[$name]['category'], 'Panopoly', "$name is in the Panopoly category.");
+        $this->assertTrue(strpos($layouts[$name]['theme'], 'radix_') === 0, "$name renders with a Radix template.");
+        $this->assertTrue(file_exists($layouts[$name]['path'] . '/' . $layouts[$name]['icon']), "$name icon exists.");
+      }
+    }
+    $output = panels_print_layout('burr', array('sidebar' => 'side-marker', 'contentmain' => 'main-marker'));
+    $this->assertTrue(strpos($output, 'panel-display burr') !== FALSE && strpos($output, 'side-marker') !== FALSE && strpos($output, 'main-marker') !== FALSE, 'The old "burr" layout renders.');
+  }
+
+  /**
+   * The accordion region style is available and renders.
+   */
+  public function testAccordionStyle() {
+    ctools_include('plugins', 'panels');
+    $style = panels_get_style('panopoly_accordion');
+    $this->assertEqual($style['title'], 'Accordion Style', 'The accordion style plugin is found.');
+
+    $display = panels_new_display();
+    $pane = panels_new_pane('custom', 'custom', TRUE);
+    $pane->title = 'Pane title';
+    $display->content['new-1'] = $pane;
+    $output = theme($style['render region'], array(
+      'display' => $display,
+      'owner_id' => '',
+      'region_id' => 'contentmain',
+      'panes' => array('new-1' => 'Pane body'),
+      'settings' => array('active' => 0),
+    ));
+    $this->assertTrue(strpos($output, 'id="accordion-panels-contentmain"') !== FALSE, 'The accordion wrapper renders.');
+    $this->assertTrue(strpos($output, '<h4 class="accordion-title">Pane title</h4>') !== FALSE, 'The pane title is the accordion header.');
+    $this->assertTrue(strpos($output, 'Pane body') !== FALSE, 'The pane body renders.');
+  }
+
+  /**
+   * Nodes, users and terms get a Featured view mode.
+   */
+  public function testFeaturedViewMode() {
+    foreach (array('node', 'user', 'taxonomy_term') as $entity_type) {
+      $info = entity_get_info($entity_type);
+      $this->assertTrue(isset($info['view modes']['featured']), "$entity_type has a Featured view mode.");
+    }
+  }
+
+  /**
+   * A Category page renders with its Panelizer default layout (Radix Burr),
+   * and the layout chooser lists the Radix layouts.
+   */
+  public function testCategoryPage() {
+    $term = entity_create('taxonomy_term', array(
+      'vocabulary' => 'panopoly_categories',
+      'name' => 'Radix test category',
+    ));
+    taxonomy_term_save($term);
+
+    $this->backdropGet('taxonomy/term/' . $term->tid);
+    $this->assertResponse(200);
+    $this->assertRaw('panel-display burr clearfix', 'The Category page uses the Radix Burr layout.');
+    $this->assertRaw('radix-layouts-sidebar', 'The sidebar region renders.');
+    $this->assertRaw('radix-layouts-content', 'The content region renders.');
+    $this->assertText('Radix test category', 'The term name is shown.');
+    $this->assertRaw('radix_layouts.css', 'radix_layouts.css is added.');
+    $this->assertNoText('Notice:', 'No PHP notices.');
+    $this->assertNoText('Warning:', 'No PHP warnings.');
+
+    // The layout chooser for this term's Panelizer display.
+    $admin = $this->backdropCreateUser(array_keys(module_invoke_all('permission')));
+    $this->backdropLogin($admin);
+    $this->backdropGet('taxonomy/term/' . $term->tid . '/panelizer/page_manager/layout');
+    $this->assertResponse(200);
+    $this->assertRaw('panels-choose-layout', 'The layout chooser renders.');
+    foreach (array('radix_burr', 'radix_boxton', 'radix_phelan', 'radix_whelan') as $name) {
+      $this->assertFieldById(backdrop_clean_css_identifier('edit-layout-' . $name), NULL, "The chooser offers $name.");
+    }
+    $this->assertRaw('radix-burr.png', 'The chooser shows Radix icons.');
+  }
+
+}

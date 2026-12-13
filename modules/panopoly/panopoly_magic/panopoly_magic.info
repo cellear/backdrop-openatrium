@@ -1,0 +1,16 @@
+name = Panopoly Magic
+description = Weaves together the chaos magic.
+type = module
+backdrop = 1.x
+package = Panopoly
+version = 1.x-1.0.0-dev
+dependencies[] = ctools
+dependencies[] = fape
+dependencies[] = page_manager
+dependencies[] = panels
+dependencies[] = panels_ipe
+dependencies[] = views
+dependencies[] = views_content
+scripts[] = panopoly-magic.js
+stylesheets[all][] = css/panopoly-magic.css
+stylesheets[all][] = css/panopoly-modal.css

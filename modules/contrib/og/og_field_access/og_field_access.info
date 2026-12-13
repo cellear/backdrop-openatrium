@@ -1,0 +1,8 @@
+name = Organic groups field access
+description = "Provide field access based on group."
+package = "Organic groups"
+dependencies[] = og
+backdrop = 1.x
+type = module
+
+; Tests

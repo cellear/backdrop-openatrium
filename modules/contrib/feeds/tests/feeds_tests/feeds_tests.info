@@ -1,0 +1,7 @@
+name = "Feeds module tests"
+description = "Support module for Feeds related testing."
+package = Testing
+version = VERSION
+backdrop = 1.x
+type = module
+hidden = TRUE
