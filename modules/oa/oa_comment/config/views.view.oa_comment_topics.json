@@ -1,0 +1,877 @@
+{
+    "_config_name": "views.view.oa_comment_topics",
+    "name": "oa_comment_topics",
+    "description": "",
+    "module": "oa_comment",
+    "storage": 4,
+    "tag": "OA",
+    "disabled": false,
+    "base_table": "node",
+    "human_name": "Open Atrium Comment Topic List",
+    "core": 0,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "title": "Topics",
+                "use_ajax": true,
+                "use_more_always": false,
+                "group_by": true,
+                "access": {
+                    "type": "perm"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "oa_form",
+                    "options": {
+                        "expose_sort_order": false,
+                        "autosubmit": true,
+                        "collapsed_filter": 1
+                    }
+                },
+                "pager": {
+                    "type": "load_more",
+                    "options": {
+                        "items_per_page": "20",
+                        "offset": "0",
+                        "id": "1",
+                        "quantity": "9"
+                    }
+                },
+                "style_plugin": "list",
+                "style_options": {
+                    "grouping": [
+                        {
+                            "field": "last_date_1",
+                            "rendered": 1,
+                            "rendered_strip": 0
+                        }
+                    ],
+                    "default_row_class": false,
+                    "row_class_special": false,
+                    "class": "group-content",
+                    "wrapper_class": "group-header"
+                },
+                "row_plugin": "fields",
+                "row_options": {
+                    "inline": {
+                        "counter": "counter",
+                        "field_oa_media": "field_oa_media"
+                    }
+                },
+                "empty": {
+                    "area": {
+                        "id": "area",
+                        "table": "views",
+                        "field": "area",
+                        "label": "NoTopics",
+                        "empty": true,
+                        "content": "There are no topics to list.",
+                        "format": "panopoly_wysiwyg_text"
+                    }
+                },
+                "relationships": {
+                    "uid": {
+                        "id": "uid",
+                        "table": "node",
+                        "field": "uid"
+                    },
+                    "og_membership_rel": {
+                        "id": "og_membership_rel",
+                        "table": "node",
+                        "field": "og_membership_rel"
+                    },
+                    "flag_content_rel": {
+                        "id": "flag_content_rel",
+                        "table": "node",
+                        "field": "flag_content_rel",
+                        "label": "archived",
+                        "required": 0,
+                        "flag": "trash",
+                        "user_scope": "any"
+                    },
+                    "cid": {
+                        "id": "cid",
+                        "table": "node",
+                        "field": "cid"
+                    },
+                    "uid_1": {
+                        "id": "uid_1",
+                        "table": "comment",
+                        "field": "uid",
+                        "relationship": "cid",
+                        "label": "commentuid"
+                    },
+                    "cid_1": {
+                        "id": "cid_1",
+                        "table": "node_comment_statistics",
+                        "field": "cid"
+                    }
+                },
+                "fields": {
+                    "nid": {
+                        "id": "nid",
+                        "table": "node",
+                        "field": "nid",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "element_default_classes": false
+                    },
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "element_default_classes": false
+                    },
+                    "cid_1": {
+                        "id": "cid_1",
+                        "table": "comment",
+                        "field": "cid",
+                        "relationship": "cid",
+                        "group_type": "count",
+                        "ui_name": "Comment Counts",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "element_wrapper_type": "0"
+                    },
+                    "timestamp_new_comments": {
+                        "id": "timestamp_new_comments",
+                        "table": "history",
+                        "field": "timestamp_new_comments",
+                        "group_type": "sum",
+                        "ui_name": "Comments new count since user last viewed node",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "element_wrapper_type": "0"
+                    },
+                    "timestamp_updated_comments": {
+                        "id": "timestamp_updated_comments",
+                        "table": "history",
+                        "field": "timestamp_updated_comments",
+                        "group_type": "sum",
+                        "ui_name": "Comments updated count since user last viewed node",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "element_wrapper_type": "0",
+                        "element_default_classes": false
+                    },
+                    "cid": {
+                        "id": "cid",
+                        "table": "comment",
+                        "field": "cid",
+                        "relationship": "cid",
+                        "group_type": "max",
+                        "ui_name": "Latest Comment CID",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "changed": {
+                        "id": "changed",
+                        "table": "node",
+                        "field": "changed",
+                        "label": "",
+                        "element_label_colon": false,
+                        "date_format": "oa_date",
+                        "second_date_format": "oa_date",
+                        "oa_date": "0"
+                    },
+                    "last_date": {
+                        "id": "last_date",
+                        "table": "comment",
+                        "field": "last_date",
+                        "relationship": "cid",
+                        "group_type": "max",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "element_wrapper_type": "0",
+                        "element_default_classes": false,
+                        "date_format": "oa_date",
+                        "second_date_format": "oa_date",
+                        "oa_date": "0"
+                    },
+                    "name": {
+                        "id": "name",
+                        "table": "users",
+                        "field": "name",
+                        "relationship": "uid",
+                        "label": "",
+                        "element_type": "span",
+                        "element_label_colon": false,
+                        "element_default_classes": false
+                    },
+                    "field_user_picture": {
+                        "id": "field_user_picture",
+                        "table": "field_data_field_user_picture",
+                        "field": "field_user_picture",
+                        "relationship": "uid",
+                        "label": "",
+                        "element_type": "span",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "click_sort_column": "fid",
+                        "settings": {
+                            "image_style": "oa_medium_thumbnail",
+                            "image_link": ""
+                        },
+                        "group_column": "entity_id"
+                    },
+                    "og_group_ref": {
+                        "id": "og_group_ref",
+                        "table": "og_membership",
+                        "field": "og_group_ref",
+                        "label": "",
+                        "element_type": "span",
+                        "element_class": "label",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "click_sort_column": "target_id",
+                        "settings": {
+                            "link": 1
+                        },
+                        "group_column": "entity_id"
+                    },
+                    "oa_section_ref": {
+                        "id": "oa_section_ref",
+                        "table": "field_data_oa_section_ref",
+                        "field": "oa_section_ref",
+                        "label": "",
+                        "element_type": "span",
+                        "element_class": "label",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "click_sort_column": "target_id",
+                        "settings": {
+                            "link": 1
+                        },
+                        "group_column": "entity_id"
+                    },
+                    "last_date_1": {
+                        "id": "last_date_1",
+                        "table": "comment",
+                        "field": "last_date",
+                        "relationship": "cid",
+                        "group_type": "max",
+                        "label": "",
+                        "exclude": true,
+                        "element_label_colon": false,
+                        "date_format": "oa_date",
+                        "second_date_format": "oa_date",
+                        "oa_date": "oa_date"
+                    },
+                    "timestamp": {
+                        "id": "timestamp",
+                        "table": "history",
+                        "field": "timestamp",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "created": {
+                        "id": "created",
+                        "table": "node",
+                        "field": "created",
+                        "label": "",
+                        "element_label_colon": false,
+                        "date_format": "oa_date",
+                        "second_date_format": "oa_date",
+                        "oa_date": "0"
+                    },
+                    "name_1": {
+                        "id": "name_1",
+                        "table": "comment",
+                        "field": "name",
+                        "relationship": "cid_1",
+                        "label": "",
+                        "element_label_colon": false
+                    }
+                },
+                "sorts": {
+                    "last_date": {
+                        "id": "last_date",
+                        "table": "comment",
+                        "field": "last_date",
+                        "relationship": "cid",
+                        "group_type": "max",
+                        "order": "DESC"
+                    }
+                },
+                "filter_groups": {
+                    "groups": {
+                        "1": "AND",
+                        "2": "OR",
+                        "3": "OR"
+                    }
+                },
+                "filters": {
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "value": {
+                            "oa_discussion_post": "oa_discussion_post"
+                        },
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "type_op",
+                            "label": "Type",
+                            "operator": "type_op",
+                            "identifier": "type",
+                            "multiple": true,
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            }
+                        }
+                    },
+                    "flagged": {
+                        "id": "flagged",
+                        "table": "flagging",
+                        "field": "flagged",
+                        "relationship": "flag_content_rel",
+                        "value": "0",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "",
+                            "label": "Include archived content",
+                            "operator": "flagged_op",
+                            "identifier": "flagged",
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            }
+                        }
+                    },
+                    "og_group_ref_target_id": {
+                        "id": "og_group_ref_target_id",
+                        "table": "og_membership",
+                        "field": "og_group_ref_target_id",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "og_group_ref_target_id_op",
+                            "label": "Groups audience",
+                            "operator": "og_group_ref_target_id_op",
+                            "identifier": "og_group_ref_target_id",
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            }
+                        }
+                    },
+                    "oa_section_ref_target_id": {
+                        "id": "oa_section_ref_target_id",
+                        "table": "field_data_oa_section_ref",
+                        "field": "oa_section_ref_target_id",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "oa_section_ref_target_id_op",
+                            "label": "Open Atrium Section",
+                            "operator": "oa_section_ref_target_id_op",
+                            "identifier": "oa_section_ref_target_id",
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            }
+                        }
+                    },
+                    "cid": {
+                        "id": "cid",
+                        "table": "comment",
+                        "field": "cid",
+                        "relationship": "cid",
+                        "operator": "empty",
+                        "group": 2
+                    },
+                    "status": {
+                        "id": "status",
+                        "table": "comment",
+                        "field": "status",
+                        "relationship": "cid",
+                        "value": "1",
+                        "group": 2
+                    },
+                    "type_1": {
+                        "id": "type_1",
+                        "table": "node",
+                        "field": "type",
+                        "value": {
+                            "oa_discussion_post": "oa_discussion_post"
+                        },
+                        "group": 3
+                    },
+                    "cid_1": {
+                        "id": "cid_1",
+                        "table": "comment",
+                        "field": "cid",
+                        "relationship": "cid",
+                        "operator": "not empty",
+                        "group": 3
+                    }
+                }
+            }
+        },
+        "comment_topics": {
+            "display_title": "Topics",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "pane_category": {
+                    "name": "Open Atrium",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": "use_pager",
+                    "items_per_page": "items_per_page",
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": "title_override",
+                    "exposed_form": "exposed_form",
+                    "exposed_form_configure": "exposed_form_configure",
+                    "fields_override": 0
+                },
+                "exposed_form_overrides": {
+                    "filters": {
+                        "type": "",
+                        "flagged": "",
+                        "og_group_ref_target_id": "pane_and_exposed",
+                        "oa_section_ref_target_id": "pane_and_exposed"
+                    }
+                },
+                "argument_input": {
+                    "gid": {
+                        "type": "none",
+                        "context": "entity:fieldable_panels_pane.field-map-address",
+                        "context_optional": 0,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "OG membership: Group ID"
+                    },
+                    "oa_section_ref_target_id": {
+                        "type": "context",
+                        "context": "entity:node.nid",
+                        "context_optional": 1,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "Content: Open Atrium Section (oa_section_ref)"
+                    }
+                },
+                "inherit_panels_path": "1"
+            }
+        },
+        "comment_user_topics": {
+            "display_title": "User Topics",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "title": false,
+                    "arguments": false,
+                    "filter_groups": false,
+                    "filters": false
+                },
+                "title": "Your Topics",
+                "arguments": {
+                    "uid": {
+                        "id": "uid",
+                        "table": "node",
+                        "field": "uid",
+                        "default_action": "default",
+                        "default_argument_type": "user",
+                        "default_argument_options": {
+                            "user": true
+                        },
+                        "summary": {
+                            "number_of_records": "0",
+                            "format": "default_summary"
+                        },
+                        "summary_options": {
+                            "items_per_page": "25"
+                        }
+                    }
+                },
+                "filter_groups": {
+                    "groups": {
+                        "1": "AND",
+                        "2": "OR",
+                        "3": "OR"
+                    }
+                },
+                "filters": {
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "value": {
+                            "oa_discussion_post": "oa_discussion_post"
+                        },
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "type_op",
+                            "label": "Type",
+                            "operator": "type_op",
+                            "identifier": "type",
+                            "multiple": true,
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            }
+                        }
+                    },
+                    "flagged": {
+                        "id": "flagged",
+                        "table": "flagging",
+                        "field": "flagged",
+                        "relationship": "flag_content_rel",
+                        "value": "0",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "",
+                            "label": "Include archived content",
+                            "operator": "flagged_op",
+                            "identifier": "flagged",
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            }
+                        }
+                    },
+                    "og_group_ref_target_id": {
+                        "id": "og_group_ref_target_id",
+                        "table": "og_membership",
+                        "field": "og_group_ref_target_id",
+                        "value": "All",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "og_group_ref_target_id_op",
+                            "label": "Groups audience",
+                            "operator": "og_group_ref_target_id_op",
+                            "identifier": "og_group_ref_target_id",
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            }
+                        }
+                    },
+                    "oa_section_ref_target_id": {
+                        "id": "oa_section_ref_target_id",
+                        "table": "field_data_oa_section_ref",
+                        "field": "oa_section_ref_target_id",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "oa_section_ref_target_id_op",
+                            "label": "Open Atrium Section",
+                            "operator": "oa_section_ref_target_id_op",
+                            "identifier": "oa_section_ref_target_id",
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            }
+                        }
+                    },
+                    "cid": {
+                        "id": "cid",
+                        "table": "comment",
+                        "field": "cid",
+                        "relationship": "cid",
+                        "operator": "empty",
+                        "group": 2
+                    },
+                    "status": {
+                        "id": "status",
+                        "table": "comment",
+                        "field": "status",
+                        "relationship": "cid",
+                        "value": "1",
+                        "group": 2
+                    },
+                    "type_1": {
+                        "id": "type_1",
+                        "table": "node",
+                        "field": "type",
+                        "value": {
+                            "oa_discussion_post": "oa_discussion_post"
+                        },
+                        "group": 3
+                    },
+                    "cid_1": {
+                        "id": "cid_1",
+                        "table": "comment",
+                        "field": "cid",
+                        "relationship": "cid",
+                        "operator": "not empty",
+                        "group": 3
+                    }
+                },
+                "pane_category": {
+                    "name": "Open Atrium",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": "use_pager",
+                    "items_per_page": "items_per_page",
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": "title_override",
+                    "exposed_form": "exposed_form",
+                    "exposed_form_configure": "exposed_form_configure",
+                    "fields_override": 0
+                },
+                "exposed_form_overrides": {
+                    "filters": {
+                        "type": "",
+                        "flagged": "",
+                        "og_group_ref_target_id": "pane_and_exposed",
+                        "oa_section_ref_target_id": "pane_and_exposed"
+                    }
+                },
+                "argument_input": {
+                    "gid": {
+                        "type": "none",
+                        "context": "entity:fieldable_panels_pane.field-map-address",
+                        "context_optional": 0,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "OG membership: Group ID"
+                    },
+                    "oa_section_ref_target_id": {
+                        "type": "context",
+                        "context": "entity:node.nid",
+                        "context_optional": 1,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "Content: Open Atrium Section (oa_section_ref)"
+                    }
+                },
+                "inherit_panels_path": "1"
+            }
+        },
+        "comment_user_topics_replied": {
+            "display_title": "User replied to Topics",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "title": false,
+                    "arguments": false,
+                    "filter_groups": false,
+                    "filters": false
+                },
+                "title": "Your Reply Topics",
+                "arguments": {
+                    "uid_1": {
+                        "id": "uid_1",
+                        "table": "users",
+                        "field": "uid",
+                        "relationship": "uid_1",
+                        "default_action": "default",
+                        "default_argument_type": "user",
+                        "default_argument_options": {
+                            "user": true
+                        },
+                        "summary": {
+                            "number_of_records": "0",
+                            "format": "default_summary"
+                        },
+                        "summary_options": {
+                            "items_per_page": "25"
+                        }
+                    }
+                },
+                "filter_groups": {
+                    "groups": {
+                        "1": "AND",
+                        "2": "OR",
+                        "3": "OR"
+                    }
+                },
+                "filters": {
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "value": {
+                            "oa_discussion_post": "oa_discussion_post"
+                        },
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "type_op",
+                            "label": "Type",
+                            "operator": "type_op",
+                            "identifier": "type",
+                            "multiple": true,
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            }
+                        }
+                    },
+                    "flagged": {
+                        "id": "flagged",
+                        "table": "flagging",
+                        "field": "flagged",
+                        "relationship": "flag_content_rel",
+                        "value": "0",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "",
+                            "label": "Include archived content",
+                            "operator": "flagged_op",
+                            "identifier": "flagged",
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            }
+                        }
+                    },
+                    "og_group_ref_target_id": {
+                        "id": "og_group_ref_target_id",
+                        "table": "og_membership",
+                        "field": "og_group_ref_target_id",
+                        "value": "All",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "og_group_ref_target_id_op",
+                            "label": "Groups audience",
+                            "operator": "og_group_ref_target_id_op",
+                            "identifier": "og_group_ref_target_id",
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            }
+                        }
+                    },
+                    "oa_section_ref_target_id": {
+                        "id": "oa_section_ref_target_id",
+                        "table": "field_data_oa_section_ref",
+                        "field": "oa_section_ref_target_id",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "oa_section_ref_target_id_op",
+                            "label": "Open Atrium Section",
+                            "operator": "oa_section_ref_target_id_op",
+                            "identifier": "oa_section_ref_target_id",
+                            "remember_roles": {
+                                "authenticated": "authenticated",
+                                "anonymous": 0
+                            }
+                        }
+                    },
+                    "cid": {
+                        "id": "cid",
+                        "table": "comment",
+                        "field": "cid",
+                        "relationship": "cid",
+                        "operator": "empty",
+                        "group": 2
+                    },
+                    "status": {
+                        "id": "status",
+                        "table": "comment",
+                        "field": "status",
+                        "relationship": "cid",
+                        "value": "1",
+                        "group": 2
+                    },
+                    "type_1": {
+                        "id": "type_1",
+                        "table": "node",
+                        "field": "type",
+                        "value": {
+                            "oa_discussion_post": "oa_discussion_post"
+                        },
+                        "group": 3
+                    },
+                    "cid_1": {
+                        "id": "cid_1",
+                        "table": "comment",
+                        "field": "cid",
+                        "relationship": "cid",
+                        "operator": "not empty",
+                        "group": 3
+                    }
+                },
+                "pane_category": {
+                    "name": "Open Atrium",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": "use_pager",
+                    "items_per_page": "items_per_page",
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": "title_override",
+                    "exposed_form": "exposed_form",
+                    "exposed_form_configure": "exposed_form_configure",
+                    "fields_override": 0
+                },
+                "exposed_form_overrides": {
+                    "filters": {
+                        "type": "",
+                        "flagged": "",
+                        "og_group_ref_target_id": "pane_and_exposed",
+                        "oa_section_ref_target_id": "pane_and_exposed"
+                    }
+                },
+                "argument_input": {
+                    "gid": {
+                        "type": "none",
+                        "context": "entity:fieldable_panels_pane.field-map-address",
+                        "context_optional": 0,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "OG membership: Group ID"
+                    },
+                    "oa_section_ref_target_id": {
+                        "type": "context",
+                        "context": "entity:node.nid",
+                        "context_optional": 1,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "Content: Open Atrium Section (oa_section_ref)"
+                    }
+                },
+                "inherit_panels_path": "1"
+            }
+        }
+    }
+}
