@@ -410,3 +410,25 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   exists on Backdrop: grant them in the app's hook_install().
   oa_adminrole only reacts to `hook_node_info()` types, so config-installed
   types need `oa_adminrole_update_permissions()`/`_og_permissions()` too.
+- 2026-12-13 (oa_appearance): `hook_custom_theme()` can't override the admin
+  theme on admin paths: system module's implementation runs last and wins.
+  Use a `theme callback` on the router item (it overrides all
+  hook_custom_theme() results). og_ui makes `group/*/*/admin/*` admin paths.
+- 2026-12-13 (oa_appearance): Backdrop's `theme_image()` takes `uri`, not
+  D7's `path`; module JS that used `Drupal.behaviors`/`$(window).load()` needs
+  `Backdrop.behaviors` and `$(window).on('load')` (jQuery 3).
+- 2026-12-13 (oa_admin): Views silently drops field/filter handlers on a
+  field table that has no instance on the base table's entity (no join), so
+  a ported view looks fine but loses columns until a bundle gets the field.
+- 2026-12-13 (oa_admin): Backdrop core's content listing is the view
+  `node_admin_content` at `admin/content/node` (default tab of
+  `admin/content`); replace it with a page display at the same path and
+  disable the core view (D7 OA replaced admin_views' System display).
+- 2026-12-13 (oa_home): A Page Manager page from a module enabled on a
+  running site has no route until the next menu rebuild in a *later*
+  request (CTools' export cache of the enabling request doesn't have it):
+  `state_set('menu_rebuild_needed', TRUE)` in hook_install().
+- 2026-12-13: Colorizer's `colorizer_load()` keeps a static cache; tests must
+  `backdrop_static_reset('colorizer_load')` after posting the colors form.
+  Views exposed filters with `remember` keep values in the session between
+  test requests: pass them empty explicitly.
