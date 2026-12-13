@@ -77,12 +77,23 @@ class OaThemesTestCase extends BackdropWebTestCase {
         $this->assertResponse(200, "The $label returns 200 ($who).");
         $this->assertRaw('themes/oa_basetheme/assets/css/oa_basetheme.style.css', "The $label loads the base theme CSS ($who).");
         $this->assertRaw('themes/oa_theme/assets/css/oa_theme.style.css', "The $label loads the subtheme CSS ($who).");
-        $this->assertRaw('themes/oa_basetheme/assets/vendor/bootstrap/bootstrap.min.js', "The $label loads Bootstrap JS ($who).");
+        // Bootstrap's JS comes from bootstrap_library when it is enabled (the
+        // openatrium profile enables it), else from the theme.
+        $bootstrap_js = module_exists('bootstrap_library') ? 'bootstrap_library/libraries/bootstrap/js/bootstrap.min.js' : 'themes/oa_basetheme/assets/vendor/bootstrap/bootstrap.min.js';
+        $this->assertRaw($bootstrap_js, "The $label loads Bootstrap JS ($who).");
         $this->assertRaw('themes/oa_theme/js/oa_theme.script.js', "The $label loads the subtheme JS ($who).");
         $this->assertTrue($this->xpath('//header//div[@id="navigation" and contains(@class, "oa-header-navbar")]'), "The $label has the OA navbar ($who).");
-        // Without the colorizer module the theme applies its default scheme
-        // (Atrium green toolbar).
-        $this->assertRaw('#4DAD4A', "The $label has the default color scheme ($who).");
+        // The default scheme (Atrium green toolbar): from the colorizer
+        // module's generated stylesheet, or inline from the theme without it.
+        if (module_exists('colorizer')) {
+          $found = preg_match('@https?://[^/]+(/[^"\')]*/colorizer/[^"\')?]+\.css)@', $this->backdropGetContent(), $match);
+          $this->assertTrue($found, "The $label loads the colorizer stylesheet ($who).");
+          $file = $found ? BACKDROP_ROOT . $match[1] : '';
+          $this->assertTrue($file && file_exists($file) && stripos(file_get_contents($file), '#4DAD4A') !== FALSE, "The $label has the default color scheme ($who).");
+        }
+        else {
+          $this->assertRaw('#4DAD4A', "The $label has the default color scheme ($who).");
+        }
         $this->assertNoRaw('@toolbartext', "No unreplaced colorizer placeholders ($who).");
         if ($logged_in) {
           $this->backdropLogout();

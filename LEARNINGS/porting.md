@@ -185,6 +185,19 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: Backdrop's equivalent of D7's `hook_page_build()` page override is the menu route handler (`system.core:menu_route_handler`, set to `layout_route_handler` by Layout). Panels Everywhere installs its own handler that falls back to Layout's; to hand Layout content you already built, swap the router item's page callback and `menu_set_item(NULL, $item)` (Layout's main-content block calls the page callback itself). See modules/contrib/panels_everywhere/PORTING.md.
 - 2026-12-13: Backdrop's standard profile front page `home` is a Layout page (`layout_page_callback`), not D7's `node` listing; tests that check the front page need `site_frontpage` = `node`. The default theme is Basis, not Bartik.
 - 2026-12-13: `module_exists('block')` is TRUE on Backdrop (Custom blocks) but there's no `{block}` table; CTools' block pane queried it (fixed in backdrop-panopoly PR 68).
+- 2026-12-13: Field instances installed from config JSON don't fire
+  `hook_field_create_instance()`; modules relying on it (OG roles,
+  og_user_node) need an explicit call in hook_install (oa_core does
+  `og_field_create_instance()`).
+- 2026-12-13: The vendored paragraphs module queries the DB in
+  `hook_requirements('install')`, which fatals during profile install; it is
+  not in the openatrium profile until oa_related (P3) deals with it.
+- 2026-12-13: scripts/test-site.sh routes a class to site A only if the
+  class's own file contains `profile = 'openatrium'`; a shared base class
+  isn't enough.
+- 2026-12-13: Profiles enabling node access modules (og_access) need
+  `node_access_rebuild()` at the end of install, or private group content is
+  visible to everyone.
 - 2026-12-13: Vendored backdrop-contrib test suites are often stale against
   their own Backdrop port. Usual causes: content types created in tests have
   comments disabled/closed (`settings` comment_enabled / comment_default) and

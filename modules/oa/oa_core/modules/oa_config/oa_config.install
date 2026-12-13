@@ -1,0 +1,96 @@
+<?php
+
+/**
+ * @file
+ * Provides update and install hooks for oa_config.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_config_install() {
+  $core = config('system.core');
+  $private_path = $core->get('file_private_path');
+  if (!$private_path) {
+    $private_path = $core->get('file_public_path');
+    $private_path = ($private_path ? $private_path : conf_path() . '/files') . '/private';
+    $core->set('file_private_path', $private_path);
+  }
+  if (!empty($private_path) && !is_dir($private_path)) {
+    mkdir($private_path, 0775, TRUE);
+  }
+  // Drupal 7 strongarm: file_default_scheme.
+  if (is_dir($private_path) && is_writable($private_path)) {
+    $core->set('file_default_scheme', 'private');
+  }
+  $core->save();
+
+  oa_config_ensure_default_group_rids();
+  oa_config_apply_settings();
+}
+
+/**
+ * Applies the Drupal 7 strongarm settings (legacy/oa_config.strongarm.inc).
+ *
+ * Variables for modules that Backdrop doesn't have (advagg, apps, features,
+ * pathauto's reduce_ascii, preprocess_css, select2's library delay,
+ * file_entity's upload wizard) are left out; see PORTING.md.
+ */
+function oa_config_apply_settings() {
+  // Group context: Open Atrium's URL provider, then node, then the session.
+  $weights = array(
+    'oa_core_url' => -10,
+    'node' => -9,
+    'sessions' => -8,
+    'user-edit' => -7,
+    'user-view' => -6,
+    'url' => -5,
+    'comment' => -4,
+  );
+  config_set('og_context.settings', 'og_context_providers_weight_group_context', $weights);
+  og_context_negotiation_set(array_intersect_key($weights, array_flip(array('oa_core_url', 'node', 'sessions'))));
+
+  // Bootstrap's JS on every page and theme, minimized, no CSS (the themes
+  // ship Bootstrap's CSS).
+  $bootstrap = config('bootstrap_library.settings');
+  $bootstrap->set('visibility', array('visibility' => 0, 'pages' => ''));
+  $bootstrap->set('theme', array('visibility' => 0, 'themes' => array()));
+  $bootstrap->set('minimized', array('options' => 1));
+  $bootstrap->set('files', array('types' => array('js' => 'js', 'css' => 0)));
+  $bootstrap->save();
+
+  // Chosen on multiple selects only, always.
+  $chosen = config('chosen.settings');
+  $chosen->set('jquery_selector', 'select[multiple="multiple"]');
+  $chosen->set('minimum_single', 0);
+  $chosen->set('minimum_multiple', 0);
+  $chosen->save();
+
+  // Drupal 7 Open Atrium only used the Select2 library through
+  // select2widget; the Backdrop select2 module would also take over every
+  // select and autocomplete field.
+  $select2 = config('select2.settings');
+  $select2->set('use_for_all_select_elements', FALSE);
+  $select2->set('use_for_all_select_elements_for_admin_pages', FALSE);
+  $select2->set('use_for_ac_elements', FALSE);
+  $select2->save();
+
+  config_set('panopoly_core.settings', 'breadcrumb_title', 0);
+}
+
+function oa_config_ensure_default_group_rids() {
+  foreach (array('oa_space', 'oa_group') as $bundle) {
+    if ($roles = og_roles('node', $bundle)) {
+      if ($rid = array_search(OG_ADMINISTRATOR_ROLE, $roles)) {
+        config_set('og.settings', 'og_group_manager_default_rids_node_' . $bundle, array($rid => $rid));
+      }
+    }
+  }
+}
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function oa_config_update_last_removed() {
+  return 7201;
+}

@@ -1,0 +1,35 @@
+{
+    "_config_name": "field.field.oa_section_ref",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "oa_section_ref",
+    "locked": 0,
+    "module": "entityreference",
+    "settings": {
+        "handler": "base",
+        "handler_settings": {
+            "behaviors": {
+                "views-select-list": {
+                    "status": 1
+                }
+            },
+            "sort": {
+                "type": "none"
+            },
+            "target_bundles": {
+                "oa_section": "oa_section"
+            }
+        },
+        "target_type": "node"
+    },
+    "translatable": 0,
+    "type": "entityreference",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

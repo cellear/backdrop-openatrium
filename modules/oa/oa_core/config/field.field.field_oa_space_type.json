@@ -1,0 +1,27 @@
+{
+    "_config_name": "field.field.field_oa_space_type",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "field_oa_space_type",
+    "locked": 0,
+    "module": "taxonomy",
+    "settings": {
+        "allowed_values": [
+            {
+                "vocabulary": "space_type",
+                "parent": 0
+            }
+        ],
+        "options_list_callback": "oa_core_get_allowed_space_types"
+    },
+    "translatable": 0,
+    "type": "taxonomy_term_reference",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

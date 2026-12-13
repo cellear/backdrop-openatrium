@@ -1,0 +1,7 @@
+name = Section Session Context
+description = Prepopulate section references from session variable.
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.92.0-dev
+dependencies[] = oa_core

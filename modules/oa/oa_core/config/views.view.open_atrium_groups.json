@@ -1,0 +1,253 @@
+{
+    "_config_name": "views.view.open_atrium_groups",
+    "name": "open_atrium_groups",
+    "description": "Display Groups and Spaces",
+    "module": "oa_core",
+    "storage": 4,
+    "tag": "default",
+    "disabled": false,
+    "base_table": "node",
+    "human_name": "Open Atrium Groups",
+    "core": 0,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "use_ajax": true,
+                "use_more_always": false,
+                "access": {
+                    "type": "perm"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "load_more",
+                    "options": {
+                        "items_per_page": "10",
+                        "offset": "0",
+                        "id": "0",
+                        "quantity": "9"
+                    }
+                },
+                "style_plugin": "default",
+                "row_plugin": "fields",
+                "row_options": {
+                    "inline": {
+                        "title": "title",
+                        "ops": "ops"
+                    }
+                },
+                "relationships": {
+                    "flag_content_rel": {
+                        "id": "flag_content_rel",
+                        "table": "node",
+                        "field": "flag_content_rel",
+                        "required": 0,
+                        "flag": "favorite_space"
+                    },
+                    "flag_content_rel_1": {
+                        "id": "flag_content_rel_1",
+                        "table": "node",
+                        "field": "flag_content_rel",
+                        "label": "archived",
+                        "required": 0,
+                        "flag": "trash",
+                        "user_scope": "any"
+                    }
+                },
+                "fields": {
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "label": "",
+                        "alter": {
+                            "word_boundary": false,
+                            "ellipsis": false
+                        }
+                    },
+                    "ops": {
+                        "id": "ops",
+                        "table": "flagging",
+                        "field": "ops",
+                        "relationship": "flag_content_rel",
+                        "ui_name": "Favorite",
+                        "label": "",
+                        "element_label_colon": false
+                    }
+                },
+                "sorts": {
+                    "created": {
+                        "id": "created",
+                        "table": "node",
+                        "field": "created",
+                        "order": "DESC",
+                        "exposed": true,
+                        "expose": {
+                            "label": "Post date"
+                        }
+                    },
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "exposed": true,
+                        "expose": {
+                            "label": "Title"
+                        }
+                    }
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "node",
+                        "field": "status",
+                        "value": 1,
+                        "group": 1,
+                        "expose": {
+                            "operator": false
+                        }
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "value": {
+                            "oa_group": "oa_group",
+                            "oa_space": "oa_space"
+                        },
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "type_op",
+                            "label": "Type",
+                            "operator": "type_op",
+                            "identifier": "type",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            },
+                            "reduce": true
+                        }
+                    },
+                    "type_1": {
+                        "id": "type_1",
+                        "table": "node",
+                        "field": "type",
+                        "value": {
+                            "oa_group": "oa_group",
+                            "oa_space": "oa_space"
+                        }
+                    },
+                    "oa_parent_space_target_id": {
+                        "id": "oa_parent_space_target_id",
+                        "table": "og_membership",
+                        "field": "oa_parent_space_target_id",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "oa_parent_space_target_id_op",
+                            "label": "Parents",
+                            "operator": "oa_parent_space_target_id_op",
+                            "identifier": "oa_parent_space_target_id",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "flagged": {
+                        "id": "flagged",
+                        "table": "flagging",
+                        "field": "flagged",
+                        "relationship": "flag_content_rel",
+                        "value": "All",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "",
+                            "label": "Favorited",
+                            "operator": "flagged_op",
+                            "identifier": "flagged",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "flagged_1": {
+                        "id": "flagged_1",
+                        "table": "flagging",
+                        "field": "flagged",
+                        "relationship": "flag_content_rel_1",
+                        "value": "0",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "",
+                            "label": "Include archived content",
+                            "operator": "flagged_1_op",
+                            "identifier": "flagged_1",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "panel_pane_all": {
+            "display_title": "All spaces and groups",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "pane_title": "Spaces & Groups",
+                "pane_category": {
+                    "name": "Open Atrium",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": "use_pager",
+                    "items_per_page": "items_per_page",
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": "title_override",
+                    "exposed_form": "exposed_form",
+                    "exposed_form_configure": 0,
+                    "fields_override": "fields_override"
+                },
+                "exposed_form_overrides": {
+                    "filters": {
+                        "type": "",
+                        "oa_parent_space_target_id": "",
+                        "flagged": "",
+                        "flagged_1": ""
+                    },
+                    "sorts": {
+                        "created": "",
+                        "title": ""
+                    }
+                }
+            }
+        }
+    }
+}

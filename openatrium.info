@@ -111,4 +111,53 @@ dependencies[] = og_access
 dependencies[] = og_subgroups
 dependencies[] = flag
 
-; Open Atrium modules (modules/oa/) are added here as they are ported.
+dependencies[] = og_register
+
+; Open Atrium: contrib ported in P1 (modules/contrib/), in dependency order.
+dependencies[] = entity_compat
+dependencies[] = message
+dependencies[] = message_notify
+dependencies[] = message_subscribe
+dependencies[] = message_subscribe_email
+dependencies[] = message_digest
+dependencies[] = mailsystem
+dependencies[] = mimemail
+dependencies[] = htmlmail
+dependencies[] = og_menu_single
+dependencies[] = og_session_context
+dependencies[] = og_variables
+dependencies[] = og_vocab
+dependencies[] = panels_everywhere
+dependencies[] = panels_customerror
+dependencies[] = fasttoggle
+dependencies[] = fasttoggle_node
+dependencies[] = fasttoggle_comment
+dependencies[] = multiform
+dependencies[] = reference_option_limit
+dependencies[] = select2
+dependencies[] = select2widget
+dependencies[] = trash_flag
+dependencies[] = colorbox
+dependencies[] = media_colorbox
+dependencies[] = date_facets
+dependencies[] = fullcalendar
+dependencies[] = fullcalendar_create
+dependencies[] = dhtml_menu
+dependencies[] = colorizer
+dependencies[] = colors
+dependencies[] = conditional_styles
+dependencies[] = bootstrap_library
+
+; Open Atrium: other contrib oa_core needs.
+dependencies[] = chosen
+dependencies[] = views_load_more
+dependencies[] = entity_token
+
+; Open Atrium modules (modules/oa/), added as they are ported. oa_core comes
+; first: in Drupal 7 it and oa_sections/oa_teams/oa_buttons/oa_section_context
+; depended on each other; on Backdrop only the submodules depend on oa_core.
+dependencies[] = oa_core
+dependencies[] = oa_config
+dependencies[] = oa_variables
+dependencies[] = oa_update
+dependencies[] = oa_section_context

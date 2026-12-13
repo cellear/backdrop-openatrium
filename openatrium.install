@@ -13,15 +13,34 @@
  * @see system_install()
  */
 function openatrium_install() {
-  // Use Bartik as the front-end theme (Drupal 7 Panopoly used the contrib
-  // Responsive Bartik) and Seven for administration. The "Choose a theme"
-  // install task from panopoly_theme can change the front-end theme.
-  $default_theme = 'bartik';
+  // Drupal 7 _openatrium_set_up_theme(): Open Atrium's own theme (oa_theme,
+  // a subtheme of oa_basetheme, D7 oa_radix) is the front-end theme; Seven
+  // for administration. The "Choose a theme" install task from
+  // panopoly_theme defaults to it too (openatrium.profile).
+  $default_theme = 'oa_theme';
+  theme_enable(array('oa_basetheme', $default_theme, 'seven'));
   config_set('system.core', 'theme_default', $default_theme);
   config_set('system.core', 'admin_theme', 'seven');
   config_set('system.core', 'node_admin_theme', TRUE);
-  theme_enable(array($default_theme, 'seven'));
-  theme_disable(array('stark'));
+  theme_disable(array('stark', 'bartik'));
+
+  // Colorizer: the OA themes' color template and schemes. Drupal 7 set these
+  // in oa_appearance's hook_install() (that app is P3; it sets them only if
+  // they are empty).
+  colorizer_set_setting('incfile', 'colorizer.inc');
+  colorizer_set_setting('cssfile', 'assets/css/colorizer.css');
+
+  // Panels Everywhere: Open Atrium renders every front-end page in the site
+  // template (oa_site_layout provides it), but not admin pages, and one
+  // template for all themes. The head title has no site name or slogan
+  // (oa_site_layout sets it).
+  $pe = config('panels_everywhere.settings');
+  $pe->set('site_template_enabled', TRUE);
+  $pe->set('site_template_enabled_admin', FALSE);
+  $pe->set('site_template_per_theme', FALSE);
+  $pe->set('head_title_include_name', FALSE);
+  $pe->set('head_title_include_slogan', FALSE);
+  $pe->save();
 
   // Set home page to "node".
   config_set('system.core', 'site_frontpage', 'node');
@@ -40,6 +59,10 @@ function openatrium_install() {
     $menu['description'] = 'The <em>Main</em> menu is used on many sites to show the major sections of the site, often in a top navigation bar.';
     menu_save($menu);
   }
+
+  // Drupal 7 ran node_access_rebuild() as an install task: OG access and
+  // oa_core define node grants, and the default "all" grant must go.
+  node_access_rebuild();
 
   // Enable default permissions for system roles.
   user_role_grant_permissions(BACKDROP_ANONYMOUS_ROLE, array('access content'));

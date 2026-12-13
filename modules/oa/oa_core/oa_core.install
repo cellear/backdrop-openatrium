@@ -1,0 +1,107 @@
+<?php
+
+/**
+ * @file
+ * Provides update and install hooks to oa_core.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_core_install() {
+  // Node types, fields, vocabularies and views come from config/. Make sure
+  // the caches know about them before anything below uses them.
+  node_type_cache_reset();
+  field_info_cache_clear();
+  backdrop_static_reset('taxonomy_vocabulary_get_names');
+
+  // OG creates the default group roles and the user's group audience field
+  // (og_user_node) in hook_field_create_instance(), which Backdrop doesn't
+  // invoke for field instances installed from config.
+  foreach (array(OA_SPACE_TYPE, OA_GROUP_TYPE) as $bundle) {
+    if ($instance = field_info_instance('node', OG_GROUP_FIELD, $bundle)) {
+      og_field_create_instance($instance);
+    }
+  }
+
+  oa_core_create_default_terms();
+
+  // Drupal 7 disabled comments on Groups and Spaces with variables; on
+  // Backdrop that is node type config (config/node.type.*.json).
+
+  // Drupal 7 strongarm (oa_core.strongarm.inc), mapped to Backdrop settings.
+  // Node type options, menu options and field bundle settings are in
+  // config/; language_content_type_oa_group is the Backdrop default.
+  config_set('og.settings', 'og_use_queue', TRUE);
+  $path_config = config('path.settings');
+  $path_config->set('node_oa_group_pattern', 'group/[node:title]');
+  $path_config->set('node_oa_space_pattern', '[node:title]');
+  // D7: pathauto_node_pattern. The [node:group-or-section-alias] token comes
+  // from oa_core_tokens().
+  $path_config->set('node_pattern', '[node:group-or-section-alias]/[node:title]');
+  $path_config->save();
+  if (module_exists('mimemail')) {
+    $mimemail = config('mimemail.settings');
+    $mimemail->set('mimemail_format', 'full_html');
+    $mimemail->set('mimemail_linkonly', 0);
+    $mimemail->set('mimemail_sitestyle', 0);
+    $mimemail->set('mimemail_textonly', 0);
+    $mimemail->save();
+  }
+
+  // Panelizer settings for spaces, sections and groups (Drupal 7 oa_layouts
+  // and oa_sections strongarm). The Panelizer port keeps them in variables.
+  oa_core_set_panelizer_variables();
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function oa_core_uninstall() {
+  require_once BACKDROP_ROOT . '/' . backdrop_get_path('module', 'oa_core') . '/legacy/oa_layouts.panelizer_strongarm.inc';
+  foreach (array_keys(oa_core_legacy_panelizer_strongarm()) as $name) {
+    variable_del($name);
+  }
+  variable_del('panelizer_node:oa_section_default');
+}
+
+/**
+ * Sets the Panelizer variables for spaces, sections and groups.
+ */
+function oa_core_set_panelizer_variables() {
+  require_once BACKDROP_ROOT . '/' . backdrop_get_path('module', 'oa_core') . '/legacy/oa_layouts.panelizer_strongarm.inc';
+  foreach (oa_core_legacy_panelizer_strongarm() as $name => $export) {
+    variable_set($name, $export->value);
+  }
+  // From Drupal 7 oa_sections.strongarm.inc.
+  variable_set('panelizer_node:oa_section_default', variable_get('panelizer_node:oa_space_default'));
+}
+
+/**
+ * Create the default Space and Section taxonomy terms
+ */
+function oa_core_create_default_terms() {
+  $params = array(
+    'description' => 'This is the default space layout with the Recent Activity stream in the main region.',
+    'node_options' => array(),
+    'layout' => 'node:oa_space:default',
+  );
+  oa_core_create_term('space_type', 'Default', $params);
+
+  $params = array(
+    'description' => 'This is the default section layout with the Recent Activity stream in the main region.',
+    'node_options' => array(),
+    'layout' => 'node:oa_section:default',
+  );
+  oa_core_create_term('section_type', 'Default', $params);
+}
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * Drupal 7 updates 7001-7236 were for sites upgrading between Open Atrium
+ * 7.x-2.x releases and are not carried over (see legacy/ and PORTING.md).
+ */
+function oa_core_update_last_removed() {
+  return 7236;
+}

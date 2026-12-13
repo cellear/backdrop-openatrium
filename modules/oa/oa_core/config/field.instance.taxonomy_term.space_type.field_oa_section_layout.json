@@ -1,0 +1,40 @@
+{
+    "_config_name": "field.instance.taxonomy_term.space_type.field_oa_section_layout",
+    "bundle": "space_type",
+    "default_value": null,
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "list",
+            "settings": [],
+            "type": "list_default",
+            "weight": 0
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "taxonomy_term",
+    "field_name": "field_oa_section_layout",
+    "label": "Space Layout",
+    "required": 1,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "options",
+        "settings": {
+            "apply_chosen": 0,
+            "use_select2": false
+        },
+        "type": "options_select",
+        "weight": 32
+    },
+    "default_value_function": null
+}

@@ -1,0 +1,8 @@
+{
+    "_config_name": "oa_core.settings",
+    "oa_core_group_reference_default_current": true,
+    "oa_use_ajax": false,
+    "oa_default_path_alias": "content",
+    "file_entity_default_allowed_extensions": "jpg jpeg gif png txt doc docx xls xlsx pdf ppt pptx pps ppsx odt ods odp mp3 mov mp4 m4a m4v mpeg avi ogg oga ogv weba webp webm zip tgz gz key dotx",
+    "login_destination_preserve_destination": true
+}

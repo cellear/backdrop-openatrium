@@ -1,0 +1,52 @@
+{
+    "_config_name": "field.instance.node.oa_group.body",
+    "bundle": "oa_group",
+    "default_value": null,
+    "deleted": 0,
+    "description": "Provide a description of this group",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 1
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "hidden",
+            "module": "text",
+            "settings": {
+                "trim_length": 600
+            },
+            "type": "text_summary_or_trimmed",
+            "weight": 1
+        }
+    },
+    "entity_type": "node",
+    "field_name": "body",
+    "label": "Description",
+    "required": 0,
+    "settings": {
+        "display_summary": 1,
+        "text_processing": 1,
+        "user_register_form": false,
+        "allowed_formats": []
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "rows": 20,
+            "summary_rows": 5
+        },
+        "type": "text_textarea_with_summary",
+        "weight": 1
+    },
+    "default_value_function": null
+}

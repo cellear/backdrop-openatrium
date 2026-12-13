@@ -1,0 +1,15 @@
+{
+    "_config_name": "image.style.oa_small_thumbnail",
+    "label": "oa_small_thumbnail",
+    "name": "oa_small_thumbnail",
+    "effects": [
+        {
+            "name": "image_scale_and_crop",
+            "data": {
+                "width": 30,
+                "height": 30
+            },
+            "weight": 1
+        }
+    ]
+}

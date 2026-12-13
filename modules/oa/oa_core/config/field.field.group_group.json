@@ -1,0 +1,25 @@
+{
+    "_config_name": "field.field.group_group",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "group_group",
+    "locked": 0,
+    "module": "list",
+    "settings": {
+        "allowed_values": [
+            "Not a group",
+            "Group"
+        ],
+        "allowed_values_function": ""
+    },
+    "translatable": 0,
+    "type": "list_boolean",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

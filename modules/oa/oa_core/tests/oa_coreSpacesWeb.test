@@ -1,0 +1,88 @@
+<?php
+
+/**
+ * @file
+ * Backdrop port: spaces, the part of the acceptance features (spaces.feature)
+ * that oa_core makes reachable.
+ */
+
+require_once __DIR__ . '/oa_coreBase.test';
+
+/**
+ * Tests creating spaces with the node form.
+ */
+class oa_coreSpacesWeb extends oa_coreBaseWebTest {
+  // Also set in the base class; repeated so scripts/test-site.sh runs this
+  // class on the openatrium test site.
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Spaces',
+      'description' => 'Create public and private spaces with the form; the creator becomes the space manager.',
+      'group' => 'OA',
+    );
+  }
+
+  function testCreateSpaces() {
+    $admin = $this->backdropCreateUser(array('create oa_space content', 'edit own oa_space content', 'access content'));
+    $this->backdropLogin($admin);
+
+    // With one Space Blueprint, node/add/oa-space goes straight to its form.
+    $this->backdropGet('node/add/oa-space');
+    $terms = taxonomy_term_load_multiple_by_name('Default', 'space_type');
+    $term = reset($terms);
+    $this->assertUrl('node/add/oa-space/' . $term->tid, array(), 'The only blueprint opens its space form.');
+    $this->assertFieldByName('title', '', 'Space form shown.');
+
+    $edit = array(
+      'title' => 'Acme Project',
+      'group_access[und]' => 0,
+    );
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $this->assertText('Space Acme Project has been created.');
+    $space = $this->backdropGetNodeByTitle('Acme Project');
+    $this->assertEqual($space->type, 'oa_space');
+    $this->assertTrue(og_is_group('node', $space), 'The space is a group.');
+    $this->assertTrue(og_is_member('node', $space->nid, 'user', $admin), 'The creator is a member.');
+    $roles = og_get_user_roles('node', $space->nid, $admin->uid, FALSE);
+    $this->assertTrue(in_array(OG_ADMINISTRATOR_ROLE, $roles), 'The creator is a space administrator.');
+    $this->assertEqual($space->field_oa_space_type[LANGUAGE_NONE][0]['tid'], $term->tid, 'The space has the Default blueprint.');
+    $this->assertText('You are the group manager', 'Group manager message shown on the space.');
+
+    // A private space.
+    $this->backdropGet('node/add/oa-space/' . $term->tid);
+    $edit = array(
+      'title' => 'Secret Project',
+      'group_access[und]' => 1,
+    );
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $this->assertText('Space Secret Project has been created.');
+    $secret = $this->backdropGetNodeByTitle('Secret Project');
+    $this->assertFalse($this->oaSpaceIsPublic($secret), 'The space is private.');
+
+    // A user who is not a member can't see the private space, but can see
+    // the public one.
+    $other = $this->backdropCreateUser(array('access content'));
+    $this->backdropLogin($other);
+    $this->backdropGet('node/' . $secret->nid);
+    $this->assertResponse(403, 'Non-member gets 403 on a private space.');
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertResponse(200, 'Non-member can view a public space.');
+  }
+
+  /**
+   * oa_core helpers used by every other module.
+   */
+  function testSpaceHelpers() {
+    extract($this->createOaSpaceAndUsers());
+    $this->assertTrue(in_array($space->nid, oa_core_get_groups_by_user($space_member, 'node')), 'oa_core_get_groups_by_user() lists the member\'s space.');
+    $this->assertTrue(isset(oa_core_get_users_for_space($space->nid)[$space_member->uid]), 'oa_core_get_users_for_space() lists the member.');
+    $this->assertTrue(oa_core_get_public_spaces() && in_array($space->nid, oa_core_get_public_spaces()), 'The space is public.');
+
+    // Space context from the URL of a space page.
+    $this->backdropLogin($space_member);
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertResponse(200);
+  }
+}
