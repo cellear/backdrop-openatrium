@@ -406,3 +406,13 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   Backdrop cache classes have no D7 `clear()`.
 - 2026-12-13: Backdrop's `user_save($account)` takes no `$edit` array; D7
   `user_save($account, array('status' => 0))` silently does nothing.
+- 2026-12-13 (oa_discussion): CTools' comment form / comment wrapper panes
+  passed a stdClass comment; Backdrop's comment form needs a `Comment`
+  entity (fixed in backdrop-panopoly PR 71). Panelizer pages with "New
+  Reply" forms depend on it.
+- 2026-12-13 (oa_discussion): D7 Open Atrium apps got OG permissions
+  ("og permissions" in `*.app.inc`) from the Apps module on enable, and
+  site comment permissions from oa_worktracker's defaultconfig. Neither
+  exists on Backdrop: grant them in the app's hook_install().
+  oa_adminrole only reacts to `hook_node_info()` types, so config-installed
+  types need `oa_adminrole_update_permissions()`/`_og_permissions()` too.
