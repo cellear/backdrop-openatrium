@@ -15,7 +15,7 @@ added to `openatrium.info`. Details: `modules/oa/oa_media/PORTING.md`.
   in `hook_install()`; the media_default view override edits media's config.
 - media_bulk_upload/plupload/multiform dependencies dropped (bulk upload not
   ported); oa_core added as a dependency.
-- New `OaMediaWebTestCase` 81/0. All modules/oa test classes re-run: see PR.
+- New `OaMediaWebTestCase` 81/0. All 22 modules/oa test classes: 0 fails. Exceptions only in oa_usersWebTest (4), OpenAtriumAccessTestCase (6), OpenAtriumAccessAllTestCase (2): the oa_recent_activity warning below, same counts on main.
 
 ## For other P3 tasks
 
