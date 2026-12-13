@@ -1,0 +1,96 @@
+/**
+ * @file
+ * Backdrop-specific fixes for Open Atrium Basetheme.
+ *
+ * Plain CSS (not built from Sass): adapts the D7 styling to Backdrop's markup
+ * (layouts, header block, page components).
+ */
+
+/* Header block: the OA navbar (D7 page.tpl.php header) inside Backdrop's
+   layout header region. */
+.l-header .block-system-header .oa-header-navbar {
+  margin-bottom: 0;
+  border-radius: 0;
+  min-height: 50px;
+}
+.l-header .oa-header-navbar .navbar-inner {
+  padding: 0 15px;
+}
+.l-header .oa-header-navbar #logo {
+  color: inherit;
+  display: flex;
+  align-items: center;
+  min-height: 50px;
+  text-decoration: none;
+}
+.l-header .oa-header-navbar #logo img {
+  max-height: 40px;
+  width: auto;
+}
+.l-header .oa-header-navbar #site-name {
+  font-size: 18px;
+  color: inherit;
+}
+.l-header .oa-header-navbar .header-menu ul.links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.l-header .oa-header-navbar .header-menu ul.links li {
+  display: inline-block;
+  line-height: 50px;
+  margin-left: 1em;
+}
+.l-header .oa-header-navbar .header-menu a,
+.l-header .oa-header-navbar .main-menu .navbar-nav > li > a {
+  color: inherit;
+}
+.l-header .header-site-slogan {
+  padding: 0.5em 15px;
+}
+
+/* Header region blocks after the header block (main menu, search). */
+.l-header .block-panopoly-search-search-box,
+.l-header .block-system-main-menu {
+  padding: 8px 0;
+}
+.l-header .block-panopoly-search-search-box .form-item,
+.l-header .block-panopoly-search-search-box .form-actions {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0;
+}
+.l-header .block-panopoly-search-search-box .form-item label {
+  margin-right: 0.5em;
+}
+
+/* Backdrop layout wrappers. */
+.l-header-inner,
+.l-wrapper-inner,
+.l-footer-inner {
+  padding-left: 0;
+  padding-right: 0;
+}
+.l-wrapper {
+  padding-top: 20px;
+  padding-bottom: 20px;
+}
+.l-footer {
+  padding: 20px 0;
+}
+
+/* Backdrop's primary tabs (theme_menu_local_tasks renders nav-tabs). */
+nav.tabs {
+  margin-bottom: 20px;
+}
+
+/* Backdrop's admin bar: undo Bootstrap's list margins inside it. */
+#admin-bar ul {
+  margin-bottom: 0;
+}
+/* The admin bar's error badge link has Bootstrap's .alert class. */
+#admin-bar .alert {
+  margin-bottom: 0;
+  border: 0;
+  border-radius: 0;
+}

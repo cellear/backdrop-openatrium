@@ -1,0 +1,6 @@
+name = Open Atrium themes tests
+description = SimpleTests for the oa_basetheme and oa_theme themes (Backdrop's test discovery only scans module directories).
+type = module
+backdrop = 1.x
+package = Testing
+hidden = TRUE

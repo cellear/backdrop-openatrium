@@ -1,0 +1,5 @@
+[OaThemesTestCase]
+name = Open Atrium themes
+description = oa_basetheme and oa_theme enable on the openatrium profile, render pages without errors, and register their Panels plugin directories.
+group = Open Atrium
+file = tests/oa_themes.test
