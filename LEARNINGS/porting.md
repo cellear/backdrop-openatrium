@@ -337,10 +337,6 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   `[user:field_user_display_name]`, so users without a display name have an
   empty `{realname}` row; anything matching on real names (recipient
   autocomplete) skips them, as in D7 OA.
-- 2026-12-13 (oa_wiki): Backdrop's `SelectQuery::$alterMetaData` is
-  protected; D7 `hook_query_TAG_alter()` code reading
-  `$query->alterMetaData[...]` fatals. Use `$query->getMetaData('...')`
-  (oa_sections' entityreference alter, hit by any form with oa_section_ref).
 - 2026-12-13 (oa_wiki): node types shipped as `config/node.type.*.json` fire
   neither `hook_node_type_insert()` nor `hook_node_info()`, so D7 code that
   reacts to new types that way (oa_adminrole's member "own" OG permissions)
