@@ -167,18 +167,25 @@ function oa_site_layout_panels_pre_render($display, $renderer) {
  * header would be empty and the site would have no login link or menus, so
  * the missing mini panel is replaced by the "Site header" pane, which renders
  * Backdrop's header block (logo, site name, user menu, main menu) through the
- * theme's header template.
+ * theme's header template. Primary tabs are shown on all pages for the same
+ * reason (see below).
  */
 function oa_site_layout_default_page_manager_handlers_alter(&$handlers) {
-  if (!module_exists('panels_mini')) {
-    return;
-  }
   foreach ($handlers as $handler) {
     if (!isset($handler->task) || $handler->task != 'site_template' || empty($handler->conf['display']->content)) {
       continue;
     }
     foreach ($handler->conf['display']->content as $pane) {
-      if ($pane->type == 'panels_mini' && strpos($pane->subtype, 'oa_toolbar') === 0 && !panels_mini_load($pane->subtype)) {
+      // Primary tabs (View, Edit, a user's Dashboard/Activity...) show only on
+      // admin* paths in the D7 layouts: elsewhere oa_contextual_tabs (an
+      // app, not ported yet) shows them. Until it is, show them everywhere.
+      if ($pane->type == 'pane_oa_tabs' && !module_exists('oa_contextual_tabs') && !empty($pane->access['plugins'])) {
+        $plugins = $pane->access['plugins'];
+        if (count($plugins) == 1 && $plugins[0]['name'] == 'path_visibility' && trim($plugins[0]['settings']['paths']) == 'admin*') {
+          $pane->access = array();
+        }
+      }
+      if ($pane->type == 'panels_mini' && module_exists('panels_mini') && strpos($pane->subtype, 'oa_toolbar') === 0 && !panels_mini_load($pane->subtype)) {
         $pane->type = 'pane_oa_site_header';
         $pane->subtype = 'pane_oa_site_header';
       }

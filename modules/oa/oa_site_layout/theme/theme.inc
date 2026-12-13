@@ -28,7 +28,10 @@ function template_preprocess_pane_oa_tabs(&$vars) {
  * Implements hook_preprocess_PANE().
  */
 function template_preprocess_pane_oa_action_links(&$variables) {
-  $links = menu_local_actions();
+  // Backdrop port: menu_local_actions() returns themed HTML; take the render
+  // array of the action links from menu_local_tasks() instead.
+  $tasks = menu_local_tasks();
+  $links = isset($tasks['actions']['output']) ? $tasks['actions']['output'] : array();
 
   // Theme action links as buttons.
   if (!empty($links)) {

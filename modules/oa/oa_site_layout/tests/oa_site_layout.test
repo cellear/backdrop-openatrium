@@ -59,12 +59,13 @@ class OaSiteLayoutWebTestCase extends oa_coreBaseWebTest {
     $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//h1[@id="page-title" and text()="Chrome test page"]'), 'The page title is in the content header, without the site name.');
     $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-content")]//div[contains(@class, "pane-page-content")]'), 'The page content is in the content region.');
 
-    // Logged in. As in D7, the Modern variant shows primary tabs only on
-    // admin* paths (node tabs come from the oa_contextual_tabs app), and
-    // status messages in the content header.
+    // Logged in. The D7 Modern variant shows primary tabs only on admin*
+    // paths (node tabs come from the oa_contextual_tabs app); until that app
+    // is ported they show on every page. Status messages are in the content
+    // header.
     $this->backdropLogin($admin);
     $this->backdropGet('node/' . $node->nid);
-    $this->assertFalse($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//ul[contains(@class, "primary")]'), 'No primary tabs in the content header on node pages.');
+    $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//ul[contains(@class, "primary")]//a[contains(@href, "/node/' . $node->nid . '/edit")]'), 'Primary tabs (Edit) in the content header on node pages.');
     $this->assertTrue($this->xpath('//header//div[contains(@class, "pane-pane-oa-site-header")]'), 'Logged-in header shows the site header pane.');
     $this->backdropPost('node/' . $node->nid . '/edit', array('title' => 'Chrome test page 2'), t('Save'));
     $this->assertTrue($this->xpath('//div[contains(@class, "oa-layout-contentheader")]//div[contains(@class, "messages")]'), 'Status messages are in the content header.');
