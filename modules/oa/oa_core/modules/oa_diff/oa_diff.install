@@ -1,0 +1,16 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for oa_diff.
+ */
+
+/**
+ * Move oa_diff_limit from variables to config.
+ */
+function oa_diff_update_1000() {
+  $config = config('oa_diff.settings');
+  $config->set('oa_diff_limit', update_variable_get('oa_diff_limit', 4096));
+  $config->save();
+  update_variable_del('oa_diff_limit');
+}

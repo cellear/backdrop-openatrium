@@ -1,0 +1,65 @@
+<?php
+
+/**
+ * @file
+ * Provides hook implementations and functionality to oa_date.
+ */
+
+/**
+ * Implements hook_autoload_info().
+ */
+function oa_date_autoload_info() {
+  return array(
+    'oa_date_handler_field_date' => 'views/oa_date_handler_field_date.inc',
+  );
+}
+
+/**
+ * Implements hook_views_api().
+ */
+function oa_date_views_api() {
+  return array('api' => 3);
+}
+
+/**
+ * Saves the "Relative Date" (oa_date) date format to system.date config.
+ *
+ * Replaces D7's hook_date_format_types() and hook_date_formats(). Called at
+ * install; an existing pattern (changed by a site builder) is kept.
+ */
+function oa_date_save_format() {
+  $existing = system_date_format_load('oa_date');
+  system_date_format_save(array(
+    'name' => 'oa_date',
+    'label' => t('Relative Date'),
+    'pattern' => !empty($existing['pattern']) ? $existing['pattern'] : 'l, F j',
+    'module' => 'oa_date',
+  ));
+}
+
+/**
+ * Helper function to render the relative date.
+ */
+function oa_date_format_date($timestamp) {
+  static $dates;
+  if (!isset($dates)) {
+    $dates = array(
+      'today' => strtotime("today"),
+      'yesterday' => strtotime("yesterday"),
+      'year' => strtotime("first day of January")
+    );
+  }
+  if ($timestamp >= $dates['today']) {
+    return t("Today") . format_date($timestamp, 'custom', ', F j');
+  }
+  elseif ($timestamp >= $dates['yesterday']) {
+    return t("Yesterday") . format_date($timestamp, 'custom', ', F j');
+  }
+  elseif ($timestamp < $dates['year']) {
+    // only add year to dates from previous years
+    return format_date($timestamp, 'custom', 'l, F j Y');
+  }
+  else {
+    return format_date($timestamp, 'custom', 'l, F j');
+  }
+}
