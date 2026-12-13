@@ -9,6 +9,22 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   baseline's MariaDB container listens on 3306 (host network), so start the
   local mysqld with `mysqld_safe --port=3307` (socket clients are unaffected)
   and use `PORT_A=8090 PORT_B=8091 scripts/test-site.sh ...`.
+- 2026-12-13: Backdrop vocabularies are config with no numeric ID. D7 modules
+  that store or key by `vid` (og_vocab) should use the machine name; terms
+  carry it in `$term->vocabulary`, and `TaxonomyVocabulary` isn't an entity,
+  so use `hook_taxonomy_vocabulary_delete()`, not `hook_entity_delete()`.
+- 2026-12-13: Backdrop's taxonomy admin pages and forms check site-wide
+  permissions (`edit terms in X`, `administer taxonomy`) inside the page code,
+  so changing a menu item's access callback isn't enough for group admins.
+  og_vocab wraps the page callback and adds the permissions to
+  `backdrop_static('user_access')` for that request.
+- 2026-12-13: `og_context('node', $node)` doesn't set the context a later
+  `og_context()` returns: OG (D7 2.x and Backdrop) caches it per group ID.
+  In tests, set context with a `hook_og_context_negotiation_info()` provider
+  enabled by `og_context_negotiation_set()`.
+- 2026-12-13: Backdrop's test runner runs as user 1 in the test process (like
+  D7), so `og_user_access()`/`user_access()` calls made directly in a test
+  method pass for any permission unless you swap `$GLOBALS['user']`.
 - 2026-12-13: Backdrop's `_menu_parents_recurse()` ignores the `$indent`
   passed for deeper levels (always appends `· `); D7 code that passes its own
   indent and checks option titles needs a local copy (og_menu_single did).
