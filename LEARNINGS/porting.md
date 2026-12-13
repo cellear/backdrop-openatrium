@@ -280,3 +280,16 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13 (oa_teams): A form that keeps a node from a Panels context and
   `node_save()`s it may drop the node's og_group_ref (the team left its
   space). Reload with `node_load($nid, NULL, TRUE)` before saving.
+- 2026-12-13 (oa_site_layout): Backdrop's `menu_local_tabs()` and
+  `menu_local_actions()` return themed HTML, not render arrays. Code that
+  alters tabs/actions must start from `menu_local_tasks()` (`tabs`/`actions`
+  `['output']`).
+- 2026-12-13 (oa_widgets): `system_settings_form()` saves nothing without
+  `$form['#config']`; D7 settings forms ported to config need it.
+- 2026-12-13 (oa_widgets): spaces created in code need `group_group = 1`,
+  or og_access writes no grants and private spaces look public.
+- 2026-12-13 (command_buttons): entities a module creates on enable should be
+  created in `hook_modules_enabled()` for all existing types (config-installed
+  node types may not reach `hook_node_type_insert()`), and idempotently.
+- 2026-12-13 (command_buttons): core link instances need
+  `settings.attributes.configurable_class` or link.module warns on every form.
