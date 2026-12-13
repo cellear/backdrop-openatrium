@@ -16,6 +16,15 @@ class oa_discussion extends oa_coreBaseWebTest {
   // file sets the profile.
   protected $profile = 'openatrium';
 
+  protected function setUp() {
+    parent::setUp();
+    // Capture every mail, including message_notify's (Mime Mail) and
+    // oa_htmlmail's default HTMLMailSystem.
+    foreach (array_keys(config_get('system.mail')) as $key) {
+      config_set('system.mail', $key, 'oaTestingMailSystem');
+    }
+  }
+
   /**
    * Asserts the number of captured mails, if oa_notifications sends them.
    */
@@ -23,6 +32,7 @@ class oa_discussion extends oa_coreBaseWebTest {
     if (!module_exists('oa_notifications')) {
       return;
     }
+    backdrop_static_reset('states');
     $mails = state_get('test_email_collector', array());
     $this->assertEqual(count($mails), $count, $message . ' ' . count($mails));
   }

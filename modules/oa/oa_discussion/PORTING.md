@@ -63,17 +63,19 @@ this module is the unmodified D7 code. P3 task 1.
 On the discussion page: "Attachments" view pane `oa_comment_media` (oa_comment),
 `oa_users_submitted` is there; the "Related" pane (oa_related). On the
 discussion section page: the topic list is the `oa_comment_topics` view pane
-(oa_comment, P3 task 2). On the edit page: `node_form_oa_notifications`
-(oa_notifications, task 7). Missing panes render nothing.
+(oa_comment, P3 task 2). Missing panes render nothing.
 
 ## Tests
 
 - `oa_discussion` (ported D7 test): create discussions with and without a
-  section, reply, both bodies shown. The mail counts need oa_notifications
-  (task 7) and are checked only when it is enabled.
+  section, reply, both bodies shown, and the "created"/"replied" mail counts
+  (oa_notifications). setUp() points every `system.mail` key at the test
+  collector (oa_htmlmail and Mime Mail replace the default). 52/0.
 - `oa_discussionWeb` (new): discussion.feature's three scenarios as plain
   space members of a private space: start a discussion from the space context
   with "Publish" (message, body, "New Reply"; outsider gets 403), reply with
   "Save", section type term + layout. The topic-list assertion runs once
   oa_comment is enabled; until then it checks the section renders the
-  discussion layout.
+  discussion layout. 84/0.
+- OaMediaWebTestCase's "no field_oa_media instance yet" check now removes
+  the instances apps ship (this module's) first.

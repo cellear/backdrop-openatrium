@@ -3,12 +3,18 @@
 ## Outcome
 
 oa_discussion 7.x-2.41 ported to `modules/oa/oa_discussion/` and enabled by
-the openatrium profile (after oa_news). Notes: its PORTING.md.
+the openatrium profile. Notes: its PORTING.md.
 
-- `oa_discussion` (ported D7 test) and new `oa_discussionWeb`
-  (discussion.feature: post as a plain member from the space context with
-  "Publish", reply with "Save", Discussion Section type + layout) pass.
-- oa_core/oa_* classes on main stay green; `test-site.sh setup` installs.
+- `oa_discussion` (ported D7 test, incl. oa_notifications mail counts) 52/0
+  and new `oa_discussionWeb` (discussion.feature: post as a plain member
+  from the space context with "Publish", reply with "Save", Discussion
+  Section type + layout) 84/0.
+- All 25 modules/oa classes: 0 fails. Exceptions only in oa_usersWebTest
+  (4), OpenAtriumAccessTestCase (6), OpenAtriumAccessAllTestCase (2), same
+  counts on main (oa_recent_activity numeric filter warning).
+- `test-site.sh setup` installs the profile with oa_discussion.
+- OaMediaWebTestCase: its "no field_oa_media instance" check removes app
+  instances first (discussion posts have the field).
 
 ## Fixes outside the module
 
@@ -23,8 +29,6 @@ the openatrium profile (after oa_news). Notes: its PORTING.md.
 - oa_comment (task 2): discussion section topic list (`oa_comment_topics`
   pane) and the attachments pane. `oa_discussionWeb` asserts the topic in
   the section once oa_comment is enabled; told the comments thread.
-- oa_notifications (task 7): the D7 test's mail counts run once it is
-  enabled; told the notifications thread.
 - oa_related (task 13): "Related" pane; paragraphs dependency dropped here.
 
 ## For P4
