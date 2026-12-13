@@ -1,0 +1,81 @@
+{
+    "_config_name": "field.instance.message.oa_worktracker_task_update.field_oa_message_text",
+    "bundle": "oa_worktracker_task_update",
+    "default_value": null,
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 4
+        },
+        "message_notify_daily_digest": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "message_notify_email_body": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 6
+        },
+        "message_notify_email_subject": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 6
+        },
+        "message_notify_weekly_digest": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "oa_river_accordian": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 6
+        },
+        "oa_river_body": {
+            "label": "hidden",
+            "settings": [],
+            "type": "hidden",
+            "weight": 6
+        },
+        "oa_river_header": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 6
+        }
+    },
+    "entity_type": "message",
+    "field_name": "field_oa_message_text",
+    "label": "Custom Text",
+    "required": 0,
+    "settings": {
+        "linkit": {
+            "enable": 0,
+            "insert_plugin": ""
+        },
+        "text_processing": 1,
+        "user_register_form": false,
+        "allowed_formats": []
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "rows": 5
+        },
+        "type": "text_textarea",
+        "weight": 2
+    },
+    "default_value_function": null
+}

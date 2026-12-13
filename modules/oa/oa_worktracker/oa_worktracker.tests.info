@@ -1,0 +1,5 @@
+[oa_worktrackerWeb]
+name = Work Tracker
+description = Creating and assigning Tasks, the Tasks section list, settings and per-space values, task updates from comments.
+group = OA - Work Tracker
+file = tests/oa_worktrackerWeb.test

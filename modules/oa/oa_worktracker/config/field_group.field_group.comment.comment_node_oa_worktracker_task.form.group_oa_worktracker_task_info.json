@@ -1,0 +1,28 @@
+{
+    "_config_name": "field_group.field_group.comment.comment_node_oa_worktracker_task.form.group_oa_worktracker_task_info",
+    "identifier": "group_oa_worktracker_task_info|comment|comment_node_oa_worktracker_task|form",
+    "group_name": "group_oa_worktracker_task_info",
+    "entity_type": "comment",
+    "bundle": "comment_node_oa_worktracker_task",
+    "mode": "form",
+    "parent_name": "",
+    "label": "Task information",
+    "weight": "0",
+    "children": [
+        "field_oa_worktracker_assigned_to",
+        "field_oa_worktracker_priority",
+        "field_oa_worktracker_task_status",
+        "field_oa_worktracker_task_type",
+        "oa_section_ref"
+    ],
+    "format_type": "fieldset",
+    "format_settings": {
+        "label": "Task information",
+        "instance_settings": {
+            "required_fields": 1,
+            "classes": "group-oa-worktracker-task-info field-group-fieldset",
+            "description": ""
+        },
+        "formatter": "open"
+    }
+}

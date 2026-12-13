@@ -1,0 +1,38 @@
+name = Open Atrium Work Tracker
+description = Create Tasks in order to collaborate on work!
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.11.0-dev
+configure = admin/openatrium/worktracker
+stylesheets[all][] = oa_worktracker.css
+
+; Drupal 7 dependencies mapped to Backdrop: defaultconfig, features,
+; strongarm and variable are replaced by config/ and hook_install() (variable
+; by the og_variables shim); comment, file, node, text and views are core;
+; panopoly_users' Panelizer defaults come from oa_panopoly_users;
+; options_element is in core since Backdrop 1.12 (options module).
+dependencies[] = comment
+dependencies[] = comment_alter
+dependencies[] = ctools
+dependencies[] = entityreference
+dependencies[] = field_group
+dependencies[] = file
+dependencies[] = media
+dependencies[] = options
+dependencies[] = message
+dependencies[] = node
+dependencies[] = oa_clone
+dependencies[] = oa_core
+dependencies[] = oa_layouts
+dependencies[] = oa_media
+dependencies[] = oa_messages
+dependencies[] = oa_panopoly_users
+dependencies[] = oa_sections
+dependencies[] = og
+dependencies[] = og_ui
+dependencies[] = og_variables
+dependencies[] = panelizer
+dependencies[] = panopoly_users
+dependencies[] = views
+dependencies[] = views_content

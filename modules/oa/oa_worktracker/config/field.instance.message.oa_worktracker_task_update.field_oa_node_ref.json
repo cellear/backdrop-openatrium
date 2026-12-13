@@ -1,0 +1,81 @@
+{
+    "_config_name": "field.instance.message.oa_worktracker_task_update.field_oa_node_ref",
+    "bundle": "oa_worktracker_task_update",
+    "default_value": null,
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "entityreference",
+            "settings": {
+                "link": false,
+                "bypass_access": false
+            },
+            "type": "entityreference_label",
+            "weight": 6
+        },
+        "message_notify_daily_digest": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "message_notify_email_body": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 9
+        },
+        "message_notify_email_subject": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 9
+        },
+        "message_notify_weekly_digest": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "oa_river_accordian": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 9
+        },
+        "oa_river_body": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 9
+        },
+        "oa_river_header": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 9
+        }
+    },
+    "entity_type": "message",
+    "field_name": "field_oa_node_ref",
+    "label": "Node",
+    "required": 1,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "entityreference",
+        "settings": {
+            "match_operator": "CONTAINS",
+            "path": "",
+            "size": 60,
+            "hide_ids": false
+        },
+        "type": "entityreference_autocomplete",
+        "weight": 3
+    },
+    "default_value_function": null
+}

@@ -1,0 +1,249 @@
+<?php
+
+/**
+ * @file
+ * Backdrop port: covers the acceptance feature worktracker.feature (Drupal 7
+ * oa_worktracker had no SimpleTests), plus the settings the feature relies
+ * on.
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+/**
+ * Tests Work Tracker Tasks.
+ */
+class oa_worktrackerWeb extends oa_coreBaseWebTest {
+  // scripts/test-site.sh runs a class on the openatrium site only if its own
+  // file sets the profile.
+  protected $profile = 'openatrium';
+
+  protected $space;
+  protected $section;
+  protected $pm;
+  protected $worker;
+  protected $outsider;
+
+  protected function setUp() {
+    parent::setUp();
+    // worktracker.feature Background.
+    $this->pm = $this->backdropCreateUser();
+    $this->pm->name = 'oa_pm';
+    $this->worker = $this->backdropCreateUser();
+    $this->outsider = $this->backdropCreateUser();
+    db_update('users')->fields(array('name' => 'oa_pm'))->condition('uid', $this->pm->uid)->execute();
+    db_update('users')->fields(array('name' => 'oa_worker'))->condition('uid', $this->worker->uid)->execute();
+    $this->worker->name = 'oa_worker';
+    $this->space = $this->createOaSpace(array('title' => 'Build Co', 'uid' => 1));
+    og_group('node', $this->space, array('entity' => $this->pm));
+    $roles = og_roles('node', 'oa_space', $this->space->nid);
+    og_role_grant('node', $this->space->nid, $this->pm->uid, array_search(OG_ADMINISTRATOR_ROLE, $roles));
+    og_group('node', $this->space, array('entity' => $this->worker));
+
+    $term = current(taxonomy_term_load_multiple_by_name('Tasks Section', 'section_type'));
+    $this->assertTrue($term, 'Installing the Work Tracker adds the "Tasks Section" section type.');
+    // As the section form (and FeatureContext's step) does: apply the
+    // section type's layout.
+    $layout = field_get_items('taxonomy_term', $term, 'field_oa_section_layout');
+    $this->assertEqual($layout[0]['value'], 'node:oa_section:oa_section_worktracker', 'The "Tasks Section" type uses the Tasks Section layout.');
+    ctools_include('export');
+    $default = ctools_export_crud_load('panelizer_defaults', $layout[0]['value']);
+    $this->assertTrue($default, 'The Tasks Section Panelizer default exists.');
+    $this->section = $this->createNodeInOaSpace($this->space, array(
+      'type' => 'oa_section',
+      'title' => 'Tasks',
+      'uid' => 1,
+      'field_oa_section' => array(LANGUAGE_NONE => array(array('tid' => $term->tid))),
+      'panelizer' => array('page_manager' => clone $default),
+    ));
+  }
+
+  /**
+   * Creates a Task in the test space and section.
+   */
+  protected function createTask(array $info) {
+    // The Task form fills in the configured defaults.
+    $info += array(
+      'type' => 'oa_worktracker_task',
+      'uid' => $this->pm->uid,
+      'field_oa_worktracker_priority' => array(LANGUAGE_NONE => array(array('value' => 5))),
+      'field_oa_worktracker_task_status' => array(LANGUAGE_NONE => array(array('value' => 'open'))),
+      'field_oa_worktracker_task_type' => array(LANGUAGE_NONE => array(array('value' => 'task'))),
+    );
+    $info['oa_section_ref'][LANGUAGE_NONE][0]['target_id'] = $this->section->nid;
+    return $this->createNodeInOaSpace($this->space, $info);
+  }
+
+  /**
+   * worktracker.feature: a space manager creates and assigns a task.
+   */
+  public function testCreateAndAssignTask() {
+    $this->backdropLogin($this->pm);
+    $this->backdropGet('node/' . $this->space->nid);
+    $this->backdropGet('node/add/oa-worktracker-task');
+    $this->assertResponse(200);
+    $this->assertFieldByName('title', '', 'The Task form has the "Name" field.');
+    $this->assertText('Name');
+
+    // Only space members are offered in "Assigned to", plus "Copy for
+    // multiple".
+    $this->assertOption('edit-field-oa-worktracker-assigned-to-und', $this->worker->uid);
+    $this->assertOption('edit-field-oa-worktracker-assigned-to-und', $this->pm->uid);
+    $this->assertNoOption('edit-field-oa-worktracker-assigned-to-und', $this->outsider->uid);
+    // Status, priority and type default to the configured defaults.
+    $this->assertOptionSelected('edit-field-oa-worktracker-priority-und', 5);
+    $this->assertOptionSelected('edit-field-oa-worktracker-task-status-und', 'open');
+    $this->assertOptionSelected('edit-field-oa-worktracker-task-type-und', 'task');
+    // Tasks always have comments: the comment settings are hidden.
+    $this->assertNoFieldByName('comment');
+
+    $edit = array(
+      'title' => 'Fix the roof',
+      'oa_section_ref[' . LANGUAGE_NONE . ']' => $this->section->nid,
+      'field_oa_worktracker_assigned_to[' . LANGUAGE_NONE . ']' => $this->worker->uid,
+      'field_oa_worktracker_priority[' . LANGUAGE_NONE . ']' => 8,
+      'body[' . LANGUAGE_NONE . '][0][value]' => 'It leaks.',
+    );
+    $this->backdropPost(NULL, $edit, t('Publish'));
+    $this->assertText('Task Fix the roof has been created.');
+    $this->assertText('High');
+    $this->assertText('Open');
+
+    $task = $this->oaNodeByTitle('Fix the roof');
+    $this->assertTrue($task, 'The task was saved.');
+    $this->assertEqual($task->field_oa_worktracker_assigned_to[LANGUAGE_NONE][0]['target_id'], $this->worker->uid, 'The task is assigned to the worker.');
+    $this->assertEqual($task->field_oa_worktracker_priority[LANGUAGE_NONE][0]['value'], 8, 'The task has High priority.');
+    $this->assertEqual($task->field_oa_worktracker_task_status[LANGUAGE_NONE][0]['value'], 'open', 'The task is Open.');
+    $this->assertEqual($task->{OA_SPACE_FIELD}[LANGUAGE_NONE][0]['target_id'], $this->space->nid, 'The task is in the space.');
+    $this->assertEqual($task->oa_section_ref[LANGUAGE_NONE][0]['target_id'], $this->section->nid, 'The task is in the section.');
+  }
+
+  /**
+   * worktracker.feature: the tasks section lists open tasks.
+   */
+  public function testSectionListsTasks() {
+    $this->createTask(array('title' => 'Paint walls'));
+    $closed = $this->createTask(array('title' => 'Sweep floor'));
+    $closed->field_oa_worktracker_task_status[LANGUAGE_NONE][0]['value'] = 'closed';
+    node_save($closed);
+
+    $this->backdropLogin($this->worker);
+    $this->backdropGet('node/' . $this->section->nid);
+    $this->assertResponse(200);
+    $this->assertText('Paint walls', 'The Tasks section lists an open task.');
+    $this->assertNoText('Sweep floor', 'Closed tasks are filtered out by default.');
+  }
+
+  /**
+   * Changing status in a comment updates the task and records a message.
+   */
+  public function testCommentUpdatesTask() {
+    $task = $this->createTask(array(
+      'title' => 'Fix the door',
+      'field_oa_worktracker_assigned_to' => array(LANGUAGE_NONE => array(array('target_id' => $this->worker->uid))),
+    ));
+    $this->backdropLogin($this->worker);
+    $this->backdropGet('node/' . $task->nid);
+    $this->assertResponse(200);
+    $this->assertText('Fix the door');
+    $this->assertOptionSelected('edit-field-oa-worktracker-task-status-und', 'open', 'The comment form can change the status.');
+    $this->assertOptionSelected('edit-oa-section-ref-und', $this->section->nid, 'The comment form keeps the task\'s section.');
+
+    $this->backdropPost(NULL, array(
+      'field_oa_worktracker_task_status[' . LANGUAGE_NONE . ']' => 'closed',
+      'comment_body[' . LANGUAGE_NONE . '][0][value]' => 'Done and dusted.',
+    ), t('Save'));
+    $task = node_load($task->nid, NULL, TRUE);
+    $this->assertEqual($task->field_oa_worktracker_task_status[LANGUAGE_NONE][0]['value'], 'closed', 'The comment closed the task.');
+    $this->assertText('Done and dusted.');
+
+    $mids = db_query("SELECT mid FROM {message} WHERE type = 'oa_worktracker_task_update'")->fetchCol();
+    $this->assertEqual(count($mids), 1, 'The comment created one "Task update" message.');
+    $this->assertFalse(db_query("SELECT COUNT(*) FROM {message} WHERE type = 'oa_comment'")->fetchField(), 'No generic comment message is created for tasks.');
+    $message = message_load(reset($mids));
+    $this->assertEqual($message->field_oa_comment_ref[LANGUAGE_NONE][0]['target_id'], db_query('SELECT cid FROM {comment} WHERE nid = :nid', array(':nid' => $task->nid))->fetchField(), 'The message references the comment.');
+  }
+
+  /**
+   * "Copy for multiple": one Task per assignee, copied with oa_clone.
+   */
+  public function testCopyForMultiple() {
+    $third = $this->backdropCreateUser();
+    og_group('node', $this->space, array('entity' => $third));
+    $this->backdropLogin($this->pm);
+    $this->backdropGet('node/' . $this->space->nid);
+    $this->backdropGet('node/add/oa-worktracker-task');
+    $this->assertOption('edit-field-oa-worktracker-assigned-to-und', '_multiple');
+    $this->assertFieldByName('oa_worktracker_assigned_to_multiple[]');
+    $this->backdropPost(NULL, array(
+      'title' => 'Sign the form',
+      'oa_section_ref[' . LANGUAGE_NONE . ']' => $this->section->nid,
+      'field_oa_worktracker_assigned_to[' . LANGUAGE_NONE . ']' => '_multiple',
+      'oa_worktracker_assigned_to_multiple[]' => array($this->worker->uid, $third->uid),
+      'body[' . LANGUAGE_NONE . '][0][value]' => 'Both of you, please.',
+    ), t('Publish'));
+    $this->assertText('Created 2 Tasks in total.');
+
+    $nids = db_query('SELECT nid FROM {node} WHERE title = :title ORDER BY nid', array(':title' => 'Sign the form'))->fetchCol();
+    $this->assertEqual(count($nids), 2, 'Two Tasks were created.');
+    $assignees = array();
+    foreach ($nids as $nid) {
+      $task = node_load($nid, NULL, TRUE);
+      $assignees[] = $task->field_oa_worktracker_assigned_to[LANGUAGE_NONE][0]['target_id'];
+      $this->assertEqual($task->{OA_SPACE_FIELD}[LANGUAGE_NONE][0]['target_id'], $this->space->nid, 'The copy is in the space.');
+      $this->assertEqual($task->oa_section_ref[LANGUAGE_NONE][0]['target_id'], $this->section->nid, 'The copy is in the section.');
+      $this->assertEqual($task->field_oa_worktracker_task_status[LANGUAGE_NONE][0]['value'], 'open', 'The copy is Open.');
+    }
+    sort($assignees);
+    $expected = array($this->worker->uid, $third->uid);
+    sort($expected);
+    $this->assertEqual($assignees, $expected, 'Each assignee has their own Task.');
+  }
+
+  /**
+   * Site settings and per-space values for statuses and assignees.
+   */
+  public function testSettings() {
+    $admin = $this->backdropCreateUser(array('administer oa_worktracker'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/openatrium/worktracker');
+    $this->assertResponse(200);
+    $this->assertText('Status values');
+    $this->backdropPost(NULL, array(
+      'assigned_to_users' => OA_WORKTRACKER_ASSIGN_TO_ANY_USERS,
+      'allowed_values_task_status[options_field]' => "open|Open\nblocked|Blocked\nclosed|Closed",
+    ), t('Save configuration'));
+    backdrop_static_reset('config');
+    $status = config_get('oa_worktracker.settings', 'allowed_values_task_status');
+    $this->assertEqual(array_keys($status['options']), array('open', 'blocked', 'closed'), 'The settings form saves the status values.');
+    $this->assertEqual(config_get('oa_worktracker.settings', 'assigned_to_users'), OA_WORKTRACKER_ASSIGN_TO_ANY_USERS);
+
+    // Non-numeric priority keys are refused.
+    $this->backdropPost('admin/openatrium/worktracker', array(
+      'allowed_values_priority[options_field]' => "low|Low\nhigh|High",
+    ), t('Save configuration'));
+    $this->assertText('is not a number');
+
+    // A space overrides the statuses (Drupal 7: variable realm 'og').
+    og_variables_set('oa_worktracker_allowed_values_task_status', array(
+      'options' => array('todo' => 'To do', 'done' => 'Done'),
+      'default_value' => 'todo',
+    ), $this->space->nid);
+    $this->backdropLogin($this->pm);
+    $this->backdropGet('node/' . $this->space->nid);
+    $this->backdropGet('node/add/oa-worktracker-task');
+    $this->assertOptionSelected('edit-field-oa-worktracker-task-status-und', 'todo', 'The space\'s own default status is used.');
+    $this->assertNoOption('edit-field-oa-worktracker-task-status-und', 'blocked');
+    // "Any user who can access the space": the outsider can see a public
+    // space, so can be assigned.
+    $this->assertOption('edit-field-oa-worktracker-assigned-to-und', $this->outsider->uid);
+  }
+
+  /**
+   * Loads a node by title, bypassing the test runner's caches.
+   */
+  protected function oaNodeByTitle($title) {
+    $nid = db_query('SELECT nid FROM {node} WHERE title = :title', array(':title' => $title))->fetchField();
+    return $nid ? node_load($nid, NULL, TRUE) : FALSE;
+  }
+
+}

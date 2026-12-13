@@ -158,6 +158,13 @@ function oa_core_node_insert($node) {
     entity_get_controller('node')->resetCache(array($node->nid));
     backdrop_static_reset('oa_core_node_grants');
   }
+  elseif (!empty($node->{OA_SPACE_FIELD})) {
+    // Backdrop: OG checks the audience field's cardinality while the fields
+    // are being inserted (og_check_field_cardinality() loads the node), so
+    // the persistent node cache holds the node without the fields saved
+    // after og_group_ref. Drupal 7 had no persistent entity cache.
+    entity_get_controller('node')->resetCache(array($node->nid));
+  }
 }
 
 /**

@@ -1,0 +1,26 @@
+{
+    "_config_name": "field.field.field_oa_worktracker_task_type",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "field_oa_worktracker_task_type",
+    "locked": 0,
+    "module": "list",
+    "settings": {
+        "allowed_values": {
+            "problem": "Problem",
+            "feature": "Feature Request",
+            "task": "Task"
+        },
+        "allowed_values_function": "oa_worktracker_allowed_values_callback"
+    },
+    "translatable": 0,
+    "type": "list_text",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}
