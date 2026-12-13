@@ -1,0 +1,9 @@
+name = Open Atrium Access
+description = Access control API based on Open Atrium Groups and Teams.
+package = Open Atrium
+backdrop = 1.x
+type = module
+version = 1.x-2.92.0-dev
+
+dependencies[] = og_ui
+dependencies[] = oa_core

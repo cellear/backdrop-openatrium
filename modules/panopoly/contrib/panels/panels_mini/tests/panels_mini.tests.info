@@ -1,0 +1,5 @@
+[PanelsMiniWebTestCase]
+name = Mini panels
+description = Default mini panels load, render as blocks and panes, and can be created in the admin UI.
+group = Panels
+file = PanelsMiniWebTestCase.test

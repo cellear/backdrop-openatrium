@@ -1,0 +1,11 @@
+[OpenAtriumAccessTestCase]
+name = Open Atrium Access
+description = Test the Open Atrium Access API.
+group = Open Atrium Access
+file = tests/oa_access.test
+
+[OpenAtriumAccessAllTestCase]
+name = Open Atrium Access (default 'All' permissions)
+description = Test permissions that default to 'All'.
+group = Open Atrium Access
+file = tests/oa_access.test

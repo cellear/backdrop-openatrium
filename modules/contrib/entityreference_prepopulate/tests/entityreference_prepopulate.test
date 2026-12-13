@@ -1,9 +1,14 @@
 <?php
 
 class EntityReferenceOgContextTestCase extends BackdropWebTestCase {
+  protected $user1;
+  protected $user2;
+  protected $group_type;
+  protected $group_content_type;
 
   function setUp() {
     parent::setUp('og_context', 'entityreference_prepopulate_test', 'entity_plus');
+    og_context_negotiation_set(array('entityreference_prepopulate_test' => array()));
 
     $this->user1 = $this->backdropCreateUser();
     $this->user2 = $this->backdropCreateUser(array('bypass node access', 'administer group'));
@@ -45,7 +50,7 @@ class EntityReferenceOgContextTestCase extends BackdropWebTestCase {
 
     $this->backdropLogin($this->user2);
     $this->backdropGet('node/add/' . str_replace('_', '-', $this->group_content_type));
-    $this->assertNoOptionSelected('edit-og-group-ref-und-0-default', 1, 'Group-audience fields is not selected.');
+    $this->assertNoOptionSelected('edit-og-group-ref-und-0-default', $group1->nid, 'Group-audience fields is not selected.');
 
     // Set the OG-context();
     // See entityreference_prepopulate_test_init().
@@ -56,7 +61,7 @@ class EntityReferenceOgContextTestCase extends BackdropWebTestCase {
     );
 
     $this->backdropGet('node/add/' . str_replace('_', '-', $this->group_content_type), $options);
-    $this->assertOptionSelected('edit-og-group-ref-und-0-default', 1, 'Group-audience fields is selected.');
+    $this->assertOptionSelected('edit-og-group-ref-und-0-default', $group1->nid, 'Group-audience fields is selected.');
   }
 }
 
@@ -225,9 +230,15 @@ class EntityReferenceReferenceRemain extends BackdropWebTestCase {
 
 
 class EntityReferenceProvidersTestCase extends BackdropWebTestCase {
+  protected $user1;
+  protected $group_type;
+  protected $group_content_type;
+  protected $group1;
+  protected $group2;
 
   function setUp() {
     parent::setUp('og_context', 'entityreference_prepopulate_test');
+    og_context_negotiation_set(array('entityreference_prepopulate_test' => array()));
 
     $this->user1 = $this->backdropCreateUser(array('bypass node access', 'administer group'));
     $this->backdropLogin($this->user1);
