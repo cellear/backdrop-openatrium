@@ -17,6 +17,13 @@ changed, D7 bugs fixed, gaps). First commit = unmodified D7 source.
 
 Not added to openatrium.info (P2 task 1 does that).
 
+Full suite on this branch (`scripts/test-site.sh test`): 178 classes clean.
+The failing ones are all pre-existing and unrelated: vendored feeds,
+comment_alter, conditional_fields, entityreference_prepopulate, paragraphs,
+mimemail (Rules), FlagHookInvocations (Rules), og_subgroups (see P0 handoff)
+and PanopolyThemeWebTestCase (24 passes / 56 fails). Five of them were re-run
+on main with identical counts. Worth a separate look before P2.
+
 ## Things later tasks need to know
 
 - **oa_core** has its own copy of select2widget's AJAX callback
