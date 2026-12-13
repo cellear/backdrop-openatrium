@@ -412,6 +412,19 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   `backdrop_static_reset('colorizer_load')` after posting the colors form.
   Views exposed filters with `remember` keep values in the session between
   test requests: pass them empty explicitly.
+- 2026-12-13: Search API recalculates index fields on every cache flush and
+  drops fields whose entity property doesn't exist yet (e.g. a field added
+  by a later app). Re-add them when the instance appears, and clear Facet
+  API's `facetapi:` cache and delta-map statics, or the facet block is
+  missing. Backdrop's Facet API reads facet settings only from `{facetapi}`.
+- 2026-12-13: Menu callbacks delivered by `backdrop_json_deliver` must return
+  arrays, not objects (an object breaks system_page_delivery_callback_alter).
+- 2026-12-13: Core verticalTabs/collapse behaviors throw on hash routes like
+  `#/space/4` (jQuery selector), and Backdrop.attachBehaviors() stops at the
+  first throw. AngularJS apps must guard them (see oa_sitemap_app.js).
+- 2026-12-13: In SimpleTests, the test process's entity cache stays stale
+  after a request saves a node even with node_load($nid, NULL, TRUE): flush
+  `cache('entity_node')` or check through the site.
 - 2026-12-13 (oa_events): D7 apps granted their OG permissions (e.g.
   members' "create oa_event content") through `hook_apps_app_info()`'s
   `og permissions`, applied by the Apps module. Backdrop has no Apps, so

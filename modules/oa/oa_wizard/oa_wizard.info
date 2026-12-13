@@ -1,0 +1,17 @@
+name = Open Atrium Wizard
+description = Creates wizards for node add/edit forms
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.3.0-dev
+
+; Drupal 7 dependencies, mapped to Backdrop: entity → entity_plus (exportable
+; entity controller), features dropped (fields, instances and the admin view
+; are config/, the two default wizards come from hook_default_oa_wizard()).
+dependencies[] = ctools
+dependencies[] = entity_plus
+dependencies[] = list
+dependencies[] = oa_core
+dependencies[] = options
+dependencies[] = text
+dependencies[] = views

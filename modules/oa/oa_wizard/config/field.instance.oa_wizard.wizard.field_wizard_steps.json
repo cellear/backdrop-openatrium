@@ -1,0 +1,35 @@
+{
+    "_config_name": "field.instance.oa_wizard.wizard.field_wizard_steps",
+    "bundle": "wizard",
+    "default_value": null,
+    "deleted": 0,
+    "description": "Steps for the wizard.<br/>\r\nEach step should be on a new line and be in format of Title: [title] | fields:[[field_name],[field_name2]]</br>\r\n<code>\r\n    title: Title | fields: [title]<br/>\r\n    title: Space Type | fields: [field_oa_space_type,oa_parent_space]<br/>\r\n    title: Space Access | fields: [group_access]<br/>\r\n</code>",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 1
+        }
+    },
+    "entity_type": "oa_wizard",
+    "field_name": "field_wizard_steps",
+    "label": "Wizard Steps",
+    "required": 0,
+    "settings": {
+        "text_processing": 0,
+        "user_register_form": false,
+        "allowed_formats": []
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "rows": 5
+        },
+        "type": "text_textarea",
+        "weight": 3
+    },
+    "default_value_function": null
+}
