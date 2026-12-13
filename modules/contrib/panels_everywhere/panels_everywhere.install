@@ -1,0 +1,87 @@
+<?php
+/**
+ * @file
+ * Installation, update and uninstall hooks for Panels Everywhere.
+ */
+
+/**
+ * Implements hook_enable().
+ *
+ * Backdrop port: Panels Everywhere wraps pages through its own menu route
+ * handler, which falls back to Layout's (see panels_everywhere_route_handler()).
+ */
+function panels_everywhere_enable() {
+  config_set('system.core', 'menu_route_handler', 'panels_everywhere_route_handler');
+}
+
+/**
+ * Implements hook_disable().
+ */
+function panels_everywhere_disable() {
+  if (config_get('system.core', 'menu_route_handler') == 'panels_everywhere_route_handler') {
+    config_set('system.core', 'menu_route_handler', module_exists('layout') ? 'layout_route_handler' : NULL);
+  }
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function panels_everywhere_uninstall() {
+  panels_everywhere_disable();
+
+  // Delete the variant(s) of the site template, and their displays.
+  if (db_table_exists('page_manager_handlers')) {
+    $templates = db_select('page_manager_handlers', 'h')
+      ->fields('h')
+      ->condition('task', 'site_template')
+      ->execute();
+    foreach ($templates as $site_template) {
+      $site_template->conf = unserialize($site_template->conf);
+      if (!empty($site_template->conf['did']) && function_exists('panels_delete_display')) {
+        panels_delete_display($site_template->conf['did']);
+      }
+      db_delete('page_manager_handlers')
+        ->condition('did', $site_template->did)
+        ->execute();
+    }
+  }
+
+  backdrop_set_message(t('Removed the Panels Everywhere site templates.'));
+}
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function panels_everywhere_update_last_removed() {
+  return 7100;
+}
+
+/**
+ * Move Panels Everywhere variables to config.
+ */
+function panels_everywhere_update_1000() {
+  $config = config('panels_everywhere.settings');
+  $names = array(
+    'site_template_enabled' => FALSE,
+    'provide_sample' => FALSE,
+    'site_template_per_theme' => FALSE,
+    'site_template_enabled_admin' => FALSE,
+    'head_title_include_name' => TRUE,
+    'head_title_include_slogan' => TRUE,
+    'head_title_separator' => ' | ',
+  );
+  foreach ($names as $name => $default) {
+    $value = update_variable_get('panels_everywhere_' . $name, $default);
+    $config->set($name, is_bool($default) ? (bool) $value : $value);
+    update_variable_del('panels_everywhere_' . $name);
+  }
+  $themes = array();
+  $result = db_query("SELECT name FROM {variable} WHERE name LIKE 'panels_everywhere_override_theme_%'");
+  foreach ($result as $row) {
+    $theme = substr($row->name, strlen('panels_everywhere_override_theme_'));
+    $themes[$theme] = (bool) update_variable_get($row->name, FALSE);
+    update_variable_del($row->name);
+  }
+  $config->set('override_theme', $themes);
+  $config->save();
+}

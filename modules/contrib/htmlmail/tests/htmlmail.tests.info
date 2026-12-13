@@ -1,0 +1,5 @@
+[HtmlmailWebTestCase]
+name = HTML Mail
+description = Test that HTML Mail formats, themes and sends messages.
+group = HTML Mail
+file = htmlmail.test

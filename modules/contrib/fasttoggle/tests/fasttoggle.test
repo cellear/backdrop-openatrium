@@ -1,0 +1,284 @@
+<?php
+/**
+ * @file
+ * Tests for Fasttoggle (written for the Backdrop port; D7 Fasttoggle shipped
+ * no tests).
+ */
+
+/**
+ * Node and comment toggles.
+ */
+class FasttoggleTestCase extends BackdropWebTestCase {
+
+  protected $admin;
+
+  public function setUp() {
+    parent::setUp(array('comment', 'views', 'fasttoggle', 'fasttoggle_node', 'fasttoggle_comment', 'fasttoggle_test'));
+    $this->backdropCreateContentType(array(
+      'type' => 'page',
+      'name' => 'Page',
+      'settings' => array('comment_enabled' => TRUE, 'comment_default' => COMMENT_NODE_OPEN),
+    ));
+    $this->admin = $this->backdropCreateUser(array(
+      'administer fasttoggle', 'administer content types', 'administer nodes',
+      'bypass node access', 'moderate posts', 'make posts sticky',
+      'administer comments', 'access comments', 'post comments', 'skip comment approval',
+    ));
+  }
+
+  /**
+   * Returns the first fasttoggle link whose class contains $class.
+   */
+  protected function getToggleLink($class) {
+    $links = $this->xpath('//a[contains(@class, "fasttoggle") and contains(@class, :class)]', array(':class' => $class));
+    return $links ? $links[0] : NULL;
+  }
+
+  /**
+   * POSTs to a toggle link the way Backdrop's ajax.js does (js=true).
+   */
+  protected function ajaxToggle($href) {
+    $out = $this->curlExec(array(
+      CURLOPT_URL => $this->getAbsoluteUrl(html_entity_decode($href)),
+      CURLOPT_POST => TRUE,
+      CURLOPT_POSTFIELDS => 'js=true',
+      CURLOPT_HTTPHEADER => array('X-Requested-With: XMLHttpRequest'),
+    ));
+    $this->verbose($out);
+    return json_decode($out, TRUE);
+  }
+
+  /**
+   * The settings pages save to config.
+   */
+  public function testSettings() {
+    $this->backdropLogin($this->admin);
+    $this->backdropGet('admin/config/system/fasttoggle');
+    $this->assertFieldByName('fasttoggle_node_status_settings[status_status]');
+    $this->assertFieldByName('fasttoggle_comment_status_settings[status_status]');
+    $this->assertFieldByName('fasttoggle_comments_rw_only');
+    $this->backdropPost(NULL, array(
+      'fasttoggle_label_style' => FASTTOGGLE_LABEL_ACTION,
+      'fasttoggle_node_status_settings[status_status]' => TRUE,
+      'fasttoggle_node_status_settings[status_sticky]' => TRUE,
+      'fasttoggle_comment_status_settings[status_status]' => TRUE,
+      'fasttoggle_comments_rw_only' => TRUE,
+    ), t('Save configuration'));
+    $config = config('fasttoggle.settings');
+    $this->assertEqual($config->get('fasttoggle_label_style'), FASTTOGGLE_LABEL_ACTION, 'Label style saved.');
+    $this->assertEqual(array_filter($config->get('fasttoggle_node_status_settings')), array('status_status' => 'status_status', 'status_sticky' => 'status_sticky'), 'Node toggles saved.');
+    $this->assertTrue($config->get('fasttoggle_comments_rw_only'), 'Comment extra setting saved.');
+
+    // Node type form: per-type toggles.
+    $this->backdropGet('admin/structure/types/manage/page');
+    $this->assertFieldByName('fasttoggle_add_to_node_links_node[status_status]');
+    $this->backdropPost(NULL, array(
+      'fasttoggle_add_to_node_links_node[status_status]' => TRUE,
+      'fasttoggle_togglable_options_node[status_sticky]' => TRUE,
+    ), t('Save content type'));
+    $config = config('fasttoggle.settings');
+    $this->assertEqual($config->get('fasttoggle_add_to_node_links_node_page'), array('status_status'), 'Per-type node link toggles saved.');
+    $this->assertEqual($config->get('fasttoggle_togglable_options_node_page'), array('status_sticky'), 'Per-type other toggles saved.');
+    $this->backdropGet('admin/structure/types/manage/page');
+    $this->assertFieldChecked('edit-fasttoggle-add-to-node-links-node-status-status');
+    $this->assertNoFieldChecked('edit-fasttoggle-add-to-node-links-node-status-sticky');
+
+    // Deleting the type removes its settings.
+    node_type_delete('page');
+    $config = config('fasttoggle.settings');
+    $this->assertNull($config->get('fasttoggle_add_to_node_links_node_page'), 'Per-type settings deleted with the type.');
+  }
+
+  /**
+   * Node status toggle: links, confirmation form, AJAX, access.
+   */
+  public function testNodeToggle() {
+    config_set('fasttoggle.settings', 'fasttoggle_node_status_settings', array('status_status' => 'status_status', 'status_sticky' => 'status_sticky'));
+    config_set('fasttoggle.settings', 'fasttoggle_add_to_node_links_node_page', array('status_status', 'status_sticky'));
+    $node = $this->backdropCreateNode(array('type' => 'page', 'status' => 1, 'sticky' => 0));
+
+    $this->backdropLogin($this->admin);
+    $this->backdropGet('node/' . $node->nid);
+    $link = $this->getToggleLink('fasttoggle-status-node-status-status-1');
+    $this->assertTrue($link, 'Status link shown.');
+    $this->assertEqual((string) $link, 'published', 'Status label style shows the current state.');
+    $this->assertTrue($this->getToggleLink('fasttoggle-status-node-status-sticky-0'), 'Sticky link shown.');
+    $this->assertFalse($this->getToggleLink('fasttoggle-status-node-status-promote'), 'Promote link not enabled, not shown.');
+    $this->assertTrue(strpos((string) $link['class'], 'use-ajax') !== FALSE, 'Link uses AJAX.');
+    $this->assertRaw('core\/misc\/ajax.js', 'AJAX library added.');
+
+    // Without JS: confirmation form, then the toggle.
+    $this->backdropGet($this->getAbsoluteUrl(html_entity_decode((string) $link['href'])));
+    $this->assertText('Are you sure you want to set the node', 'Confirmation form shown.');
+    $this->backdropPost(NULL, array(), t('Change'));
+    $node = node_load($node->nid, NULL, TRUE);
+    $this->assertEqual($node->status, 0, 'Node unpublished after confirming.');
+    $this->assertEqual(state_get('fasttoggle_test_toggled'), array('node', 'status', 'status'), 'hook_fasttoggle_toggle() invoked.');
+    $this->assertUrl('node/' . $node->nid, array(), 'Redirected back to the destination.');
+
+    // With JS: the link is replaced by AJAX commands.
+    $link = $this->getToggleLink('fasttoggle-status-node-status-status-0');
+    $this->assertEqual((string) $link, 'not published', 'Label follows the new state.');
+    $commands = $this->ajaxToggle((string) $link['href']);
+    $node = node_load($node->nid, NULL, TRUE);
+    $this->assertEqual($node->status, 1, 'Node published again by AJAX.');
+    $found = FALSE;
+    foreach ((array) $commands as $command) {
+      if (isset($command['command']) && $command['command'] == 'insert' && $command['selector'] == '.fasttoggle-status-node-' . $node->nid . '-status-status') {
+        $found = strpos($command['data'], '>published<') !== FALSE;
+      }
+    }
+    $this->assertTrue($found, 'AJAX response replaces the link with the new label.');
+
+    // Sticky toggle by AJAX.
+    $this->backdropGet('node/' . $node->nid);
+    $link = $this->getToggleLink('fasttoggle-status-node-status-sticky-0');
+    $this->ajaxToggle((string) $link['href']);
+    $node = node_load($node->nid, NULL, TRUE);
+    $this->assertEqual($node->sticky, 1, 'Node made sticky by AJAX.');
+
+    // A bad token is refused.
+    $href = preg_replace('/token=[^&]*/', 'token=bad', html_entity_decode((string) $link['href']));
+    $this->backdropGet($this->getAbsoluteUrl($href));
+    $this->assertResponse(404, 'Bad token gives 404.');
+    $commands = $this->ajaxToggle($href);
+    $alert = FALSE;
+    foreach ((array) $commands as $command) {
+      $alert = $alert || (isset($command['command']) && $command['command'] == 'alert');
+    }
+    $this->assertTrue($alert, 'Bad token by AJAX gives an alert.');
+    $node = node_load($node->nid, NULL, TRUE);
+    $this->assertEqual($node->sticky, 1, 'Bad token changes nothing.');
+
+    // Users without permission get no links and can't toggle.
+    $viewer = $this->backdropCreateUser(array('access content'));
+    $this->backdropLogin($viewer);
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertFalse($this->getToggleLink('fasttoggle-status-node'), 'No links without permission.');
+    $this->backdropGet('fasttoggle/node/' . $node->nid . '/status/status', array('query' => array('token' => backdrop_get_token('status_status_' . $node->nid))));
+    $this->assertResponse(404, 'Toggle path refused without permission.');
+
+    // Action label style.
+    config_set('fasttoggle.settings', 'fasttoggle_label_style', FASTTOGGLE_LABEL_ACTION);
+    $this->backdropLogin($this->admin);
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertEqual((string) $this->getToggleLink('fasttoggle-status-node-status-status-1'), 'unpublish', 'Action label style shows the action.');
+  }
+
+  /**
+   * Comment status toggle, including an oa_comment-style access hook.
+   */
+  public function testCommentToggle() {
+    config_set('fasttoggle.settings', 'fasttoggle_comment_status_settings', array('status_status' => 'status_status'));
+    $node = $this->backdropCreateNode(array('type' => 'page', 'comment' => COMMENT_NODE_OPEN));
+    $author = $this->backdropCreateUser(array('access comments', 'post comments', 'skip comment approval', 'access content'));
+    $other = $this->backdropCreateUser(array('access comments', 'post comments', 'skip comment approval', 'access content'));
+
+    $comment = entity_create('comment', array(
+      'nid' => $node->nid,
+      'uid' => $author->uid,
+      'node_type' => 'comment_node_page',
+      'subject' => 'Hello',
+      'status' => COMMENT_PUBLISHED,
+      'comment_body' => array(LANGUAGE_NONE => array(array('value' => 'Comment text'))),
+    ));
+    comment_save($comment);
+
+    // Comment admins can toggle.
+    $this->backdropLogin($this->admin);
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertRaw('comment-content-' . $comment->cid, 'Comment wrapper class added.');
+    $link = $this->getToggleLink('fasttoggle-status-comment-' . $comment->cid . '-status-status');
+    $this->assertEqual((string) $link, 'published', 'Comment status link shown.');
+    $commands = $this->ajaxToggle((string) $link['href']);
+    $comment = comment_load($comment->cid, TRUE);
+    $this->assertEqual($comment->status, COMMENT_NOT_PUBLISHED, 'Comment unpublished by AJAX.');
+    $this->assertTrue(is_array($commands) && count($commands) >= 2, 'AJAX commands returned.');
+
+    // The author can toggle their own comment (access hook from another
+    // module), others can't.
+    $comment->status = COMMENT_PUBLISHED;
+    comment_save($comment);
+    $this->backdropLogin($other);
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertText('Comment text');
+    $this->assertFalse($this->getToggleLink('fasttoggle-status-comment-'), 'No comment toggle for other users.');
+    $this->backdropLogin($author);
+    $this->backdropGet('node/' . $node->nid);
+    $link = $this->getToggleLink('fasttoggle-status-comment-' . $comment->cid . '-status-status');
+    $this->assertTrue($link, 'Comment author gets the toggle.');
+    $this->ajaxToggle((string) $link['href']);
+    $comment = comment_load($comment->cid, TRUE);
+    $this->assertEqual($comment->status, COMMENT_NOT_PUBLISHED, 'Author unpublished their comment.');
+  }
+
+  /**
+   * Node comment setting toggle (from fasttoggle_comment).
+   */
+  public function testNodeCommentSetting() {
+    config_set('fasttoggle.settings', 'fasttoggle_node_status_settings', array('status_comment' => 'status_comment'));
+    config_set('fasttoggle.settings', 'fasttoggle_add_to_node_links_node_page', array('status_comment'));
+    $node = $this->backdropCreateNode(array('type' => 'page', 'comment' => COMMENT_NODE_OPEN));
+    $this->backdropLogin($this->admin);
+    $this->backdropGet('node/' . $node->nid);
+    $link = $this->getToggleLink('fasttoggle-status-node-status-comment-2');
+    $this->assertEqual((string) $link, 'comments read/write', 'Comment setting link shown.');
+    $this->ajaxToggle((string) $link['href']);
+    $node = node_load($node->nid, NULL, TRUE);
+    $this->assertEqual($node->comment, COMMENT_NODE_HIDDEN, 'Comment setting cycles from open to hidden.');
+
+    // Read/write-only mode skips "disabled".
+    config_set('fasttoggle.settings', 'fasttoggle_comments_rw_only', 1);
+    $this->backdropGet('node/' . $node->nid);
+    $link = $this->getToggleLink('fasttoggle-status-node-status-comment-0');
+    $this->ajaxToggle((string) $link['href']);
+    $node = node_load($node->nid, NULL, TRUE);
+    $this->assertEqual($node->comment, COMMENT_NODE_CLOSED, 'Hidden goes to read only.');
+    $this->backdropGet('node/' . $node->nid);
+    $this->ajaxToggle((string) $this->getToggleLink('fasttoggle-status-node-status-comment-1')->attributes()->href);
+    $node = node_load($node->nid, NULL, TRUE);
+    $this->assertEqual($node->comment, COMMENT_NODE_OPEN, 'Read only goes to read/write.');
+    $this->backdropGet('node/' . $node->nid);
+    $this->ajaxToggle((string) $this->getToggleLink('fasttoggle-status-node-status-comment-2')->attributes()->href);
+    $node = node_load($node->nid, NULL, TRUE);
+    $this->assertEqual($node->comment, COMMENT_NODE_CLOSED, 'With rw_only, read/write goes back to read only, not hidden.');
+  }
+
+
+  /**
+   * Views fields: node and comment toggle links.
+   */
+  public function testViewsFields() {
+    // The test runner's Views include cache predates setUp()'s modules.
+    module_implements_reset();
+    views_include_handlers(TRUE);
+    views_invalidate_cache();
+    $data = views_fetch_data('node', TRUE, TRUE);
+    $this->assertEqual($data['fasttoggle_publish_node']['field']['handler'], 'fasttoggle_node_views_handler_field_node_link', 'Node publish link field defined.');
+    $this->assertTrue(isset($data['fasttoggle_sticky_node']), 'Node sticky link field defined.');
+    $data = views_fetch_data('comment', TRUE, TRUE);
+    $this->assertEqual($data['fasttoggle_status']['field']['handler'], 'fasttoggle_comment_views_handler_field_comment_link', 'Comment status link field defined.');
+    $this->assertTrue(views_get_handler('node', 'fasttoggle_sticky_node', 'field') instanceof fasttoggle_node_views_handler_field_node_link, 'Node handler class autoloads.');
+    $this->assertTrue(views_get_handler('comment', 'fasttoggle_status', 'field') instanceof fasttoggle_comment_views_handler_field_comment_link, 'Comment handler class autoloads.');
+
+    // Render the node field in a view.
+    config_set('fasttoggle.settings', 'fasttoggle_node_status_settings', array('status_status' => 'status_status'));
+    config_set('fasttoggle.settings', 'fasttoggle_togglable_options_node_page', array('status_status'));
+    $node = $this->backdropCreateNode(array('type' => 'page', 'status' => 1));
+    $this->backdropLogin($this->admin);
+    $view = views_new_view();
+    $view->base_table = 'node';
+    $view->name = 'fasttoggle_test';
+    $display = $view->new_display('default', 'Default', 'default');
+    $display->override_option('fields', array(
+      'fasttoggle_publish_node' => array('id' => 'fasttoggle_publish_node', 'table' => 'node', 'field' => 'fasttoggle_publish_node'),
+    ));
+    $original_user = $GLOBALS['user'];
+    $GLOBALS['user'] = $this->admin;
+    $output = $view->preview('default');
+    $GLOBALS['user'] = $original_user;
+    $this->verbose($output);
+    $this->assertTrue(strpos($output, 'fasttoggle-status-node-' . $node->nid . '-status-status') !== FALSE, 'View renders the toggle link.');
+  }
+
+}

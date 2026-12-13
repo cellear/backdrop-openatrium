@@ -1,0 +1,6 @@
+name = Multiform test
+description = Handle module for testing Multiform
+type = module
+backdrop = 1.x
+dependencies[] = multiform
+hidden = TRUE

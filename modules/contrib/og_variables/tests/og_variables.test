@@ -1,0 +1,291 @@
+<?php
+/**
+ * @file
+ * Tests for og_variables.
+ */
+
+/**
+ * Shared setup: a 'space' node type that is an OG group.
+ */
+class OgVariablesTestBase extends BackdropWebTestCase {
+
+  function setUp($modules = array()) {
+    $modules = array_merge(array('entity_plus', 'entityreference', 'og', 'og_context', 'og_variables', 'og_variables_test'), $modules);
+    parent::setUp($modules);
+    $this->backdropCreateContentType(array('type' => 'space', 'name' => 'Space'));
+    og_create_field(OG_GROUP_FIELD, 'node', 'space');
+  }
+
+  /**
+   * Creates a group node, optionally as a child of another group.
+   */
+  function createGroup($parent = NULL, $inherit = TRUE) {
+    $settings = array('type' => 'space');
+    $settings[OG_GROUP_FIELD][LANGUAGE_NONE][0]['value'] = 1;
+    if (module_exists('og_subgroups')) {
+      $settings[OG_USER_INHERITANCE_FIELD][LANGUAGE_NONE][0]['value'] = $inherit ? 1 : 0;
+    }
+    if ($parent) {
+      $settings[OG_AUDIENCE_FIELD][LANGUAGE_NONE][0]['target_id'] = $parent->nid;
+    }
+    return $this->backdropCreateNode($settings);
+  }
+}
+
+/**
+ * Get/set/default/fallback per group.
+ */
+class OgVariablesApiTestCase extends OgVariablesTestBase {
+
+  function testApi() {
+    $a = $this->createGroup();
+    $b = $this->createGroup();
+    $var = 'og_variables_test_color';
+
+    // Fallback to site-wide config.
+    $this->assertIdentical(og_variables_get($var, NULL, $a->nid), 'blue', 'Group without override gets the site-wide config value.');
+    $this->assertIdentical(og_variables_get($var), 'blue', 'No group and no context gives the site-wide value.');
+
+    // Per-group override.
+    $this->assertTrue(og_variables_set($var, 'red', $a->nid), 'Override stored.');
+    $this->assertIdentical(og_variables_get($var, NULL, $a->nid), 'red', 'Group A gets its override.');
+    $this->assertIdentical(og_variables_get($var, NULL, $b->nid), 'blue', 'Group B is unaffected.');
+    $this->assertIdentical(config_get('og_variables_test.settings', 'color'), 'blue', 'Site-wide config is unchanged.');
+    $this->assertIdentical(og_variables_get_global($var), 'blue', 'og_variables_get_global() ignores overrides.');
+
+    // A change of the site-wide value reaches groups without an override.
+    config_set('og_variables_test.settings', 'color', 'green');
+    $this->assertIdentical(og_variables_get($var, NULL, $b->nid), 'green', 'Group B follows the new site-wide value.');
+    $this->assertIdentical(og_variables_get($var, NULL, $a->nid), 'red', 'Group A keeps its override.');
+
+    // Update and delete.
+    og_variables_set($var, 'purple', $a->nid);
+    $this->assertIdentical(og_variables_get($var, NULL, $a->nid), 'purple', 'Override updated.');
+    og_variables_del($var, $a->nid);
+    $this->assertIdentical(og_variables_get($var, NULL, $a->nid), 'green', 'After delete, group A falls back to the site-wide value.');
+    $this->assertIdentical(db_query('SELECT COUNT(*) FROM {og_variables}')->fetchField(), '0', 'Row removed.');
+
+    // Defaults: caller default, then declared default.
+    config_clear('og_variables_test.settings', 'color');
+    $this->assertIdentical(og_variables_get($var, 'caller', $a->nid), 'caller', 'Caller default used when the site has no value.');
+    $this->assertIdentical(og_variables_get($var, NULL, $a->nid), 'black', 'Declared default used when no caller default.');
+    $this->assertIdentical(og_variables_get('og_variables_test_unmapped', NULL, $a->nid), 'fallback', 'Unmapped variable gets its declared default.');
+    $this->assertIdentical(og_variables_get('og_variables_test_unmapped', 'x', $a->nid), 'x', 'Unmapped variable gets the caller default.');
+    og_variables_set('og_variables_test_unmapped', 'mine', $a->nid);
+    $this->assertIdentical(og_variables_get('og_variables_test_unmapped', 'x', $a->nid), 'mine', 'Unmapped variable can be overridden.');
+    $this->assertNull(og_variables_get('undeclared_variable', NULL, $a->nid), 'Undeclared variable without default is NULL.');
+    og_variables_set('undeclared_variable', 7, $a->nid);
+    $this->assertIdentical(og_variables_get('undeclared_variable', NULL, $a->nid), 7, 'Undeclared variable can be overridden (D7 realms allowed any name).');
+
+    // Non-scalar values round-trip, FALSE/0 overrides are real overrides.
+    $value = array('one' => 1, 'list' => array('a', 'b'));
+    og_variables_set('og_variables_test_unmapped', $value, $b->nid);
+    backdrop_static_reset('og_variables_load');
+    $this->assertIdentical(og_variables_get('og_variables_test_unmapped', NULL, $b->nid), $value, 'Array value round-trips.');
+    og_variables_set('og_variables_test_unmapped', FALSE, $b->nid);
+    $this->assertIdentical(og_variables_get('og_variables_test_unmapped', 'x', $b->nid), FALSE, 'FALSE override is returned, not the default.');
+
+    // Listing.
+    $names = array_keys(og_variables_list($a->nid));
+    sort($names);
+    $this->assertEqual($names, array('og_variables_test_unmapped', 'undeclared_variable'), 'og_variables_list() returns the own overrides.');
+
+    // Deleting all of a group's overrides.
+    og_variables_del(NULL, $a->nid);
+    $this->assertIdentical(og_variables_list($a->nid), array(), 'All of group A\'s overrides deleted.');
+
+    // Without a group or context, set does nothing.
+    $this->assertFalse(og_variables_set($var, 'nowhere'), 'Set without group or context returns FALSE.');
+
+    // Deleting the group deletes its overrides.
+    $this->assertEqual(count(og_variables_list($b->nid)), 1, 'Group B has an override.');
+    node_delete($b->nid);
+    $this->assertIdentical(db_query('SELECT COUNT(*) FROM {og_variables} WHERE gid = :gid', array(':gid' => $b->nid))->fetchField(), '0', 'Overrides deleted with the group.');
+  }
+
+  /**
+   * The D7 Variable API wrappers used by Open Atrium.
+   */
+  function testCompat() {
+    $a = $this->createGroup();
+    $b = $this->createGroup();
+    $key = 'node_' . $a->nid;
+    $var = 'og_variables_test_color';
+
+    $this->assertIdentical(variable_realm_get('og', $key, $var), 'blue', 'variable_realm_get() falls back to site config.');
+    $this->assertIdentical(variable_realm_get('og', $key, 'og_variables_test_unmapped', 'd'), 'd', 'variable_realm_get() returns the default.');
+    variable_realm_set('og', $key, $var, 'red');
+    $this->assertIdentical(variable_realm_get('og', $key, $var), 'red', 'variable_realm_set()/get() round-trip.');
+    $this->assertIdentical(og_variables_get($var, NULL, $a->nid), 'red', 'variable_realm_set() writes og_variables.');
+    $this->assertEqual(variable_store_list_all('og', $key), array($var), 'variable_store_list_all() lists the group\'s names.');
+
+    // oa_clone copies a space's variables like this.
+    foreach (variable_store_list_all('og', $key) as $name) {
+      variable_realm_set('og', 'node_' . $b->nid, $name, variable_realm_get('og', $key, $name));
+    }
+    $this->assertIdentical(og_variables_get($var, NULL, $b->nid), 'red', 'Copy via the D7 API works.');
+
+    variable_realm_del('og', $key, $var);
+    $this->assertIdentical(variable_realm_get('og', $key, $var), 'blue', 'variable_realm_del() removes the override.');
+    $this->assertIdentical(variable_get_value($var), 'blue', 'variable_get_value() without context gives the site value.');
+    $this->assertIdentical(variable_get_value('og_variables_test_unmapped', array('defaults' => 'oa')), 'oa', 'variable_get_value() accepts oa_basetheme\'s "defaults" option.');
+    variable_set_value($var, 'teal');
+    $this->assertIdentical(config_get('og_variables_test.settings', 'color'), 'teal', 'variable_set_value() writes the mapped config.');
+    $this->assertIdentical(variable_realm_get('other_realm', 'x', $var), 'teal', 'Other realms read the site-wide value.');
+  }
+}
+
+/**
+ * Inheritance through og_subgroups.
+ */
+class OgVariablesSubgroupsTestCase extends OgVariablesTestBase {
+
+  function setUp($modules = array()) {
+    parent::setUp(array_merge(array('og_subgroups'), $modules));
+    og_create_field(OG_USER_INHERITANCE_FIELD, 'node', 'space');
+    $og_field = og_fields_info(OG_AUDIENCE_FIELD);
+    $og_field['field']['settings']['target_type'] = 'node';
+    og_create_field(OG_AUDIENCE_FIELD, 'node', 'space', $og_field);
+  }
+
+  function testInheritance() {
+    $var = 'og_variables_test_color';
+    $parent = $this->createGroup();
+    $child = $this->createGroup($parent);
+    $grandchild = $this->createGroup($child);
+    $other = $this->createGroup();
+    // A child whose parent doesn't pass inheritance on.
+    $closed = $this->createGroup(NULL, FALSE);
+    $closed_child = $this->createGroup($closed);
+
+    $lineage = og_variables_lineage('node', $grandchild->nid);
+    $this->assertEqual($lineage, array(array('node', $grandchild->nid), array('node', $child->nid), array('node', $parent->nid)), 'Lineage is grandchild, child, parent.');
+
+    og_variables_set($var, 'red', $parent->nid);
+    $this->assertIdentical(og_variables_get($var, NULL, $child->nid), 'red', 'Child inherits the parent override.');
+    $this->assertIdentical(og_variables_get($var, NULL, $grandchild->nid), 'red', 'Grandchild inherits the grandparent override.');
+    $this->assertIdentical(og_variables_get($var, NULL, $other->nid), 'blue', 'Unrelated group gets the site value.');
+
+    og_variables_set($var, 'yellow', $child->nid);
+    $this->assertIdentical(og_variables_get($var, NULL, $grandchild->nid), 'yellow', 'Nearest ancestor wins.');
+    $this->assertIdentical(og_variables_get($var, NULL, $parent->nid), 'red', 'Parent keeps its own value.');
+    $this->assertEqual(og_variables_list($grandchild->nid, 'node', TRUE), array($var => 'yellow'), 'Inherited list for the grandchild.');
+    $this->assertEqual(og_variables_list($grandchild->nid), array(), 'Own list for the grandchild is empty.');
+
+    og_variables_del($var, $child->nid);
+    $this->assertIdentical(og_variables_get($var, NULL, $grandchild->nid), 'red', 'After deleting the child override, the grandchild inherits from the parent again.');
+
+    og_variables_set($var, 'red', $closed->nid);
+    $this->assertIdentical(og_variables_get($var, NULL, $closed_child->nid), 'blue', 'No inheritance from a parent without user inheritance (as D7 og_variables).');
+  }
+}
+
+/**
+ * Group context overrides of config, and the admin forms.
+ */
+class OgVariablesContextTestCase extends OgVariablesTestBase {
+
+  function setUp($modules = array()) {
+    parent::setUp(array_merge(array('og_ui'), $modules));
+  }
+
+  function testApplyContext() {
+    $a = $this->createGroup();
+    $var = 'og_variables_test_color';
+    $site_name = config_get('system.core', 'site_name');
+    og_variables_set($var, 'red', $a->nid);
+    og_variables_set('site_name', 'Space A', $a->nid);
+
+    // Only enabled variables are applied.
+    og_variables_apply_context('node', $a->nid);
+    $this->assertIdentical(config_get('og_variables_test.settings', 'color'), 'blue', 'Variables not enabled for groups are not applied.');
+
+    og_variables_allow(array($var, 'site_name'));
+    og_variables_apply_context('node', $a->nid);
+    $this->assertIdentical(config_get('og_variables_test.settings', 'color'), 'red', 'config_get() returns the group value in context.');
+    $this->assertIdentical(config_get('system.core', 'site_name'), 'Space A', 'Site name overridden in context.');
+    $this->assertIdentical(og_variables_get_global($var), 'blue', 'og_variables_get_global() still sees the stored value.');
+    $this->assertIdentical(og_variables_get_global('site_name'), $site_name, 'og_variables_get_global() still sees the stored site name.');
+
+    // Changes while in context are applied straight away.
+    og_variables_set($var, 'orange', $a->nid);
+    $this->assertIdentical(config_get('og_variables_test.settings', 'color'), 'orange', 'Set in context re-applies.');
+    og_variables_del($var, $a->nid);
+    $this->assertIdentical(config_get('og_variables_test.settings', 'color'), 'blue', 'Delete in context re-applies.');
+
+    // Leaving the context restores the stored values.
+    og_variables_apply_context(NULL);
+    $this->assertIdentical(config_get('system.core', 'site_name'), $site_name, 'Site name restored outside the context.');
+    $this->assertIdentical(config('og_variables_test.settings')->get('color'), 'blue', 'Config object outside the context has the stored value.');
+    // The stored config was never written.
+    $this->assertIdentical(config('system.core')->getOriginal('site_name'), $site_name, 'Stored site name untouched.');
+
+    og_variables_disallow(array('site_name'));
+    $this->assertEqual(og_variables_allowed(), array($var), 'og_variables_disallow() removes a name.');
+  }
+
+  /**
+   * A page request in a group context (og_context's node handler).
+   */
+  function testPageContext() {
+    $a = $this->createGroup();
+    $b = $this->createGroup();
+    $var = 'og_variables_test_color';
+    og_variables_allow(array($var, 'site_name'));
+    og_variables_set($var, 'red', $a->nid);
+    og_variables_set('site_name', 'Space A', $a->nid);
+    $site_name = config_get('system.core', 'site_name');
+
+    $user = $this->backdropCreateUser(array('access content'));
+    $this->backdropLogin($user);
+
+    $this->backdropGet('node/' . $a->nid . '/og-variables-test');
+    $this->assertText('color=[red]', 'config_get() sees the group override on a group page.');
+    $this->assertText('site_name=[Space A]', 'Site name overridden on a group page.');
+    $this->assertText('value=[red]', 'variable_get_value() sees the group override.');
+    $this->assertPattern('@<title>[^<]*Space A</title>@', 'Page title uses the group site name.');
+
+    $this->backdropGet('node/' . $b->nid . '/og-variables-test');
+    $this->assertText('color=[blue]', 'Other group gets the site value.');
+    $this->assertText('site_name=[' . $site_name . ']', 'Other group gets the site name.');
+  }
+
+  /**
+   * The settings form and the per-group form.
+   */
+  function testForms() {
+    $var = 'og_variables_test_color';
+    $admin = $this->backdropCreateUser(array('administer og variables', 'access content', 'administer group'));
+    $this->backdropLogin($admin);
+    $a = $this->createGroup();
+
+    $this->backdropGet('group/node/' . $a->nid . '/admin/variables');
+    $this->assertText('No variables can be overridden per group.', 'Empty group form before any variable is enabled.');
+
+    $edit = array("variables[$var]" => TRUE, 'variables[site_name]' => TRUE);
+    $this->backdropPost('admin/config/group/variables', $edit, t('Save configuration'));
+    $enabled = og_variables_allowed();
+    sort($enabled);
+    $this->assertEqual($enabled, array($var, 'site_name'), 'Settings form saved the list.');
+    $this->assertTrue(in_array($var, config_get('og_variables.settings', 'variables')), 'Stored in config.');
+
+    $this->backdropGet('group/node/' . $a->nid . '/admin/variables');
+    $this->assertFieldByName("variables[$var]", 'blue', 'Group form shows the inherited value.');
+    $this->backdropPost(NULL, array("variables[$var]" => 'purple'), t('Save configuration'));
+    backdrop_static_reset('og_variables_load');
+    $this->assertEqual(og_variables_list($a->nid), array($var => 'purple'), 'Only the changed value is stored as an override.');
+    $this->assertFieldByName("variables[$var]", 'purple', 'Group form shows the override.');
+    $this->assertText('Overridden in this group.');
+
+    $this->backdropPost(NULL, array(), t('Reset to defaults'));
+    backdrop_static_reset('og_variables_load');
+    $this->assertEqual(og_variables_list($a->nid), array(), 'Reset deleted the overrides.');
+
+    // A member without the group permission is denied.
+    $member = $this->backdropCreateUser(array('access content'));
+    og_group('node', $a->nid, array('entity' => $member));
+    $this->backdropLogin($member);
+    $this->backdropGet('group/node/' . $a->nid . '/admin/variables');
+    $this->assertResponse(403, 'Members without "manage variables" are denied.');
+  }
+}
