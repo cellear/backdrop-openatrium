@@ -198,3 +198,34 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: Profiles enabling node access modules (og_access) need
   `node_access_rebuild()` at the end of install, or private group content is
   visible to everyone.
+- 2026-12-13: Vendored backdrop-contrib test suites are often stale against
+  their own Backdrop port. Usual causes: content types created in tests have
+  comments disabled/closed (`settings` comment_enabled / comment_default) and
+  field labels hidden by default; no hook_node_info() (ship
+  `config/node.type.*.json` in the test module); `TaxonomyVocabulary` objects;
+  no field instance IDs; node IDs don't start at 1 on test sites; Field UI
+  pages need `administer fields`; unlimited file widgets use `files[..][]`.
+- 2026-12-13: `og_context('node', $node)` caches the context under that
+  group's ID, so a later bare `og_context()` doesn't see it (D7 OG 2.x too).
+  To force a context in tests, add an OG context provider and enable it with
+  `og_context_negotiation_set()`.
+- 2026-12-13: Panopoly's profile-specific SimpleTests run in this repo under
+  the testing profile; PanopolyThemeWebTestCase now detects the missing
+  panopoly profile and enables what the profile would (backdrop-panopoly
+  PR 70). Other Panopoly classes that set `$profile = 'panopoly'` pass only
+  because their setUp() enables what they need.
+- 2026-12-13: Running backdrop-panopoly's test-site.sh next to this repo's
+  sites: its DB names (backdrop, bdtest) are hard-coded, so a copy with other
+  DB names plus SITE_A/SITE_B/PORT_A/PORT_B overrides is needed.
+- 2026-12-13: Backdrop OG defaults `og.settings:og_group_manager_full_access`
+  to TRUE; Open Atrium sets it FALSE (oa_permissions strongarm). With TRUE a
+  space's author passes every OG permission check regardless of roles.
+- 2026-12-13: A Features permission export ports cleanly as "apply each
+  exported permission once, the first time it exists" from hook_install() and
+  hook_modules_enabled() (oa_permissions): it handles permissions of modules
+  ported later without dependency cycles.
+- 2026-12-13: Backdrop 1.35 core already contains the D7 node access LEFT
+  JOIN fix (d.o 3176634) that Open Atrium patched into D7 core.
+- 2026-12-13: Creating a space by API needs `group_group = 1` as well as
+  `group_access`; without it og_access writes no grants and a "private"
+  space is public.
