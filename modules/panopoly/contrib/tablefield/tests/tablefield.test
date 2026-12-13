@@ -1,0 +1,262 @@
+<?php
+
+/**
+ * @file
+ * Tests for the TableField module (Backdrop port of 7.x-3.6).
+ *
+ * D7 tablefield 3.6 ships no tests. These cover what Panopoly relies on:
+ * the widget's form structure, used by table_widget.feature
+ * (FIELD[und][0][tablefield][tabledata][row_N][col_N],
+ * [tablefield][rebuild][count_cols|count_rows], "Header orientation",
+ * "Rebuild Table"), plus rendering, paste import, CSV export and config.
+ */
+
+class TableFieldWidgetTestCase extends BackdropWebTestCase {
+
+  protected $profile = 'testing';
+
+  /**
+   * A user who can create and edit test nodes.
+   */
+  protected $editor;
+
+  public function setUp() {
+    parent::setUp('node', 'field_ui', 'tablefield');
+
+    $this->backdropCreateContentType(array('type' => 'page', 'name' => 'Page'));
+
+    field_create_field(array(
+      'field_name' => 'field_table',
+      'type' => 'tablefield',
+      'cardinality' => 1,
+    ));
+    field_create_instance(array(
+      'field_name' => 'field_table',
+      'entity_type' => 'node',
+      'bundle' => 'page',
+      'label' => 'Table',
+      'widget' => array(
+        'type' => 'tablefield',
+        'settings' => array(
+          'data_sources' => array('paste' => 'paste', 'upload' => 0),
+        ),
+      ),
+      'display' => array(
+        'default' => array(
+          'type' => 'tablefield_default',
+          'settings' => array(
+            'export_csv' => 1,
+            'trim_trailing_cols' => 1,
+            'trim_trailing_rows' => 1,
+          ),
+        ),
+      ),
+    ));
+
+    $this->editor = $this->backdropCreateUser(array(
+      'create page content',
+      'edit own page content',
+      'access content',
+      'export tablefield',
+      'rebuild tablefield',
+    ));
+    $this->backdropLogin($this->editor);
+  }
+
+  /**
+   * Returns the widget form name for a cell.
+   */
+  protected function cell($row, $col) {
+    return "field_table[und][0][tablefield][tabledata][row_$row][col_$col]";
+  }
+
+  /**
+   * The widget exposes the D7 3.x form structure Panopoly's Behat tests use.
+   */
+  public function testWidgetStructure() {
+    $this->backdropGet('node/add/page');
+    $this->assertResponse(200);
+    // Default 5x5 table.
+    $this->assertFieldByName($this->cell(0, 0), '', 'First cell present.');
+    $this->assertFieldByName($this->cell(4, 4), '', 'Cell row_4/col_4 present (default 5x5).');
+    $this->assertNoFieldByName($this->cell(5, 0), NULL, 'No sixth row by default.');
+    $this->assertFieldByName('field_table[und][0][tablefield][rebuild][count_cols]', '5');
+    $this->assertFieldByName('field_table[und][0][tablefield][rebuild][count_rows]', '5');
+    $this->assertFieldByName('field_table[und][0][tablefield][rebuild][header_orientation]', 'Horizontal');
+    $this->assertText(t('Header orientation'));
+    $this->assertFieldById('edit-field-table-und-0-tablefield-rebuild-rebuild', t('Rebuild Table'));
+    // Paste import is enabled for this instance.
+    $this->assertFieldByName('data[field-table-und-0-tablefield-pasted]');
+  }
+
+  /**
+   * Saving a table stores and renders it with a horizontal header.
+   */
+  public function testSaveAndRender() {
+    $edit = array('title' => 'Table page');
+    $edit[$this->cell(0, 0)] = 'c-1-r-1';
+    $edit[$this->cell(0, 1)] = 'c-2-r-1';
+    $edit[$this->cell(1, 0)] = 'c-1-r-2';
+    $edit[$this->cell(1, 1)] = 'c-2-r-2';
+    $edit[$this->cell(2, 0)] = 'c-1-r-3';
+    $edit[$this->cell(2, 1)] = 'c-2-r-3';
+    $this->backdropPost('node/add/page', $edit, t('Save'));
+    $this->assertText('Table page');
+    $this->assertText('c-2-r-3');
+
+    // The first row is the header (scope="col"), the rest are td cells.
+    $th = $this->xpath('//table[contains(@class, "tablefield")]//th[@scope="col" and normalize-space(.)="c-1-r-1"]');
+    $this->assertEqual(count($th), 1, 'First row rendered as column header.');
+    $td = $this->xpath('//table[contains(@class, "tablefield")]//td[normalize-space(.)="c-2-r-3"]');
+    $this->assertEqual(count($td), 1, 'Body cell rendered as td.');
+
+    // Trailing empty rows and columns are trimmed on display.
+    $cols = $this->xpath('//table[contains(@class, "tablefield")]//thead//th');
+    $this->assertEqual(count($cols), 2, 'Empty trailing columns trimmed.');
+
+    // Values survive a reload of the edit form.
+    $node = $this->backdropGetNodeByTitle('Table page');
+    $this->backdropGet('node/' . $node->nid . '/edit');
+    $this->assertFieldByName($this->cell(2, 1), 'c-2-r-3');
+  }
+
+  /**
+   * The non-JS "Rebuild Table" button resizes the table.
+   */
+  public function testRebuild() {
+    $edit = array(
+      'title' => 'Rebuilt',
+      'field_table[und][0][tablefield][rebuild][count_cols]' => 3,
+      'field_table[und][0][tablefield][rebuild][count_rows]' => 2,
+    );
+    $this->backdropPost('node/add/page', $edit, t('Rebuild Table'));
+    $this->assertText(t('Table structure rebuilt.'));
+    $this->assertFieldByName($this->cell(1, 2), '');
+    $this->assertNoFieldByName($this->cell(2, 0), NULL, 'Third row removed.');
+    $this->assertNoFieldByName($this->cell(0, 3), NULL, 'Fourth column removed.');
+
+    $edit = array();
+    foreach (array(0, 1) as $r) {
+      foreach (array(0, 1, 2) as $c) {
+        $edit[$this->cell($r, $c)] = 'c-' . ($c + 1) . '-r-' . ($r + 1);
+      }
+    }
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $this->assertText('c-3-r-2');
+    $th = $this->xpath('//table[contains(@class, "tablefield")]//th[@scope="col" and normalize-space(.)="c-1-r-1"]');
+    $this->assertEqual(count($th), 1, 'c-1-r-1 is a column header.');
+  }
+
+  /**
+   * The rebuild button also answers over AJAX (the IPE modal uses this).
+   */
+  public function testRebuildAjax() {
+    $this->backdropGet('node/add/page');
+    $edit = array(
+      'field_table[und][0][tablefield][rebuild][count_cols]' => 3,
+      'field_table[und][0][tablefield][rebuild][count_rows]' => 2,
+    );
+    // The inserted fragment isn't a full document; keep DOMDocument quiet.
+    $previous = libxml_use_internal_errors(TRUE);
+    $commands = $this->backdropPostAJAX(NULL, $edit, 'field-table-und-0-tablefield-rebuild');
+    libxml_clear_errors();
+    libxml_use_internal_errors($previous);
+    $html = '';
+    foreach ($commands as $command) {
+      if (isset($command['data']) && is_string($command['data'])) {
+        $html .= $command['data'];
+      }
+    }
+    $this->assertTrue(strpos($html, 'Table structure rebuilt.') !== FALSE, 'AJAX response carries the status message.');
+    $this->assertTrue(strpos($html, 'name="' . $this->cell(1, 2) . '"') !== FALSE, 'AJAX response holds the rebuilt 3x2 table.');
+    $this->assertTrue(strpos($html, 'name="' . $this->cell(2, 0) . '"') === FALSE, 'AJAX response has no third row.');
+  }
+
+  /**
+   * Header orientation Vertical and Both, as in table_widget.feature.
+   */
+  public function testHeaderOrientation() {
+    foreach (array('Vertical', 'Both') as $orientation) {
+      $edit = array(
+        'title' => "Orientation $orientation",
+        'field_table[und][0][tablefield][rebuild][count_cols]' => 3,
+        'field_table[und][0][tablefield][rebuild][count_rows]' => 2,
+        'field_table[und][0][tablefield][rebuild][header_orientation]' => $orientation,
+      );
+      $this->backdropPost('node/add/page', $edit, t('Rebuild Table'));
+      $this->assertText(t('Table structure rebuilt.'));
+      $edit = array();
+      foreach (array(0, 1) as $r) {
+        foreach (array(0, 1, 2) as $c) {
+          $edit[$this->cell($r, $c)] = 'c-' . ($c + 1) . '-r-' . ($r + 1);
+        }
+      }
+      $this->backdropPost(NULL, $edit, t('Save'));
+      $this->assertText('c-3-r-2');
+      // The first column of row 2 is a header cell in both modes.
+      $th = $this->xpath('//table[contains(@class, "tablefield")]//th[normalize-space(.)="c-1-r-2"]');
+      $this->assertEqual(count($th), 1, "$orientation: first column is a header.");
+      $col = $this->xpath('//table[contains(@class, "tablefield")]//th[@scope="col" and normalize-space(.)="c-2-r-1"]');
+      if ($orientation == 'Both') {
+        $this->assertEqual(count($col), 1, 'Both: first row is a column header.');
+      }
+      else {
+        $this->assertEqual(count($col), 0, 'Vertical: first row is not a column header.');
+      }
+    }
+  }
+
+  /**
+   * Pasted data replaces the table.
+   */
+  public function testPasteImport() {
+    $edit = array(
+      'delimiter[field-table-und-0-tablefield-pasted]' => ',',
+      'data[field-table-und-0-tablefield-pasted]' => "h1,h2,h3\na,b,c\nd,e,f",
+    );
+    $this->backdropPost('node/add/page', $edit, t('Import & Rebuild'));
+    $this->assertText(t('Successfully imported pasted data.'));
+    $this->assertFieldByName($this->cell(0, 2), 'h3');
+    $this->assertFieldByName($this->cell(2, 2), 'f');
+  }
+
+  /**
+   * CSV export streams the table using the configured separator.
+   */
+  public function testCsvExportAndSettings() {
+    $edit = array('title' => 'Export me');
+    $edit[$this->cell(0, 0)] = 'a';
+    $edit[$this->cell(0, 1)] = 'b';
+    $edit[$this->cell(1, 0)] = 'c';
+    $edit[$this->cell(1, 1)] = 'd';
+    $this->backdropPost('node/add/page', $edit, t('Save'));
+    $this->assertLink(t('Export Table Data'));
+    $node = $this->backdropGetNodeByTitle('Export me');
+
+    $this->backdropGet("tablefield/export/node/{$node->nid}/field_table/und/0");
+    $this->assertResponse(200);
+    $this->assertTrue(strpos($this->backdropGetContent(), "a,b,,,\n") === 0, 'CSV export uses comma separator.');
+
+    // Change the separator through the settings form (config, not variables).
+    $admin = $this->backdropCreateUser(array('configure tablefield', 'access content', 'export tablefield'));
+    $this->backdropLogin($admin);
+    $this->backdropPost('admin/config/content/tablefield', array('csv_separator' => ';'), t('Save configuration'));
+    $this->assertEqual(config_get('tablefield.settings', 'csv_separator'), ';', 'Separator saved to config.');
+    $this->backdropGet("tablefield/export/node/{$node->nid}/field_table/und/0");
+    $this->assertTrue(strpos($this->backdropGetContent(), "a;b;;;\n") === 0, 'CSV export uses the configured separator.');
+  }
+
+  /**
+   * Field-level access is checked on export.
+   */
+  public function testExportAccess() {
+    $node = $this->backdropCreateNode(array('type' => 'page', 'status' => 0, 'uid' => 1));
+    $this->backdropGet("tablefield/export/node/{$node->nid}/field_table/und/0");
+    $this->assertResponse(403, 'Unpublished node of another user is not exported.');
+    $this->backdropGet("tablefield/export/node/999/field_table/und/0");
+    $this->assertResponse(404);
+    $this->backdropGet("tablefield/export/node/{$node->nid}/body/und/0");
+    $this->assertResponse(404, 'Non-tablefield field is not exported.');
+  }
+
+}

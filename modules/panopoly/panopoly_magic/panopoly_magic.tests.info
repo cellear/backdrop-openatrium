@@ -1,0 +1,11 @@
+[PanopolyMagicSettingsTestCase]
+name = Panopoly Magic settings
+description = Settings live in config, legacy variables still override them, and the settings form saves them.
+group = Panopoly
+file = tests/panopoly_magic.test
+
+[PanopolyMagicPreviewTestCase]
+name = Panopoly Magic previews
+description = The IPE "Add content" dialog previews and the live preview on pane configuration forms.
+group = Panopoly
+file = tests/panopoly_magic.test

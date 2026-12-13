@@ -1,0 +1,71 @@
+<?php
+
+/**
+ * @file
+ * Tests node add/edit forms when Page Manager overrides them.
+ */
+
+/**
+ * Test node add and edit through Page Manager's node_edit task.
+ *
+ * Backdrop port: added because node_form() requires a Node entity, which
+ * the D7 code built as a plain stdClass.
+ */
+class PageManagerNodeAddTestCase extends BackdropWebTestCase {
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setUp() {
+    parent::setUp('page_manager');
+
+    $this->backdropCreateContentType(array('type' => 'page', 'name' => 'Page'));
+
+    // Turn on the node_edit override (node/add/% and node/%node/edit), as
+    // panopoly_core does.
+    variable_set('page_manager_node_edit_disabled', FALSE);
+    menu_rebuild();
+  }
+
+  /**
+   * Test that node add and edit forms work through Page Manager.
+   */
+  public function testNodeAddEdit() {
+    $item = menu_get_item('node/add/page');
+    $this->assertEqual($item['page_callback'], 'page_manager_node_add', 'node/add/page is handled by Page Manager.');
+
+    $account = $this->backdropCreateUser(array('create page content', 'edit own page content'));
+    $this->backdropLogin($account);
+
+    $this->backdropGet('node/add/page');
+    $this->assertResponse(200);
+    $this->assertFieldByName('title', '', 'Node add form is shown.');
+
+    $title = $this->randomName(8);
+    $this->backdropPost('node/add/page', array('title' => $title), t('Save'));
+    $node = $this->backdropGetNodeByTitle($title);
+    $this->assertTrue($node && $node->nid, 'Node was created through the Page Manager node add form.');
+    $this->assertTrue($node instanceof Node, 'Saved node is a Node entity.');
+    $this->assertEqual($node->uid, $account->uid, 'Node author is the current user.');
+
+    $this->backdropGet('node/' . $node->nid . '/edit');
+    $this->assertResponse(200);
+    $this->assertFieldByName('title', $title, 'Node edit form is shown.');
+  }
+
+  /**
+   * Test the node_add_form context.
+   */
+  public function testNodeAddFormContext() {
+    $account = $this->backdropCreateUser(array('create page content'));
+    $this->backdropLogin($account);
+    // Context creation runs in the test process with the test user.
+    $GLOBALS['user'] = $account;
+
+    ctools_include('context');
+    $context = ctools_context_create('node_add_form', 'page');
+    $this->assertTrue(!empty($context->form), 'node_add_form context built a form.');
+    $this->assertTrue(isset($context->node_type) && $context->node_type == 'page', 'Context has the node type.');
+  }
+
+}

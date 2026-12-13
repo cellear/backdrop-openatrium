@@ -1,0 +1,38 @@
+{
+    "_config_name": "node.type.panopoly_test_page",
+    "type": "panopoly_test_page",
+    "name": "Test Page",
+    "description": "Used for the automated tests for making content pages.",
+    "settings": {
+        "promote_default": false,
+        "status_default": 1,
+        "promote_enabled": true,
+        "sticky_enabled": true,
+        "sticky_default": false,
+        "revision_enabled": true,
+        "revision_default": false,
+        "scheduling_enabled": true,
+        "node_preview": true,
+        "node_submitted": true,
+        "node_user_picture": false,
+        "node_submitted_format": "[node:created:medium] by [node:author]",
+        "menu_default": false,
+        "menu_options": [
+            "main-menu"
+        ],
+        "menu_parent": "main-menu:0",
+        "comment_enabled": false,
+        "comment_default": 1,
+        "hidden_path": false,
+        "language": 0,
+        "node_permissions": true
+    },
+    "base": "node_content",
+    "module": "node",
+    "help": "This message appears in the system help region when you create a node.",
+    "modified": false,
+    "disabled": false,
+    "has_title": true,
+    "title_label": "Title",
+    "orig_type": "panopoly_test_page"
+}

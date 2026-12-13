@@ -1,0 +1,10 @@
+name = Organic groups context
+description = "Get a group from a viewed page."
+package = "Organic groups"
+dependencies[] = og
+backdrop = 1.x
+type = module
+
+; Views default arguments
+; Views access plugin
+; Tests

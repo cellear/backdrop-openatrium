@@ -1,0 +1,17 @@
+[MediaInternetBrowserWebTabTestCase]
+name = Media browser web tab test
+description = Tests the media browser web tab.
+group = Media Internet
+file = media_internet.test
+
+[MediaInternetRemoteFileTestCase]
+name = Remote media file handler provider
+description = Test the default remote file handler.
+group = Media Internet
+file = media_internet.test
+
+[MediaInternetProviderTestCase]
+name = Custom media provider test
+description = Tests the media internet custom media provider support.
+group = Media Internet
+file = media_internet.test

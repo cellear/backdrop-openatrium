@@ -1,0 +1,6 @@
+{
+    "_config_name": "panopoly_users.settings",
+    "login_destination": "<front>",
+    "remove_tabs": true,
+    "d7_password_reset": true
+}

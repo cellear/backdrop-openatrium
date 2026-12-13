@@ -1,0 +1,73 @@
+<?php
+/**
+ * @file
+ * Tests for the Drupal 7 Entity API function names in entity_compat.
+ */
+
+class EntityCompatTestCase extends BackdropWebTestCase {
+  protected $profile = 'panopoly';
+
+  function setUp() {
+    parent::setUp('node', 'entity_compat');
+    $this->backdropCreateContentType(array('type' => 'page', 'name' => 'Page'));
+  }
+
+  /**
+   * Tests load, save, id and delete through the D7 function names.
+   */
+  function testCrud() {
+    $node = $this->backdropCreateNode(array('type' => 'page', 'title' => 'Original'));
+    $nid = $node->nid;
+
+    $loaded = entity_load_single('node', $nid);
+    $this->assertEqual($loaded->title, 'Original', 'entity_load_single() loads the node.');
+    $this->assertEqual(entity_id('node', $loaded), $nid, 'entity_id() returns the node ID.');
+
+    $loaded->title = 'Changed';
+    $result = entity_save('node', $loaded);
+    $this->assertEqual($result, SAVED_UPDATED, 'entity_save() returns SAVED_UPDATED.');
+    $this->assertEqual(entity_load_unchanged('node', $nid)->title, 'Changed', 'entity_save() stored the change.');
+
+    $new = entity_create('node', array('type' => 'page', 'title' => 'New', 'uid' => 1));
+    $this->assertNull(entity_id('node', $new), 'entity_id() is NULL for an unsaved entity.');
+    $this->assertEqual(entity_save('node', $new), SAVED_NEW, 'entity_save() returns SAVED_NEW.');
+    $this->assertTrue(entity_id('node', $new) > 0, 'entity_id() returns the new ID.');
+
+    entity_delete('node', $nid);
+    $this->assertFalse(entity_load_unchanged('node', $nid), 'entity_delete() deleted the node.');
+
+    $account = $this->backdropCreateUser();
+    $this->assertEqual(entity_id('user', $account), $account->uid, 'entity_id() works for users.');
+  }
+
+  /**
+   * Tests the helpers that wrap Entity Plus and core.
+   */
+  function testHelpers() {
+    $this->assertTrue(entity_type_is_fieldable('node'), 'Nodes are fieldable.');
+    $this->assertFalse(entity_type_is_fieldable('no_such_type'), 'Unknown types are not fieldable.');
+    $form = entity_form('node', entity_create('node', array('type' => 'page', 'uid' => 1)));
+    $this->assertTrue(is_array($form) && isset($form['title']), 'entity_form() returns the node form (Entity Plus form callback).');
+    $this->assertFalse(entity_form('file', entity_create('file', array())), 'entity_form() is FALSE without a form callback.');
+
+    $list = entity_metadata_language_list();
+    $this->assertTrue(isset($list[LANGUAGE_NONE]), 'Language list includes language neutral.');
+
+    $data = new stdClass();
+    entity_property_verbatim_set($data, 'foo', 'bar', NULL, 'text', array());
+    $this->assertEqual(entity_property_verbatim_get($data, array(), 'foo', 'text', array()), 'bar', 'Verbatim property get and set.');
+
+    $node = $this->backdropCreateNode(array('type' => 'page', 'title' => 'Viewed'));
+    $build = entity_metadata_view_single(array($node->nid => $node), 'full', NULL, 'node');
+    $this->assertTrue(isset($build['node'][$node->nid]), 'entity_metadata_view_single() builds a render array.');
+
+    // Entity API call patterns that core already serves.
+    $build = entity_view_multiple('node', array($node->nid => $node), 'teaser');
+    $this->assertTrue(isset($build['node'][$node->nid]), 'Core entity_view_multiple() has the Entity API entity_view() signature.');
+    $admin = $this->backdropCreateUser(array('bypass node access'));
+    $this->assertTrue(entity_access('update', 'node', $node, $admin), 'Core entity_access() keeps the Entity API signature.');
+    $byname = entity_load_multiple_by_name('node', array($node->nid));
+    $this->assertTrue(isset($byname[$node->nid]), 'entity_load_multiple_by_name() from Entity Plus.');
+  }
+
+}

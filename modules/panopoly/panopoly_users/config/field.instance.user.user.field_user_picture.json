@@ -1,0 +1,70 @@
+{
+    "_config_name": "field.instance.user.user.field_user_picture",
+    "bundle": "user",
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "image",
+            "settings": {
+                "image_link": "",
+                "image_style": "",
+                "image_float": "",
+                "image_load": "auto"
+            },
+            "type": "image",
+            "weight": 2
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "user",
+    "field_name": "field_user_picture",
+    "label": "Picture",
+    "required": 0,
+    "settings": {
+        "alt_field": 1,
+        "default_image": 0,
+        "file_directory": "pictures",
+        "file_extensions": "png gif jpg jpeg",
+        "max_filesize": "",
+        "title_field": 0,
+        "user_register_form": 0,
+        "min_dimensions": "80x80",
+        "max_dimensions": "",
+        "alt_field_required": 0,
+        "orientate": 0
+    },
+    "widget": {
+        "active": 1,
+        "module": "image",
+        "settings": {
+            "manualcrop_crop_info": 1,
+            "manualcrop_default_crop_area": 1,
+            "manualcrop_enable": 1,
+            "manualcrop_inline_crop": 0,
+            "manualcrop_instant_crop": 0,
+            "manualcrop_instant_preview": 1,
+            "manualcrop_keyboard": 1,
+            "manualcrop_maximize_default_crop_area": 1,
+            "manualcrop_require_cropping": [],
+            "manualcrop_styles_list": {
+                "panopoly_image_full": "panopoly_image_full"
+            },
+            "manualcrop_styles_mode": "include",
+            "manualcrop_thumblist": 0,
+            "preview_image_style": "panopoly_image_featured",
+            "progress_indicator": "throbber",
+            "browser_view": "image_library"
+        },
+        "type": "image_image",
+        "weight": 3
+    },
+    "deleted": 0,
+    "default_value": null,
+    "default_value_function": null
+}

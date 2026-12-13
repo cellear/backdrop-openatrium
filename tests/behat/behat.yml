@@ -1,0 +1,37 @@
+# Open Atrium acceptance features. Paths are those inside the D7 baseline
+# container (d7-baseline/), where the repo is mounted at /repo and the site
+# at /var/www/drupal. The Backdrop run will override these in its own file.
+default:
+  autoload:
+    '': '%paths.base%/bootstrap'
+  suites:
+    default:
+      paths: ['%paths.base%/features']
+      contexts:
+        - FeatureContext
+        - Drupal\DrupalExtension\Context\DrupalContext
+        - Drupal\DrupalExtension\Context\MinkContext
+        - Drupal\DrupalExtension\Context\MessageContext
+  extensions:
+    Behat\MinkExtension:
+      goutte: ~
+      selenium2:
+        wd_host: http://localhost:4444/wd/hub
+        browser: chrome
+      base_url: 'http://localhost:8080'
+      files_path: '%paths.base%/files'
+    Drupal\DrupalExtension:
+      blackbox: ~
+      api_driver: drupal
+      drush:
+        root: /var/www/drupal
+      drupal:
+        drupal_root: /var/www/drupal
+      region_map:
+        content: '#main-content, .oa-layout-content, .pane-page-content, #content, main'
+        sidebar: '.oa-layout-sidebar, .region-sidebar-first'
+      text:
+        log_in: 'Log in'
+        log_out: 'Log out'
+        password_field: 'Password'
+        username_field: 'Username'

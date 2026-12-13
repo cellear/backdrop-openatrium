@@ -1,0 +1,29 @@
+{
+    "_config_name": "image.style.panopoly_image_full",
+    "storage": 4,
+    "module": "panopoly_images",
+    "label": "Full width (of the containing region - could upscale small images)",
+    "name": "panopoly_image_full",
+    "effects": [
+        {
+            "name": "manualcrop_crop",
+            "data": {
+                "width": 20,
+                "height": 20,
+                "keepproportions": 0,
+                "reuse_crop_style": "",
+                "style_name": "panopoly_image_full"
+            },
+            "weight": 1
+        },
+        {
+            "name": "image_scale",
+            "data": {
+                "width": 960,
+                "height": "",
+                "upscale": 0
+            },
+            "weight": 2
+        }
+    ]
+}

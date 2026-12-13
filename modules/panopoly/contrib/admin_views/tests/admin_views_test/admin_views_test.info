@@ -1,0 +1,7 @@
+name = Administration views test
+description = Administration views test module
+backdrop = 1.x
+type = module
+package = Testing
+hidden = TRUE
+dependencies[] = admin_views

@@ -1,0 +1,8 @@
+name = "Mime Mail Action"
+description = "Provide actions for Mime Mail."
+package = Mail
+dependencies[] = mimemail
+dependencies[] = trigger
+version = BACKDROP_VERSION
+backdrop = 1.x
+

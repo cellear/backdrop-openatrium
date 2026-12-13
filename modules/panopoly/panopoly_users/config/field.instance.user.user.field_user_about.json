@@ -1,0 +1,43 @@
+{
+    "_config_name": "field.instance.user.user.field_user_about",
+    "bundle": "user",
+    "default_value": null,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 1
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "user",
+    "field_name": "field_user_about",
+    "label": "About",
+    "required": 0,
+    "settings": {
+        "display_summary": 0,
+        "text_processing": 1,
+        "user_register_form": 0,
+        "allowed_formats": []
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "rows": 20,
+            "summary_rows": 5
+        },
+        "type": "text_textarea_with_summary",
+        "weight": 2
+    },
+    "deleted": 0,
+    "default_value_function": null
+}

@@ -1,0 +1,447 @@
+<?php
+/**
+ * @file
+ * Tests for Panopoly Widgets.
+ *
+ * The widgets are used through the Panels IPE, which needs JavaScript, so the
+ * *_widget.feature scenarios are checked with Behat (see README.md). These
+ * tests cover the converted Drupal 7 exports and the server-side behaviour
+ * the features rely on: pane types, fields, the spotlight field type, the
+ * "Add content item" title/nid handling, the submenu and table tweaks.
+ */
+
+/**
+ * Shared setup: the testing profile with panopoly_widgets and its
+ * dependencies (the panopoly profile's dependencies are enabled without their
+ * own by SimpleTest; see LEARNINGS/porting.md).
+ */
+abstract class PanopolyWidgetsWebTestCase extends BackdropWebTestCase {
+  protected $profile = 'testing';
+
+  public function setUp() {
+    $modules = func_get_args();
+    $modules = isset($modules[0]) && is_array($modules[0]) ? $modules[0] : $modules;
+    parent::setUp(array_merge(array('panopoly_widgets'), $modules));
+    // Views caches its plugin list; the views_content panel_pane display
+    // must be known before the widget View is used.
+    views_include_handlers(TRUE);
+    module_implements_reset();
+    backdrop_static_reset();
+    views_invalidate_cache();
+    entity_info_cache_clear();
+    field_info_cache_clear();
+  }
+
+  /**
+   * Creates a fieldable panels pane entity of the given widget bundle.
+   */
+  protected function createPane($bundle, array $values = array()) {
+    $entity = fieldable_panels_panes_create(array('bundle' => $bundle) + $values);
+    fieldable_panels_panes_save($entity);
+    return $entity;
+  }
+
+  /**
+   * Saves a managed image file from SimpleTest's test images.
+   */
+  protected function createImageFile() {
+    $images = $this->backdropGetTestFiles('image');
+    $image = reset($images);
+    // Each call gets its own copy: file URIs are unique.
+    $uri = file_unmanaged_copy($image->uri, 'public://', FILE_EXISTS_RENAME);
+    $file = entity_create('file', array(
+      'uri' => $uri,
+      'filename' => basename($uri),
+      'filemime' => 'image/png',
+      'uid' => 1,
+      'status' => FILE_STATUS_PERMANENT,
+    ));
+    $file->save();
+    return $file;
+  }
+
+  /**
+   * Renders a pane entity to HTML.
+   */
+  protected function renderPane($entity) {
+    $build = fieldable_panels_panes_view($entity);
+    return backdrop_render($build);
+  }
+}
+
+/**
+ * Install: pane types, fields, View, settings, permissions, integrations.
+ */
+class PanopolyWidgetsInstallTestCase extends PanopolyWidgetsWebTestCase {
+
+  public function setUp() {
+    // Linkit came with panopoly_wysiwyg in D7 Panopoly; the widgets use it.
+    parent::setUp('linkit');
+  }
+
+  public function testInstall() {
+    // Pane types (D7: bundles added in hook_entity_info_alter()).
+    $expected = array(
+      'quick_links' => 'Add links',
+      'basic_file' => 'Add file',
+      'image' => 'Add image',
+      'text' => 'Add text',
+      'map' => 'Add map',
+      'table' => 'Add table',
+      'video' => 'Add video',
+      'spotlight' => 'Add spotlight',
+    );
+    $info = entity_get_info('fieldable_panels_pane');
+    foreach ($expected as $bundle => $label) {
+      $this->assertTrue(fieldable_panels_pane_type_load($bundle), format_string('Pane type @b exists.', array('@b' => $bundle)));
+      $this->assertEqual($info['bundles'][$bundle]['label'], $label, format_string('Bundle @b is labelled "@l".', array('@b' => $bundle, '@l' => $label)));
+      $this->assertEqual($info['bundles'][$bundle]['pane category'], 'Custom');
+      $this->assertTrue($info['bundles'][$bundle]['pane top level']);
+      $this->assertTrue(file_exists($info['bundles'][$bundle]['pane icon']), format_string('Icon for @b exists.', array('@b' => $bundle)));
+    }
+
+    // Fields and instances from the Features exports.
+    $instances = array(
+      'basic_file' => array('field_basic_file_file', 'field_basic_file_text'),
+      'image' => array('field_basic_image_caption', 'field_basic_image_image', 'field_basic_image_link'),
+      'map' => array('field_map_address', 'field_map_information'),
+      'quick_links' => array('field_quick_links_links'),
+      'spotlight' => array('field_basic_spotlight_duration', 'field_basic_spotlight_items', 'field_basic_spotlight_pager'),
+      'table' => array('field_basic_table_table'),
+      'text' => array('field_basic_text_text'),
+      'video' => array('field_video_file'),
+    );
+    foreach ($instances as $bundle => $field_names) {
+      foreach ($field_names as $field_name) {
+        $this->assertTrue(field_info_instance('fieldable_panels_pane', $field_name, $bundle), format_string('Instance @f on @b exists.', array('@f' => $field_name, '@b' => $bundle)));
+      }
+    }
+    $field = field_info_field('field_basic_spotlight_items');
+    $this->assertEqual($field['type'], 'panopoly_spotlight');
+    $this->assertTrue(db_field_exists('field_data_field_basic_spotlight_items', 'field_basic_spotlight_items_alt'), 'Spotlight field has an alt column.');
+    $this->assertEqual(field_info_field('field_basic_table_table')['type'], 'tablefield');
+    $this->assertEqual(field_info_field('field_quick_links_links')['type'], 'link_field');
+
+    // File extensions come from the settings.
+    $instance = field_info_instance('fieldable_panels_pane', 'field_basic_file_file', 'basic_file');
+    $this->assertEqual($instance['settings']['file_extensions'], PANOPOLY_WIDGETS_FILE_EXTENSIONS_DEFAULT);
+    $this->assertEqual($instance['widget']['type'], 'media_generic');
+    // Image size limits use Backdrop's keys.
+    $instance = field_info_instance('fieldable_panels_pane', 'field_basic_image_image', 'image');
+    $this->assertTrue(array_key_exists('min_dimensions', $instance['settings']), 'Image instance uses min_dimensions.');
+    $this->assertFalse(array_key_exists('min_resolution', $instance['settings']), 'D7 min_resolution key is gone.');
+
+    // The "Add content item" / "Add content list" View.
+    $view = views_get_view('panopoly_widgets_general_content');
+    $this->assertTrue($view, 'View panopoly_widgets_general_content exists.');
+    $this->assertEqual($view->display['piece_of_content']->display_plugin, 'panel_pane');
+    $this->assertEqual($view->display['list_of_content']->display_plugin, 'panel_pane');
+    $roles = $view->display['piece_of_content']->display_options['filters']['title']['expose']['remember_roles'];
+    $this->assertEqual($roles['authenticated'], 'authenticated', 'D7 role ids in the View became role names.');
+
+    // Permissions from D7 defaultconfig.
+    $editor = user_role_load('editor');
+    $administrator = user_role_load('administrator');
+    foreach (array($editor, $administrator) as $role) {
+      if ($role) {
+        $this->assertTrue(in_array('create fieldable text', $role->permissions), format_string('@r may create text widgets.', array('@r' => $role->name)));
+      }
+    }
+    $authenticated = user_role_load(BACKDROP_AUTHENTICATED_ROLE);
+    $this->assertTrue(in_array('access media browser', $authenticated->permissions), 'Authenticated users may use the media browser.');
+
+    // Linkit profile and file displays (unchanged D7 exports).
+    $this->assertTrue(linkit_profile_load('content_fields'), 'Linkit profile content_fields exists.');
+    $display = config_get('file_display.video', 'default');
+    $this->assertEqual($display['formatter'], 'file_entity_chain');
+    $displays = $display['settings']['file_entity_chain']['displays'];
+    $this->assertTrue(!empty($displays['media_youtube_video']['status']), 'YouTube video display is enabled for videos.');
+    $this->assertEqual($displays['media_vimeo_image']['settings']['image_style'], 'panopoly_image_video', 'hook_file_default_displays_alter() applied.');
+  }
+
+  /**
+   * CTools content types: widgets show up as top-level "Custom" panes.
+   */
+  public function testContentTypes() {
+    // Reusable panes are only listed on admin/Panels paths; not needed here.
+    ctools_include('content');
+    $plugin = ctools_get_content_type('fieldable_panels_pane');
+    $subtypes = ctools_content_get_subtypes($plugin);
+    $this->assertEqual($subtypes['text']['title'], 'Add text');
+    $this->assertEqual($subtypes['text']['category'], 'Custom');
+    $this->assertTrue($subtypes['text']['top level'], 'Text widget is top level.');
+    $this->assertEqual($plugin['render callback'], 'panopoly_widgets_fieldable_panels_pane_render', 'FPP render callback is wrapped.');
+
+    $subtypes = ctools_content_get_subtypes('menu_tree');
+    $this->assertEqual($subtypes['main-menu']['title'], 'Add submenu', 'Main menu tree is the "Add submenu" widget.');
+    $this->assertTrue($subtypes['main-menu']['top level']);
+    foreach ($subtypes['main-menu']['admin css'] as $file) {
+      $this->assertTrue(file_exists($file), format_string('Submenu admin CSS @f exists.', array('@f' => $file)));
+    }
+    foreach ($subtypes['main-menu']['admin js'] as $file) {
+      $this->assertTrue(file_exists($file), format_string('Submenu admin JS @f exists.', array('@f' => $file)));
+    }
+
+    $subtypes = ctools_content_get_subtypes('views_panes');
+    $this->assertEqual($subtypes['panopoly_widgets_general_content-piece_of_content']['title'], 'Add content item');
+    $this->assertEqual($subtypes['panopoly_widgets_general_content-list_of_content']['title'], 'Add content list');
+  }
+
+  /**
+   * The settings page updates the "Add file" allowed extensions.
+   */
+  public function testSettingsForm() {
+    $this->backdropLogin($this->backdropCreateUser(array('administer site configuration')));
+    $this->backdropGet('admin/config/panopoly/widgets');
+    $this->assertFieldByName('file_extensions', str_replace(' ', ', ', PANOPOLY_WIDGETS_FILE_EXTENSIONS_DEFAULT));
+    $this->backdropPost(NULL, array('file_extensions' => 'pdf, txt', 'spotlight_pause_play_buttons' => FALSE), t('Save configuration'));
+    field_info_cache_clear();
+    $instance = field_info_instance('fieldable_panels_pane', 'field_basic_file_file', 'basic_file');
+    $this->assertEqual($instance['settings']['file_extensions'], 'pdf txt');
+    $this->assertEqual(config_get('panopoly_widgets.settings', 'file_extensions'), 'pdf txt');
+    $this->assertFalse(config_get('panopoly_widgets.settings', 'spotlight_pause_play_buttons'));
+  }
+}
+
+/**
+ * Widget rendering: spotlight, image link, required files, table form.
+ */
+class PanopolyWidgetsRenderTestCase extends PanopolyWidgetsWebTestCase {
+
+  /**
+   * spotlight_widget.feature: slides render; empty title is not "Spotlight".
+   */
+  public function testSpotlight() {
+    $file = $this->createImageFile();
+    $pane = $this->createPane('spotlight', array(
+      'title' => '',
+      'field_basic_spotlight_duration' => array(LANGUAGE_NONE => array(array('value' => 3))),
+      'field_basic_spotlight_pager' => array(LANGUAGE_NONE => array(array('value' => 'full'))),
+      'field_basic_spotlight_items' => array(LANGUAGE_NONE => array(
+        array('fid' => $file->fid, 'title' => 'Testing item title', 'link' => 'http://drupal.org', 'description' => 'Testing description', 'alt' => 'Slide alt'),
+        array('fid' => $file->fid, 'title' => 'Second slide', 'link' => '', 'description' => 'Second description', 'alt' => ''),
+      )),
+    ));
+    $pane = fieldable_panels_panes_load($pane->fpid);
+    $items = $pane->field_basic_spotlight_items[LANGUAGE_NONE];
+    $this->assertEqual($items[0]['field_title'], 'Testing item title', 'Slide title survives the file load.');
+    $this->assertEqual($items[0]['field_alt'], 'Slide alt', 'Slide alt survives the file load.');
+
+    $html = $this->renderPane($pane);
+    $this->assertTrue(strpos($html, 'Testing item title') !== FALSE, 'Slide title is rendered.');
+    $this->assertTrue(strpos($html, 'Testing description') !== FALSE, 'Slide description is rendered.');
+    $this->assertTrue(strpos($html, 'href="http://drupal.org"') !== FALSE, 'Slide link is rendered.');
+    $this->assertTrue(strpos($html, 'data-rotation-time="3000"') !== FALSE, 'Slide duration is rendered.');
+    $this->assertTrue(strpos($html, 'panopoly-spotlight-pause-play') !== FALSE, 'Pause button is rendered.');
+    $this->assertTrue(strpos($html, 'alt="Slide alt"') !== FALSE, 'Slide alt text is rendered.');
+    $this->assertFalse(strpos($html, '>Spotlight<'), 'No stray "Spotlight" label (issue #2075903).');
+
+    // A slide whose image is gone is skipped.
+    $missing = $this->createImageFile();
+    file_unmanaged_delete($missing->uri);
+    $pane->field_basic_spotlight_items[LANGUAGE_NONE][1]['fid'] = $missing->fid;
+    fieldable_panels_panes_save($pane);
+    $html = $this->renderPane(fieldable_panels_panes_load($pane->fpid));
+    $this->assertFalse(strpos($html, 'Second slide'), 'Slide with a missing image is not rendered.');
+  }
+
+  /**
+   * spotlight_widget.feature "Image is required": validation through the form.
+   */
+  public function testSpotlightImageRequired() {
+    $this->backdropLogin($this->backdropCreateUser(array('administer fieldable panels panes', 'create fieldable spotlight', 'access media browser')));
+    $this->backdropGet('admin/structure/fieldable-panels-panes/spotlight/add');
+    $this->assertFieldByName('field_basic_spotlight_items[und][0][title]');
+    $this->assertFieldByName('field_basic_spotlight_items[und][0][link]');
+    $this->assertFieldByName('field_basic_spotlight_items[und][0][description]');
+    $this->assertFieldByName('field_basic_spotlight_duration[und][0][value]', '5', 'Slide duration defaults to 5.');
+    $this->backdropPost(NULL, array(
+      'title' => 'Spotlight test',
+      'field_basic_spotlight_duration[und][0][value]' => 3,
+      'field_basic_spotlight_items[und][0][title]' => 'Testing item title',
+      'field_basic_spotlight_items[und][0][link]' => 'http://drupal.org',
+      'field_basic_spotlight_items[und][0][description]' => 'Testing description',
+    ), t('Save'));
+    $this->assertText('Image field is required');
+  }
+
+  /**
+   * image_widget.feature "Add an image with link": the image links to the URL.
+   */
+  public function testImageLink() {
+    $file = $this->createImageFile();
+    $values = array(
+      'title' => 'Testing image widget title',
+      'field_basic_image_image' => array(LANGUAGE_NONE => array(array('fid' => $file->fid, 'alt' => 'Testing alt text'))),
+    );
+    $pane = $this->createPane('image', $values);
+    $html = $this->renderPane(fieldable_panels_panes_load($pane->fpid));
+    $this->assertTrue(strpos($html, 'alt="Testing alt text"') !== FALSE, 'Image is rendered.');
+    $this->assertFalse(strpos($html, 'href="https://www.drupal.org/project/panopoly"'), 'Image without a URL is not a link.');
+
+    $values['field_basic_image_link'] = array(LANGUAGE_NONE => array(array('url' => 'https://www.drupal.org/project/panopoly')));
+    $pane = $this->createPane('image', $values);
+    $html = $this->renderPane(fieldable_panels_panes_load($pane->fpid));
+    $this->assertTrue(preg_match('#<a [^>]*href="https://www.drupal.org/project/panopoly"[^>]*><img#', $html), 'Image links to the URL.');
+  }
+
+  /**
+   * Panes with a missing required file render nothing.
+   */
+  public function testRequiredFileMissing() {
+    $file = $this->createImageFile();
+    $pane = $this->createPane('image', array(
+      'title' => 'Image pane',
+      'field_basic_image_image' => array(LANGUAGE_NONE => array(array('fid' => $file->fid))),
+    ));
+    $this->assertEqual(panopoly_widgets_get_required_file_fields('image'), array('field_basic_image_image'));
+    $this->assertNotNull(panopoly_widgets_fieldable_panels_pane_render('fpid:' . $pane->fpid, array()), 'Pane with its image renders.');
+
+    db_delete('file_managed')->condition('fid', $file->fid)->execute();
+    entity_get_controller('file')->resetCache();
+    entity_get_controller('fieldable_panels_pane')->resetCache();
+    $this->assertNull(panopoly_widgets_fieldable_panels_pane_render('fpid:' . $pane->fpid, array()), 'Pane whose image is gone renders nothing.');
+  }
+
+  /**
+   * table_widget.feature: the table form keeps the 3.x structure, no import.
+   */
+  public function testTableForm() {
+    $this->backdropLogin($this->backdropCreateUser(array('administer fieldable panels panes', 'create fieldable table', 'rebuild tablefield')));
+    $this->backdropGet('admin/structure/fieldable-panels-panes/table/add');
+    $this->assertFieldByName('field_basic_table_table[und][0][tablefield][tabledata][row_0][col_0]');
+    $this->assertFieldByName('field_basic_table_table[und][0][tablefield][rebuild][count_cols]');
+    $this->assertNoFieldByName('files[field_basic_table_table_und_0]', NULL, 'CSV import is hidden.');
+    $this->assertRaw('How many Columns? ', 'Column count label moved into the field prefix.');
+
+    $edit = array(
+      'title' => 'Table widget title',
+      'field_basic_table_table[und][0][tablefield][tabledata][row_0][col_0]' => 'c-1-1',
+      'field_basic_table_table[und][0][tablefield][tabledata][row_1][col_0]' => 'c-2-1',
+    );
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $fpid = db_query("SELECT MAX(fpid) FROM {fieldable_panels_panes} WHERE bundle = 'table'")->fetchField();
+    $html = $this->renderPane(fieldable_panels_panes_load($fpid));
+    $this->assertTrue(strpos($html, 'c-1-1') !== FALSE && strpos($html, 'c-2-1') !== FALSE, 'Table cells render.');
+  }
+
+  /**
+   * links_widget.feature, maps_widget.feature, text_widget.feature content.
+   */
+  public function testSimpleWidgets() {
+    $pane = $this->createPane('quick_links', array(
+      'title' => 'Testing link title',
+      'field_quick_links_links' => array(LANGUAGE_NONE => array(array('title' => 'Testing url title', 'url' => 'http://drupal.org'))),
+    ));
+    $html = $this->renderPane(fieldable_panels_panes_load($pane->fpid));
+    $this->assertTrue(strpos($html, 'Testing url title') !== FALSE, 'Link renders.');
+    $this->assertTrue(strpos($html, 'http://drupal.org') !== FALSE, 'Link URL renders.');
+
+    $pane = $this->createPane('map', array(
+      'title' => 'Widget title',
+      'field_map_address' => array(LANGUAGE_NONE => array(array('value' => 'Ørnebjergvej 28, Vejle'))),
+      'field_map_information' => array(LANGUAGE_NONE => array(array('value' => 'Testing text body field', 'format' => 'plain_text'))),
+    ));
+    $html = $this->renderPane(fieldable_panels_panes_load($pane->fpid));
+    $this->assertTrue(strpos($html, 'Testing text body field') !== FALSE, 'Map information renders.');
+    $this->assertTrue(strpos($html, 'maps.google.com') !== FALSE || strpos($html, 'google.com/maps') !== FALSE, 'Map renders with simple_gmap.');
+
+    $pane = $this->createPane('text', array(
+      'title' => 'Text widget title',
+      'field_basic_text_text' => array(LANGUAGE_NONE => array(array('value' => 'Testing text body field', 'format' => 'plain_text'))),
+    ));
+    $html = $this->renderPane(fieldable_panels_panes_load($pane->fpid));
+    $this->assertTrue(strpos($html, 'Testing text body field') !== FALSE, 'Text renders.');
+  }
+}
+
+/**
+ * "Add content item" and "Add submenu" behaviour.
+ */
+class PanopolyWidgetsContentTestCase extends PanopolyWidgetsWebTestCase {
+
+  public function setUp() {
+    parent::setUp();
+    $this->backdropCreateContentType(array('type' => 'page', 'name' => 'Basic page'));
+  }
+
+  /**
+   * contentitem_widget.feature: the chosen title is stored as a node ID.
+   */
+  public function testContentItemTitleToNid() {
+    $node = $this->backdropCreateNode(array('type' => 'page', 'title' => 'Test Page 1'));
+    $this->backdropCreateNode(array('type' => 'page', 'title' => 'Another page'));
+
+    $form = array();
+    $form_state = array('values' => array('exposed' => array('title' => 'Test Page 1', 'nid' => '', 'type' => 'All')));
+    _panopoly_widgets_content_item_form_submit($form, $form_state);
+    $this->assertEqual($form_state['values']['exposed']['nid'], $node->nid, 'Title was converted to the node ID.');
+    $this->assertEqual($form_state['values']['exposed']['title'], '', 'Title was cleared.');
+
+    // Unchanged title keeps the original node.
+    $form_state = array(
+      'original_title' => 'Test Page 1',
+      'original_nid' => $node->nid,
+      'values' => array('exposed' => array('title' => 'Test Page 1', 'nid' => '')),
+    );
+    _panopoly_widgets_content_item_form_submit($form, $form_state);
+    $this->assertEqual($form_state['values']['exposed']['nid'], $node->nid);
+
+    // The View renders the node by ID and nothing without input.
+    $view = views_get_view('panopoly_widgets_general_content');
+    $view->set_display('piece_of_content');
+    $view->set_exposed_input(array('nid' => $node->nid));
+    $output = $view->preview();
+    $this->assertTrue(strpos($output, 'Test Page 1') !== FALSE, 'Content item renders the chosen node.');
+    $this->assertFalse(strpos($output, 'Another page'), 'Only the chosen node renders.');
+
+    $view = views_get_view('panopoly_widgets_general_content');
+    $view->set_display('piece_of_content');
+    $view->set_exposed_input(array());
+    $output = $view->preview();
+    $this->assertFalse(strpos($output, 'Test Page 1'), 'Content item without input renders no node (issue #2463395).');
+  }
+
+  /**
+   * contentlist_widget.feature: list sorted by title.
+   */
+  public function testContentList() {
+    foreach (array('Test Page 3', 'Test Page 1', 'Test Page 2') as $title) {
+      $this->backdropCreateNode(array('type' => 'page', 'title' => $title));
+    }
+    $view = views_get_view('panopoly_widgets_general_content');
+    $view->set_display('list_of_content');
+    $view->set_exposed_input(array('type' => 'page', 'sort_by' => 'title', 'sort_order' => 'ASC'));
+    $view->set_items_per_page(1);
+    $output = $view->preview();
+    $this->assertTrue(strpos($output, 'Test Page 1') !== FALSE, 'First page by title is listed.');
+    $this->assertFalse(strpos($output, 'Test Page 2'), 'Only one item is listed.');
+  }
+
+  /**
+   * submenu_widget.feature: maximum expanded depth trims the tree.
+   */
+  public function testSubmenuMaxDepth() {
+    $tree = array(
+      'a' => array(
+        'link' => array('depth' => 1, 'in_active_trail' => FALSE),
+        'below' => array(
+          'b' => array(
+            'link' => array('depth' => 2, 'in_active_trail' => FALSE),
+            'below' => array(
+              'c' => array('link' => array('depth' => 3, 'in_active_trail' => FALSE), 'below' => array()),
+            ),
+          ),
+        ),
+      ),
+    );
+    $trimmed = $tree;
+    panopoly_widgets_menu_block_tree_alter($trimmed, array('expanded' => 1, 'expanded_max_depth' => 2));
+    $this->assertTrue(isset($trimmed['a']['below']['b']), 'Level 2 is kept.');
+    $this->assertFalse(isset($trimmed['a']['below']['b']['below']['c']), 'Level 3 is removed.');
+
+    $all = $tree;
+    panopoly_widgets_menu_block_tree_alter($all, array('expanded' => 1, 'expanded_max_depth' => 0));
+    $this->assertTrue(isset($all['a']['below']['b']['below']['c']), '"Expand all children" keeps every level.');
+  }
+}

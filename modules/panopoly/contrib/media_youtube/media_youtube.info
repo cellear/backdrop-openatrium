@@ -1,0 +1,13 @@
+name = Media: YouTube
+description = Adds YouTube as a supported media provider.
+package = Media
+type = module
+backdrop = 1.x
+
+dependencies[] = media_internet
+; D7 got file_entity through media_internet. Here it imports this module's
+; hook_file_default_displays() into core file display config.
+dependencies[] = file_entity
+
+; Ported to Backdrop from Drupal 7 media_youtube 7.x-3.10 (see PORTING.md).
+version = 1.x-3.10

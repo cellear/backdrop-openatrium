@@ -1,0 +1,7 @@
+name = Panels
+description = Core Panels display functions; provides no external UI, at least one other Panels module should be enabled.
+backdrop = 1.x
+type = module
+package = Panels
+configure = admin/structure/panels
+dependencies[] = ctools

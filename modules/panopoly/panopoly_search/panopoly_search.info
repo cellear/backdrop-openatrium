@@ -1,0 +1,23 @@
+name = Panopoly Search
+description = Indexes and searches site content, Solr or otherwise.
+backdrop = 1.x
+type = module
+package = Panopoly
+version = 1.x-1.0.0-dev
+
+; Drupal 7 dependencies kept (core in Backdrop, or under modules/contrib/).
+; Dropped: entity (search_api needs entity_plus, which it declares itself),
+; strongarm and features (replaced by hook_install() and the hooks in
+; panopoly_search.module).
+dependencies[] = ctools
+dependencies[] = facetapi
+dependencies[] = page_manager
+dependencies[] = panels
+dependencies[] = search
+dependencies[] = search_api
+dependencies[] = search_api_db
+dependencies[] = search_api_facetapi
+dependencies[] = search_api_solr
+dependencies[] = search_api_views
+dependencies[] = views
+dependencies[] = views_content

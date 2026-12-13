@@ -1,0 +1,7 @@
+name = FullCalendar Options
+description = FullCalendar configuration extenders.
+backdrop = 1.x
+type = module
+package = FullCalendar
+configure = admin/config/user-interface/fullcalendar/options
+dependencies[] = fullcalendar

@@ -1,0 +1,9 @@
+name = Radix Layouts
+description = Responsive panels layouts set to work with Panopoly and the Radix theme
+backdrop = 1.x
+type = module
+package = Panels
+version = 1.x-3.4.0-dev
+
+dependencies[] = panels
+stylesheets[all][] = radix_layouts.css

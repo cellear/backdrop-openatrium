@@ -1,0 +1,6 @@
+name = Select 2
+description = Adds integration with the Select2 Javascript plugin.
+backdrop = 1.x
+type = module
+package = User interface
+configure = admin/config/user-interface/select2

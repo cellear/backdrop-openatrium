@@ -1,0 +1,152 @@
+<?php
+/**
+ * @file
+ * Drupal 7 Entity API (entity 7.x-1.x) function names for Backdrop.
+ *
+ * Backdrop core's Entity module already provides entity_create(),
+ * entity_access(), entity_view(), entity_build_content(),
+ * entity_delete_multiple() and entity_load_unchanged(); Entity Plus provides
+ * entity_metadata_wrapper(), entity_load_multiple_by_name() and the rest of
+ * Entity API under entity_plus_* names. This module fills in the remaining
+ * Entity API function names that Panopoly and its Panels-family dependencies
+ * call, so ported code can keep calling them.
+ *
+ * Note for porters: core entity_view() and entity_build_content() take a
+ * single EntityInterface object, unlike Entity API. Replace
+ * entity_view($type, $entities, ...) with entity_view_multiple(), which has
+ * the Entity API signature. Core entity_access() keeps the Entity API
+ * signature but needs an EntityInterface entity and a User account (or NULL).
+ */
+
+if (!function_exists('entity_load_single')) {
+  /**
+   * Loads one entity. Same as core entity_load().
+   */
+  function entity_load_single($entity_type, $id) {
+    return entity_load($entity_type, $id);
+  }
+}
+
+if (!function_exists('entity_save')) {
+  /**
+   * Saves an entity.
+   *
+   * @return int|false
+   *   SAVED_NEW or SAVED_UPDATED, or FALSE if the entity type gives no way to
+   *   save it.
+   */
+  function entity_save($entity_type, $entity) {
+    if (method_exists($entity, 'save')) {
+      return $entity->save();
+    }
+    $info = entity_get_info($entity_type);
+    if (isset($info['save callback'])) {
+      return $info['save callback']($entity);
+    }
+    if (isset($info['controller class']) && in_array('EntityPlusControllerInterface', class_implements($info['controller class']))) {
+      return entity_get_controller($entity_type)->save($entity);
+    }
+    return FALSE;
+  }
+}
+
+if (!function_exists('entity_delete')) {
+  /**
+   * Deletes one entity by ID.
+   */
+  function entity_delete($entity_type, $id) {
+    return entity_delete_multiple($entity_type, array($id));
+  }
+}
+
+if (!function_exists('entity_id')) {
+  /**
+   * Returns the entity's identifier: its name key if it has one, else its ID.
+   */
+  function entity_id($entity_type, $entity) {
+    $info = entity_get_info($entity_type);
+    if ($entity instanceof EntityInterface && !isset($info['entity keys']['name'])) {
+      return $entity->id();
+    }
+    return entity_plus_id($entity_type, $entity);
+  }
+}
+
+if (!function_exists('entity_import')) {
+  /**
+   * Imports an entity from an export string. See entity_plus_import().
+   */
+  function entity_import($entity_type, $export) {
+    return entity_plus_import($entity_type, $export);
+  }
+}
+
+if (!function_exists('entity_export')) {
+  /**
+   * Exports an entity to a string. See entity_plus_export().
+   */
+  function entity_export($entity_type, $entity, $prefix = '') {
+    return entity_plus_export($entity_type, $entity, $prefix);
+  }
+}
+
+if (!function_exists('entity_type_is_fieldable')) {
+  /**
+   * Checks whether an entity type is fieldable.
+   */
+  function entity_type_is_fieldable($entity_type) {
+    return entity_plus_type_is_fieldable($entity_type);
+  }
+}
+
+if (!function_exists('entity_form')) {
+  /**
+   * Returns the edit form for an entity, via the type's 'form callback'.
+   *
+   * @return array|false
+   *   The form render array, or FALSE if the type has no form callback.
+   */
+  function entity_form($entity_type, $entity) {
+    $info = entity_get_info($entity_type);
+    if (isset($info['form callback'])) {
+      return $info['form callback']($entity, $entity_type);
+    }
+    return FALSE;
+  }
+}
+
+if (!function_exists('entity_metadata_view_single')) {
+  /**
+   * 'view callback' for types with a TYPE_view() function.
+   */
+  function entity_metadata_view_single($entities, $view_mode = 'full', $langcode = NULL, $entity_type = NULL) {
+    return entity_plus_metadata_view_single($entities, $view_mode, $langcode, $entity_type);
+  }
+}
+
+if (!function_exists('entity_metadata_language_list')) {
+  /**
+   * Options list of languages, for property info.
+   */
+  function entity_metadata_language_list() {
+    return entity_plus_metadata_language_list();
+  }
+}
+
+if (!function_exists('entity_property_verbatim_get')) {
+  /**
+   * Property getter callback that reads the property as is.
+   */
+  function entity_property_verbatim_get($data, array $options, $name, $type, $info) {
+    return entity_plus_property_verbatim_get($data, $options, $name, $type, $info);
+  }
+}
+
+if (!function_exists('entity_property_verbatim_set')) {
+  /**
+   * Property setter callback that writes the property as is.
+   */
+  function entity_property_verbatim_set(&$data, $name, $value, $langcode, $type, $info) {
+    entity_plus_property_verbatim_set($data, $name, $value, $langcode, $type, $info);
+  }
+}

@@ -1,0 +1,40 @@
+<?php
+
+/**
+ * @file
+ * Tests for the Fieldable Panels Panes module with Panelizer.
+ */
+
+require_once __DIR__ . '/fpp.helper.test';
+
+/**
+ * Tests for the Fieldable Panels Panes module with Panelizer.
+ */
+class FppWithPanelizerTest extends FppTestHelper {
+
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(array $modules = array()) {
+    // Needed for node display.
+    $modules[] = 'panelizer';
+
+    parent::setUp($modules);
+  }
+
+  /**
+   * Test Panelizer integration.
+   *
+   * @todo Do this.
+   */
+  public function toDoTestPanelizer() {
+    // Enable Revisioning.
+    // Enable Panelizer.
+    // Customize a node.
+    // Add an FPP.
+    // Revision the display.
+    // Confirm the new revision is ok.
+  }
+
+}

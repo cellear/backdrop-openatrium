@@ -1,0 +1,33 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.spotlight.field_basic_spotlight_pager",
+    "field_name": "field_basic_spotlight_pager",
+    "entity_type": "fieldable_panels_pane",
+    "bundle": "spotlight",
+    "default_value": [
+        {
+            "value": "full"
+        }
+    ],
+    "description": "How would you like the pager to appear?",
+    "display": {
+        "default": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 2
+        }
+    },
+    "label": "Pager Style",
+    "required": 1,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "options",
+        "settings": [],
+        "type": "options_select",
+        "weight": 1
+    },
+    "deleted": 0
+}

@@ -1,0 +1,10 @@
+name = Page manager existing pages
+description = Provides the ability to override existing pages through Page manager.
+backdrop = 1.x
+type = module
+package = Chaos tool suite
+dependencies[] = page_manager
+configure = admin/structure/pages/existing-pages
+
+; Ported from Drupal 7 pm_existing_pages 7.x-1.4 (the version Panopoly 7.x-1.x pins).
+version = 1.x-1.4.0

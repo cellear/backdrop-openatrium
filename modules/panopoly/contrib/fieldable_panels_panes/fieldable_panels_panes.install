@@ -1,0 +1,240 @@
+<?php
+
+/**
+ * @file
+ * Fieldable Panels Panes install file.
+ */
+
+/**
+ * Implements hook_install().
+ *
+ * The default "Panels Pane" type ships as
+ * config/fieldable_panels_panes.type.fieldable_panels_pane.json.
+ */
+function fieldable_panels_panes_install() {
+  entity_info_cache_clear();
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function fieldable_panels_panes_uninstall() {
+  foreach (config_get_names_with_prefix('fieldable_panels_panes.type.') as $config_name) {
+    $name = config_get($config_name, 'name');
+    if ($name) {
+      field_attach_delete_bundle('fieldable_panels_pane', $name);
+    }
+    config($config_name)->delete();
+  }
+}
+
+/**
+ * Implements hook_schema().
+ */
+function fieldable_panels_panes_schema() {
+  $schema = array();
+
+  $schema['fieldable_panels_panes'] = array(
+    'description' => 'Entity table for panel pane content with fields.',
+    'fields' => array(
+      'fpid' => array(
+        'description' => 'The primary identifier for the entity.',
+        'type' => 'serial',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+      ),
+      'vid' => array(
+        'description' => 'The current version in use for this entity.',
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+      ),
+      'bundle' => array(
+        'description' => 'The bundle of the entity.',
+        'type' => 'varchar',
+        'length' => 255,
+      ),
+      'title' => array(
+        'description' => 'The title of the entity.',
+        'type' => 'varchar',
+        'length' => 255,
+      ),
+      'link' => array(
+        'description' => 'Whether or not this entity title will link to another page.',
+        'type' => 'int',
+        'size' => 'tiny',
+      ),
+      'path' => array(
+        'description' => 'The path the title should link to.',
+        'type' => 'varchar',
+        'length' => 255,
+      ),
+      'reusable' => array(
+        'description' => 'Whether or not this entity will appear in the Add Content dialog.',
+        'type' => 'int',
+        'size' => 'tiny',
+      ),
+      'admin_title' => array(
+        'description' => 'The title as it will appear in the Add Content dialog.',
+        'type' => 'varchar',
+        'length' => 255,
+      ),
+      'admin_description' => array(
+        'description' => 'The description it will appear in the Add Content dialog with.',
+        'type' => 'text',
+      ),
+      'category' => array(
+        'description' => 'The category under which it will appear in the Add Content dialog.',
+        'type' => 'text',
+      ),
+      'view_access' => array(
+        'type' => 'text',
+        'size' => 'big',
+        'description' => 'Access rules to describe if the user has view access to this entity.',
+        'serialize' => TRUE,
+        'object default' => array(),
+      ),
+      'edit_access' => array(
+        'type' => 'text',
+        'size' => 'big',
+        'description' => 'Access rules to describe if the user has view access to this entity.',
+        'serialize' => TRUE,
+        'object default' => array(),
+      ),
+      'created' => array(
+        'description' => 'The Unix timestamp when the entity was created.',
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+      ),
+      'changed' => array(
+        'description' => 'The Unix timestamp when the entity was most recently saved.',
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+      ),
+      'uuid' => array(
+        'type' => 'char',
+        'length' => 36,
+        'default' => '',
+        'description' => 'The Universally Unique Identifier.',
+      ),
+      'language' => array(
+        'description' => 'The {languages}.language of this entity.',
+        'type' => 'varchar',
+        'length' => 12,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+    ),
+    'primary key' => array('fpid'),
+    'indexes' => array(
+      'reusable' => array('reusable'),
+    ),
+  );
+
+  $schema['fieldable_panels_panes_revision'] = array(
+    'description' => 'Entity revision table for panel pane content with fields.',
+    'fields' => array(
+      'fpid' => array(
+        'description' => 'The id this revision belongs to',
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+      ),
+      'vid' => array(
+        'description' => 'The primary identifier for this version.',
+        'type' => 'serial',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+      ),
+      'timestamp' => array(
+        'description' => 'The Unix timestamp when the revision was most recently saved.',
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+      ),
+      'uid' => array(
+        'description' => 'The author of the revision.',
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+      ),
+      'title' => array(
+        'description' => 'The title of the entity.',
+        'type' => 'varchar',
+        'length' => 255,
+      ),
+      'log' => array(
+        'description' => 'A log message associated with the revision.',
+        'type' => 'text',
+        'size' => 'big',
+      ),
+      'vuuid' => array(
+        'type' => 'char',
+        'length' => 36,
+        'default' => '',
+        'description' => 'The Universally Unique Identifier.',
+      ),
+    ),
+    'primary key' => array('vid'),
+    'indexes' => array(
+      'fpid' => array('fpid', 'vid'),
+    ),
+  );
+
+  $schema['cache_entity_fieldable_panels_pane'] = backdrop_get_schema_unprocessed('system', 'cache');
+  $schema['cache_entity_fieldable_panels_pane']['description'] = 'Cache table used to store fieldable_panels_pane entity records.';
+
+  return $schema;
+}
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function fieldable_panels_panes_update_last_removed() {
+  return 7116;
+}
+
+/**
+ * Move pane types and settings from Drupal 7 tables and variables to config.
+ */
+function fieldable_panels_panes_update_1000() {
+  if (db_table_exists('fieldable_panels_pane_type')) {
+    $types = db_query('SELECT name, title, description FROM {fieldable_panels_pane_type}');
+    foreach ($types as $type) {
+      config('fieldable_panels_panes.type.' . $type->name)
+        ->set('name', $type->name)
+        ->set('title', $type->title)
+        ->set('description', (string) $type->description)
+        ->save();
+    }
+    db_drop_table('fieldable_panels_pane_type');
+  }
+
+  $config = config('fieldable_panels_panes.settings');
+  $defaults = array(
+    'revision_locking' => 'lock',
+    'hide_contextual_links' => FALSE,
+    'blocks_expose' => FALSE,
+    'allow_reusable_access' => FALSE,
+  );
+  foreach ($defaults as $key => $default) {
+    $config->set($key, update_variable_get('fpp_' . $key, $default));
+    update_variable_del('fpp_' . $key);
+  }
+  $exposed = array();
+  $names = db_query("SELECT name FROM {variable} WHERE name LIKE 'fpp\_expose\_%'")->fetchCol();
+  foreach ($names as $name) {
+    if (update_variable_get($name, FALSE)) {
+      $exposed[] = substr($name, strlen('fpp_expose_'));
+    }
+    update_variable_del($name);
+  }
+  $config->set('expose_bundles', $exposed);
+  $config->save();
+  update_variable_del('fieldable_panels_panes_skip_default_type');
+}

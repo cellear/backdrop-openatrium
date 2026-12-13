@@ -1,0 +1,31 @@
+name = Panopoly Test
+description = Provides configuration and functionality for use in the Panopoly automated tests.
+backdrop = 1.x
+type = module
+package = Panopoly
+version = 1.x-1.0.0-dev
+hidden = 1
+stylesheets[all][] = panopoly-test.css
+
+; Drupal 7 dependencies kept where they exist on Backdrop (core, or ported
+; under modules/contrib/). entity becomes entity_plus (its "Rendered entity"
+; Views row plugin is used by the Magic View Modes test view). Dropped:
+; features, strongarm (replaced by config/ and hook_install()). Added: page_manager,
+; panelizer and panopoly_pages, which the D7 feature excluded from its .info
+; but needed at runtime (Panelizer defaults/permissions, and the body,
+; field_featured_categories and field_featured_status field bases that
+; panopoly_pages creates).
+dependencies[] = ctools
+dependencies[] = entity_plus
+dependencies[] = image
+dependencies[] = list
+dependencies[] = node
+dependencies[] = options
+dependencies[] = page_manager
+dependencies[] = panelizer
+dependencies[] = panopoly_core
+dependencies[] = panopoly_pages
+dependencies[] = taxonomy
+dependencies[] = text
+dependencies[] = views
+dependencies[] = views_content

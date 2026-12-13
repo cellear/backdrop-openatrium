@@ -1,0 +1,5 @@
+[RadixLayoutsWebTestCase]
+name = Radix layouts
+description = Every Radix layout plugin loads, has an icon and renders all its regions.
+group = Radix Layouts
+file = RadixLayoutsWebTestCase.test

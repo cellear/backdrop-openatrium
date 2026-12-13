@@ -1,0 +1,52 @@
+<?php
+/**
+ * @file
+ * Provides install, upgrade and un-install functions for menu_block.
+ */
+
+/**
+ * Implements hook_enable().
+ */
+function menu_block_enable() {
+  backdrop_set_message(t('To use menu blocks, add a "Menu block" block to a region of a <a href="@url">layout</a>.', array('@url' => url('admin/structure/layouts'))));
+}
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function menu_block_update_last_removed() {
+  return 7203;
+}
+
+/**
+ * @defgroup updates-7.x-to-1.x Updates from 7.x to 1.x
+ * @{
+ */
+
+/**
+ * Move menu block settings from variables to config.
+ */
+function menu_block_update_1000() {
+  $config = config('menu_block.settings');
+  $menu_order = update_variable_get('menu_block_menu_order', array('main-menu' => '', 'user-menu' => ''));
+  $config->set('menu_order', $menu_order);
+  $config->save();
+
+  // D7 menu blocks (menu_block_DELTA_* variables) were placed with the block
+  // module, which Backdrop replaced with Layouts; they have to be re-created
+  // as "Menu block" blocks in a layout. Their variables are removed here.
+  $variable_keys = array('parent', 'title_link', 'admin_title', 'level', 'follow', 'display_empty', 'depth', 'depth_relative', 'expanded', 'sort');
+  foreach (update_variable_get('menu_block_ids', array()) as $delta) {
+    foreach ($variable_keys as $key) {
+      update_variable_del("menu_block_{$delta}_{$key}");
+    }
+  }
+  update_variable_del('menu_block_ids');
+  update_variable_del('menu_block_suppress_core');
+  update_variable_del('menu_block_menu_order');
+}
+
+/**
+ * @} End of "defgroup updates-7.x-to-1.x"
+ * The next series of updates should start at 2000.
+ */

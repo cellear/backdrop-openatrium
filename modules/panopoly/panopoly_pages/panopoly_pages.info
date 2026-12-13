@@ -1,0 +1,22 @@
+name = Panopoly Pages
+description = Provides a basic page, suitable for Panelizing.
+backdrop = 1.x
+type = module
+package = Panopoly
+version = 1.x-1.0.0-dev
+
+; Drupal 7 dependencies kept (all core in Backdrop, or ported under
+; modules/contrib/). Dropped: features, strongarm, defaultconfig (replaced by
+; config/ and hook_install()); menu_block (not used by this module's code;
+; the Content Page "menu_tree" pane renders nothing until it is ported).
+dependencies[] = ctools
+dependencies[] = image
+dependencies[] = list
+dependencies[] = node
+dependencies[] = options
+dependencies[] = page_manager
+dependencies[] = panelizer
+dependencies[] = panopoly_core
+dependencies[] = path
+dependencies[] = taxonomy
+dependencies[] = text

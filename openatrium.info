@@ -1,0 +1,114 @@
+name = Open Atrium
+description = A Backdrop port of Open Atrium 2: spaces, sections, teams and collaboration apps on top of Panopoly.
+version = 1.x-2.0.0-dev
+backdrop = 1.x
+type = profile
+
+; Backdrop has no profile inheritance, so this profile lists every Panopoly
+; module itself (modules/panopoly/, synced from cellear/backdrop-panopoly by
+; scripts/sync-panopoly.sh) followed by Open Atrium's own needs.
+;
+; Keep the full dependency closure here, in order (each module after the
+; modules it needs): SimpleTest's setUp() enables a profile's dependencies[]
+; in the listed order without resolving their own dependencies.
+;
+; The Panopoly part below is copied from backdrop-panopoly's panopoly.info;
+; keep it in step when re-syncing.
+
+; Core modules (always-enabled ones left out).
+dependencies[] = node
+dependencies[] = admin_bar
+dependencies[] = block
+dependencies[] = ckeditor5
+dependencies[] = config
+dependencies[] = contextual
+dependencies[] = dblog
+dependencies[] = field_ui
+dependencies[] = file
+dependencies[] = image
+dependencies[] = update
+dependencies[] = installer
+dependencies[] = layout
+dependencies[] = link
+dependencies[] = options
+dependencies[] = list
+dependencies[] = menu
+dependencies[] = number
+dependencies[] = path
+dependencies[] = taxonomy
+dependencies[] = text
+dependencies[] = views
+dependencies[] = views_ui
+dependencies[] = date
+dependencies[] = entityreference
+dependencies[] = field_group
+dependencies[] = search
+
+; Contrib modules (modules/contrib/).
+dependencies[] = tablefield
+dependencies[] = ctools
+dependencies[] = page_manager
+dependencies[] = views_content
+dependencies[] = panels
+dependencies[] = panels_ipe
+dependencies[] = panelizer
+dependencies[] = fieldable_panels_panes
+dependencies[] = panels_breadcrumbs
+dependencies[] = pm_existing_pages
+dependencies[] = views_autocomplete_filters
+dependencies[] = libraries
+dependencies[] = radix_layouts
+dependencies[] = file_entity
+dependencies[] = media
+dependencies[] = media_internet
+dependencies[] = media_vimeo
+dependencies[] = media_youtube
+dependencies[] = menu_block
+dependencies[] = simple_gmap
+dependencies[] = image_resize_filter
+dependencies[] = linkit
+dependencies[] = media_wysiwyg
+dependencies[] = imagesloaded
+dependencies[] = imgareaselect
+dependencies[] = manualcrop
+dependencies[] = facetapi
+dependencies[] = entity_plus
+dependencies[] = search_api
+dependencies[] = search_api_db
+dependencies[] = search_api_facetapi
+dependencies[] = search_api_solr
+dependencies[] = search_api_views
+dependencies[] = user_picture_field
+dependencies[] = views_bulk_operations
+dependencies[] = admin_views
+dependencies[] = fape
+
+; Panopoly modules.
+dependencies[] = panopoly_core
+dependencies[] = panopoly_theme
+dependencies[] = panopoly_pages
+dependencies[] = panopoly_widgets
+dependencies[] = panopoly_wysiwyg
+dependencies[] = panopoly_images
+dependencies[] = panopoly_search
+dependencies[] = panopoly_users
+dependencies[] = panopoly_admin
+dependencies[] = panopoly_magic
+
+; Admin helpers Drupal 7 Panopoly enabled from the profile. Kept after the
+; Panopoly modules: save_draft_install() turns drafts on only for node types
+; that already exist, so it must come after panopoly_pages creates its types.
+dependencies[] = module_filter
+dependencies[] = save_draft
+dependencies[] = simplified_menu_admin
+
+; Open Atrium: Organic Groups (modules/contrib/, from backdrop-contrib).
+dependencies[] = entity_ui
+dependencies[] = og
+dependencies[] = og_ui
+dependencies[] = og_context
+dependencies[] = og_access
+dependencies[] = og_subgroups
+dependencies[] = flag
+
+; Open Atrium modules (modules/oa/) are added here as they are ported.

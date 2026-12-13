@@ -1,0 +1,33 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.map.field_map_information",
+    "field_name": "field_map_information",
+    "entity_type": "fieldable_panels_pane",
+    "bundle": "map",
+    "default_value": null,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 1
+        }
+    },
+    "label": "Information",
+    "required": 0,
+    "settings": {
+        "text_processing": 1,
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "rows": 3
+        },
+        "type": "text_textarea",
+        "weight": -3
+    },
+    "deleted": 0
+}

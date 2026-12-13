@@ -1,0 +1,79 @@
+<?php
+/**
+ * @file
+ * Tests for the Radix layout plugins.
+ */
+
+/**
+ * Checks the 31 Radix layouts as Panels layout plugins.
+ */
+class RadixLayoutsWebTestCase extends BackdropWebTestCase {
+
+  /**
+   * The Radix layouts shipped by radix_layouts 7.x-3.4.
+   */
+  protected $expected = array(
+    'radix_bartlett', 'radix_bartlett_flipped', 'radix_boxton',
+    'radix_brenham', 'radix_brenham_flipped', 'radix_brown', 'radix_bryant',
+    'radix_bryant_flipped', 'radix_burr', 'radix_burr_flipped', 'radix_geary',
+    'radix_harris', 'radix_hewston', 'radix_hewston_flipped',
+    'radix_mccoppin', 'radix_moscone', 'radix_moscone_flipped',
+    'radix_phelan', 'radix_pond', 'radix_rolph', 'radix_sanderson',
+    'radix_sanderson_flipped', 'radix_selby', 'radix_selby_flipped',
+    'radix_sutro', 'radix_sutro_double', 'radix_taylor',
+    'radix_taylor_flipped', 'radix_webb', 'radix_webb_flipped',
+    'radix_whelan',
+  );
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setUp() {
+    parent::setUp(array('ctools', 'panels', 'radix_layouts'));
+  }
+
+  /**
+   * Every layout is discovered, has an icon and renders its regions.
+   */
+  public function testLayouts() {
+    ctools_include('plugins', 'panels');
+    $layouts = panels_get_layouts();
+
+    $radix = array_filter(array_keys($layouts), function ($name) {
+      return strpos($name, 'radix_') === 0;
+    });
+    sort($radix);
+    $expected = $this->expected;
+    sort($expected);
+    $this->assertEqual($radix, $expected, 'All 31 Radix layouts are discovered.');
+
+    foreach ($this->expected as $name) {
+      $layout = $layouts[$name];
+      $this->assertEqual($layout['module'], 'radix_layouts', "$name comes from radix_layouts.");
+      $this->assertEqual($layout['category'], 'Radix', "$name is in the Radix category.");
+      $this->assertTrue(file_exists($layout['path'] . '/' . $layout['icon']), "$name icon exists.");
+
+      // The icon as Panels' layout chooser prints it.
+      $icon = panels_print_layout_icon($name, $layout, check_plain($layout['title']));
+      $this->assertTrue(strpos($icon, $layout['icon']) !== FALSE, "$name icon is printed in the layout chooser.");
+
+      // Render with a marker in every region.
+      $content = array();
+      foreach ($layout['regions'] as $region => $label) {
+        $content[$region] = "<span>marker-$name-$region</span>";
+      }
+      $output = panels_print_layout($name, $content);
+      $css_class = str_replace('_', '-', substr($name, strlen('radix_')));
+      $this->assertTrue(strpos($output, 'panel-display ' . $css_class . ' clearfix') !== FALSE, "$name renders its wrapper.");
+      $this->assertTrue(strpos($output, 'Array') === FALSE, "$name prints no array as a string.");
+      foreach ($layout['regions'] as $region => $label) {
+        $this->assertTrue(strpos($output, "marker-$name-$region") !== FALSE, "$name renders region $region.");
+      }
+    }
+
+    // The stylesheet is added on every page.
+    $this->backdropGet('<front>');
+    $this->assertRaw('radix_layouts.css', 'radix_layouts.css is added to pages.');
+  }
+
+}

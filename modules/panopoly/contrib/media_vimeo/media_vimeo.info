@@ -1,0 +1,14 @@
+name = Media: Vimeo
+description = Adds Vimeo as a supported media provider.
+package = Media
+type = module
+backdrop = 1.x
+
+dependencies[] = media_internet
+; D7 got file_entity through media_internet. Here it imports this module's
+; hook_file_default_displays() into core file display config.
+dependencies[] = file_entity
+
+; Ported to Backdrop from Drupal 7 media_vimeo 7.x-2.1 plus Panopoly's two
+; patches (2446199 no exception handling, 2913855 https) (see PORTING.md).
+version = 1.x-2.1

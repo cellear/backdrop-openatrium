@@ -1,0 +1,337 @@
+<?php
+/**
+ * @file
+ * The magical core of the Panopoly framework (Backdrop port).
+ */
+
+/**
+ * Implements hook_config_info().
+ */
+function panopoly_core_config_info() {
+  $prefixes['panopoly_core.settings'] = array(
+    'label' => t('Panopoly Core settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Implements hook_menu().
+ *
+ * In Drupal 7 this form was reached through the Apps module's "configure"
+ * link. Backdrop has no Apps module, so it gets a regular admin page.
+ */
+function panopoly_core_menu() {
+  $items['admin/config/panopoly'] = array(
+    'title' => 'Panopoly',
+    'description' => 'Configure the Panopoly distribution.',
+    'position' => 'right',
+    'weight' => -10,
+    'page callback' => 'system_admin_menu_block_page',
+    'access arguments' => array('access administration pages'),
+    'file' => 'system.admin.inc',
+    'file path' => backdrop_get_path('module', 'system'),
+  );
+  $items['admin/config/panopoly/core'] = array(
+    'title' => 'Panopoly Core',
+    'description' => 'Breadcrumb and jQuery UI theme settings.',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('panopoly_core_configure_form'),
+    'access arguments' => array('administer site configuration'),
+  );
+  return $items;
+}
+
+/**
+ * Implements hook_menu_alter().
+ */
+function panopoly_core_menu_alter(&$items) {
+  // Remove unnecessary 'title callback' => check_plain() on node/add/%
+  // pages from node.module.
+  foreach (node_type_get_types() as $type) {
+    $type_url_str = str_replace('_', '-', $type->type);
+    $menu_item_key = 'node/add/' . $type_url_str;
+    if (isset($items[$menu_item_key]['title callback']) && $items[$menu_item_key]['title callback'] == 'check_plain') {
+      unset($items[$menu_item_key]['title callback']);
+    }
+  }
+}
+
+/**
+ * Configuration form for Panopoly Core.
+ */
+function panopoly_core_configure_form($form, &$form_state) {
+  $config = config('panopoly_core.settings');
+  $form['#config'] = 'panopoly_core.settings';
+
+  $form['breadcrumb_title'] = array(
+    '#title' => t('Append Page Title to Site Breadcrumb'),
+    '#type' => 'select',
+    '#required' => TRUE,
+    '#options' => array(
+      1 => t('Enabled'),
+      0 => t('Disabled'),
+    ),
+    '#default_value' => (int) $config->get('breadcrumb_title'),
+    '#description' => t('Do you want Panopoly to append the page title to the site breadcrumb?'),
+  );
+
+  $form['override_jquery_ui_theme'] = array(
+    '#title' => t('Override jQuery UI theme provided by any theme'),
+    '#type' => 'select',
+    '#required' => TRUE,
+    '#options' => array(
+      1 => t('Enabled'),
+      0 => t('Disabled'),
+    ),
+    '#default_value' => (int) $config->get('override_jquery_ui_theme'),
+    '#description' => t('Panopoly provides a custom jQuery UI theme. If this option is disabled, it will only be used by themes that don\'t provide one of their own. However, if enabled, we\'ll override all themes.'),
+  );
+
+  return system_settings_form($form);
+}
+
+/**
+ * Implements hook_theme_registry_alter().
+ */
+function panopoly_core_theme_registry_alter(&$registry) {
+  // Ensure that panopoly_core_preprocess_breadcrumb() always runs last.
+  if (isset($registry['breadcrumb']['preprocess functions'])) {
+    $functions = &$registry['breadcrumb']['preprocess functions'];
+    if (($index = array_search('panopoly_core_preprocess_breadcrumb', $functions)) !== FALSE) {
+      array_splice($functions, $index, 1);
+    }
+    $functions[] = 'panopoly_core_preprocess_breadcrumb';
+  }
+}
+
+/**
+ * Implements hook_preprocess_html().
+ *
+ * Mark the whole page as "region-content". Drupal 7 Panopoly did this so that
+ * CSS which assumes that class (e.g. Bartik's spacing of ul/ol) keeps working.
+ */
+function panopoly_core_preprocess_html(&$variables) {
+  $variables['classes'][] = 'region-content';
+}
+
+/**
+ * Implements hook_preprocess_breadcrumb().
+ *
+ * Drupal 7 Panopoly did this in hook_preprocess_page(), right before
+ * template_process_page() rendered the breadcrumb. In Backdrop the breadcrumb
+ * is a Layout block rendered with theme('breadcrumb'), so alter it there.
+ */
+function panopoly_core_preprocess_breadcrumb(&$variables) {
+  if (!config_get('panopoly_core.settings', 'breadcrumb_title')) {
+    return;
+  }
+  if (backdrop_is_front_page()) {
+    // If it is the homepage, remove the breadcrumb.
+    $variables['breadcrumb'] = array();
+  }
+  elseif (is_array($variables['breadcrumb']) && count($variables['breadcrumb']) > 0 && ($title = backdrop_get_title())) {
+    // Set the current page title in the breadcrumb.
+    $variables['breadcrumb'][] = $title;
+  }
+}
+
+/**
+ * Implements hook_module_implements_alter().
+ */
+function panopoly_core_module_implements_alter(&$implementations, $hook) {
+  if (($hook == 'css_alter' || $hook == 'modules_enabled') && isset($implementations['panopoly_core'])) {
+    $group = $implementations['panopoly_core'];
+    unset($implementations['panopoly_core']);
+    $implementations['panopoly_core'] = $group;
+  }
+}
+
+/**
+ * Implements hook_element_info_alter().
+ */
+function panopoly_core_element_info_alter(&$type) {
+  // Rather than implementing hook_css_alter(), add a custom pre render
+  // function for the styles element. This allows us to override
+  // seven_css_alter(), which always runs after any module's implementation.
+  if (isset($type['styles']['#pre_render'])) {
+    array_unshift($type['styles']['#pre_render'], 'panopoly_core_pre_render_styles');
+  }
+}
+
+/**
+ * Implements hook_library_info_alter().
+ */
+function panopoly_core_library_info_alter(&$libraries, $module) {
+  if ($module == 'system') {
+    $path = backdrop_get_path('module', 'panopoly_core');
+
+    // Install our custom jQuery UI theme.
+    if (isset($libraries['ui'])) {
+      if (isset($libraries['ui']['css']['core/misc/ui/jquery.ui.theme.css'])) {
+        $libraries['ui']['css']['core/misc/ui/jquery.ui.theme.css']['data'] = $path . '/css/panopoly-jquery-ui-theme.css';
+      }
+      if (isset($libraries['ui']['css']['core/misc/ui/jquery.ui.core.css'])) {
+        unset($libraries['ui']['css']['core/misc/ui/jquery.ui.core.css']);
+      }
+    }
+
+    // Our jQuery UI theme already contains these widgets' CSS.
+    $jquery_ui_unnecessary_css = array(
+      'ui.button',
+      'ui.resizable',
+      'ui.selectable',
+      'ui.dialog',
+      'ui.tabs',
+    );
+    foreach ($jquery_ui_unnecessary_css as $name) {
+      if (isset($libraries[$name]['css'])) {
+        unset($libraries[$name]['css']);
+      }
+    }
+  }
+}
+
+/**
+ * Pre render callback for the styles element.
+ */
+function panopoly_core_pre_render_styles($elements) {
+  $css = &$elements['#items'];
+  $key = 'core/misc/ui/jquery.ui.theme.css';
+
+  // Only change the CSS if a jQuery UI theme is loaded.
+  if (!isset($css[$key])) {
+    return $elements;
+  }
+
+  $seven_theme = backdrop_get_path('theme', 'seven') . '/css/jquery.ui.theme.css';
+
+  // Always override Seven's jQuery UI theme, and any other theme's when the
+  // override setting is on.
+  if ($css[$key]['data'] === $seven_theme || config_get('panopoly_core.settings', 'override_jquery_ui_theme')) {
+    $css[$key]['data'] = backdrop_get_path('module', 'panopoly_core') . '/css/panopoly-jquery-ui-theme.css';
+  }
+
+  return $elements;
+}
+
+/**
+ * Helper function to get node view modes.
+ */
+function panopoly_core_view_mode_options() {
+  $entity_info = entity_get_info('node');
+  $options = array();
+  if (!empty($entity_info['view modes'])) {
+    foreach ($entity_info['view modes'] as $mode => $settings) {
+      if (!in_array($mode, array('rss', 'search_index', 'search_result', 'token'))) {
+        $options[$mode] = $settings['label'];
+      }
+    }
+  }
+  return $options;
+}
+
+/**
+ * Helper function to import demo content for apps using Migrate.
+ *
+ * Needs the Migrate module (backdrop-contrib/migrate), which is not a
+ * dependency of panopoly_core.
+ */
+function _panopoly_core_import_demo_content($classes = array()) {
+  if (!module_exists('migrate')) {
+    return;
+  }
+  // Ensure that migration classes are registered.
+  migrate_get_module_apis(TRUE);
+
+  foreach ($classes as $class) {
+    // Register the Migration class since auto-registration is not supported
+    // since Migrate module version 2.6.
+    Migration::registerMigration($class);
+    $migration = Migration::getInstance($class);
+    // Silence Migrate's messages; they make no sense in this context.
+    Migration::setDisplayFunction('_panopoly_core_null_message');
+    $migration->processImport();
+  }
+}
+
+/**
+ * Helper function to roll back demo content for apps using Migrate.
+ */
+function _panopoly_core_rollback_demo_content($classes = array()) {
+  if (!module_exists('migrate')) {
+    return;
+  }
+  foreach ($classes as $class) {
+    $migration = Migration::getInstance($class);
+    Migration::setDisplayFunction('_panopoly_core_null_message');
+    $migration->processRollback();
+    // Deregister the Migration classes since they will not exist after the
+    // module is disabled.
+    Migration::deregisterMigration($class);
+  }
+}
+
+/**
+ * Message callback that discards Migrate's messages.
+ */
+function _panopoly_core_null_message($message, $level) {
+  return;
+}
+
+/**
+ * Implements hook_ctools_plugin_api().
+ *
+ * Provides the Panelizer default displays in panopoly_core.panelizer.inc.
+ */
+function panopoly_core_ctools_plugin_api($module, $api) {
+  if ($module == 'panelizer' && $api == 'panelizer') {
+    return array('version' => 1);
+  }
+}
+
+/**
+ * Implements hook_form_BASE_FORM_ID_alter() for node_form().
+ *
+ * Backdrop port: Drupal 7 listed "Parent item" choices as "<Main menu>",
+ * "-- Link", "---- Child link"; Backdrop shows "Main menu", "·  Link",
+ * "· ·  Child link". Restore the D7 labels, which Panopoly's tests and docs
+ * use (e.g. submenu_widget.feature selects "<Main menu>" and "-- Rodzic").
+ */
+function panopoly_core_form_node_form_alter(&$form, &$form_state) {
+  if (isset($form['menu']['link']['parent']['#options'])) {
+    _panopoly_core_bracket_menu_options($form['menu']['link']['parent']['#options']);
+  }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for menu_edit_item().
+ */
+function panopoly_core_form_menu_edit_item_alter(&$form, &$form_state) {
+  if (isset($form['parent']['#options'])) {
+    _panopoly_core_bracket_menu_options($form['parent']['#options']);
+  }
+}
+
+/**
+ * Gives menu parent options their D7 labels.
+ *
+ * Menus ("menu-name:0") are wrapped in < >; each Backdrop "· " indent level
+ * becomes D7's "--".
+ */
+function _panopoly_core_bracket_menu_options(array &$options) {
+  foreach ($options as $key => $label) {
+    if (!is_string($label)) {
+      continue;
+    }
+    if (substr($key, -2) == ':0') {
+      if (substr($label, 0, 1) != '<') {
+        $options[$key] = '<' . $label . '>';
+      }
+    }
+    elseif (preg_match('/^((?:\x{00B7} )+) (.*)$/us', $label, $matches)) {
+      $depth = substr_count($matches[1], "\u{00B7}");
+      $options[$key] = str_repeat('--', $depth) . ' ' . $matches[2];
+    }
+  }
+}

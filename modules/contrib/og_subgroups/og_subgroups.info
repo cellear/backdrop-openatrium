@@ -1,0 +1,7 @@
+; $Id:$
+name = Organic groups subgroups
+description = "Enable the permission system to be aware of the group hierarchy."
+package = "Organic groups"
+dependencies[] = og
+backdrop = 1.x
+type = module

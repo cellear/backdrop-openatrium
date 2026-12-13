@@ -1,0 +1,953 @@
+<?php
+/**
+ * @file
+ * Drupal 7 File Entity API on top of Backdrop core file entities.
+ *
+ * Backdrop core's File module is itself a port of file_entity 7.x-2.x: file
+ * types, the file/add wizard, file/%file/manage, file displays,
+ * file_view_file(), hook_file_formatter_info() and file permissions all live
+ * in core. This module adds only what core lacks:
+ *
+ * - D7 function names that core renamed or dropped (file_uri_to_object(),
+ *   file_type_load_all(), file_entity_match_mimetypes(), ...).
+ * - D7 paths (file/%file/edit, admin/content/file, ...) and form IDs
+ *   (file_entity_edit, file_entity_add_upload, ...), plus a bridge so D7
+ *   hook_form_FORM_ID_alter() implementations for those IDs still run.
+ * - The D7 weighted file display chain. Core stores one formatter per file
+ *   type and view mode; D7 tried several in weight order and used the first
+ *   that returned something. The 'file_entity_chain' file formatter restores
+ *   that, and hook_file_default_displays() (D7 ctools exportables) is imported
+ *   into core's file_display.TYPE config as chains.
+ *
+ * See PORTING.md for details.
+ */
+
+/**
+ * Implements hook_hook_info().
+ */
+function file_entity_hook_info() {
+  $hooks['file_default_displays'] = array('group' => 'file_default_displays');
+  $hooks['file_default_displays_alter'] = array('group' => 'file_default_displays');
+  return $hooks;
+}
+
+/**
+ * Implements hook_autoload_info().
+ */
+function file_entity_autoload_info() {
+  return array(
+    'views_handler_field_file_entity_link' => 'views/views_handler_field_file_entity_link.inc',
+    'views_handler_field_file_entity_link_download' => 'views/views_handler_field_file_entity_link_download.inc',
+    'views_handler_field_file_entity_link_usage' => 'views/views_handler_field_file_entity_link_usage.inc',
+    'views_handler_filter_file_entity_schema_type' => 'views/views_handler_filter_file_entity_schema_type.inc',
+  );
+}
+
+/**
+ * Implements hook_views_api().
+ */
+function file_entity_views_api() {
+  return array(
+    'api' => '3.0',
+    'path' => backdrop_get_path('module', 'file_entity') . '/views',
+  );
+}
+
+/**
+ * Implements hook_menu().
+ *
+ * D7 file_entity paths that core serves under other names.
+ */
+function file_entity_menu() {
+  $file_path = backdrop_get_path('module', 'file');
+
+  $items['file/%file/edit'] = array(
+    'title' => 'Edit',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('file_manage_form', 1),
+    'access callback' => 'file_access',
+    'access arguments' => array('update', 1),
+    'type' => MENU_CALLBACK,
+    'file' => 'file.pages.inc',
+    'file path' => $file_path,
+  );
+  $items['admin/content/file'] = array(
+    'title' => 'Files',
+    'page callback' => 'file_entity_redirect',
+    'page arguments' => array('admin/content/files'),
+    'access arguments' => array('access file overview'),
+    'type' => MENU_CALLBACK,
+  );
+  $items['admin/content/file/list'] = $items['admin/content/file'];
+  $items['admin/structure/file-types/manage/%file_type/edit'] = array(
+    'title' => 'Edit file type',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('file_type_form', 4),
+    'access arguments' => array('administer file types'),
+    'type' => MENU_CALLBACK,
+    'file' => 'file.admin.inc',
+    'file path' => $file_path,
+  );
+  $items['admin/config/media/file-settings'] = array(
+    'title' => 'File settings',
+    'page callback' => 'file_entity_redirect',
+    'page arguments' => array('admin/structure/file-types/settings'),
+    'access arguments' => array('administer file types'),
+    'type' => MENU_CALLBACK,
+  );
+
+  return $items;
+}
+
+/**
+ * Implements hook_menu_alter().
+ */
+function file_entity_menu_alter(&$items) {
+  // Core builds tokenized download links but doesn't check the token; D7
+  // file_entity did. Restore the check.
+  if (isset($items['file/%file/download'])) {
+    $items['file/%file/download']['page callback'] = 'file_entity_download_page';
+  }
+}
+
+/**
+ * Page callback: checks the download token, then hands over to core.
+ *
+ * @see file_download_page()
+ */
+function file_entity_download_page($file) {
+  if (!config_get('file.settings', 'allow_insecure_download')) {
+    if (!isset($_GET['token']) || $_GET['token'] !== file_get_download_token($file)) {
+      return MENU_ACCESS_DENIED;
+    }
+  }
+  return file_download_page($file);
+}
+
+/**
+ * Implements hook_file_download_headers_alter().
+ *
+ * Core's Content-Disposition header uses mime_header_encode(), which folds
+ * long non-ASCII file names over several lines; PHP refuses such headers. Use
+ * an RFC 6266 filename* parameter instead.
+ */
+function file_entity_file_download_headers_alter(&$headers, $file) {
+  if (isset($headers['Content-Disposition']) && preg_match('/[\r\n]/', $headers['Content-Disposition'])) {
+    $name = backdrop_basename($file->uri);
+    $ascii = preg_replace('/[^\x20-\x7E]|["\\\\]/', '_', $name);
+    $headers['Content-Disposition'] = 'attachment; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name);
+  }
+}
+
+/**
+ * Page callback: redirects a D7 path to its Backdrop equivalent.
+ */
+function file_entity_redirect($path) {
+  $query = backdrop_get_query_parameters();
+  unset($query['destination']);
+  backdrop_goto($path, array('query' => $query));
+}
+
+/**
+ * Implements hook_forms().
+ *
+ * D7 form IDs as aliases of core's forms. Both D7 and core form alter hooks
+ * run for them (core's form ID becomes the base form ID).
+ */
+function file_entity_forms($form_id, $args) {
+  $aliases = file_entity_form_aliases();
+  if (isset($aliases[$form_id])) {
+    module_load_include('inc', 'file', 'file.pages');
+    module_load_include('inc', 'file', 'file.admin');
+    return array($form_id => array('callback' => $aliases[$form_id]));
+  }
+  return array();
+}
+
+/**
+ * Returns D7 file_entity form IDs keyed to the core form IDs they became.
+ */
+function file_entity_form_aliases() {
+  return array(
+    'file_entity_add_upload' => 'file_add_form',
+    'file_entity_edit' => 'file_manage_form',
+    'file_entity_delete_form' => 'file_delete_form',
+    'file_entity_multiple_delete_confirm' => 'file_multiple_delete_confirm',
+    'file_entity_file_type_form' => 'file_type_form',
+    'file_entity_file_display_form' => 'file_display_form',
+    'file_entity_settings_form' => 'file_settings_form',
+  );
+}
+
+/**
+ * Implements hook_entity_info_alter().
+ */
+function file_entity_entity_info_alter(&$entity_info) {
+  // D7 File Entity gave the file "Teaser" view mode its own display settings
+  // by default; Backdrop core doesn't. Without them the view mode isn't
+  // offered in the WYSIWYG media format list (Panopoly labels it
+  // "Quarter Size") and image__teaser file displays never apply.
+  if (isset($entity_info['file']['view modes']['teaser'])) {
+    $entity_info['file']['view modes']['teaser']['custom settings'] = TRUE;
+  }
+}
+
+/**
+ * Implements hook_form_alter().
+ *
+ * When core builds one of its own file forms, also run the D7
+ * hook_form_D7_FORM_ID_alter() implementations (e.g. media and Panopoly
+ * implement hook_form_file_entity_edit_alter()).
+ */
+function file_entity_form_alter(&$form, &$form_state, $form_id) {
+  $d7_ids = array_flip(file_entity_form_aliases());
+  // Forms built on a core file form through hook_forms() (e.g. media
+  // internet's "media_internet_add_upload", whose callback is file_add_form)
+  // had the D7 form as their base form, so D7 base form alters ran for them
+  // too (Manual Crop's "Crop" button on the media browser's Web tab).
+  $base_form_id = isset($form_state['build_info']['base_form_id']) ? $form_state['build_info']['base_form_id'] : NULL;
+  if (isset($d7_ids[$form_id])) {
+    $d7_id = $d7_ids[$form_id];
+  }
+  elseif ($base_form_id && isset($d7_ids[$base_form_id]) && $d7_ids[$base_form_id] != $form_id) {
+    // (backdrop_get_form() with the D7 ID itself already ran its alters.)
+    $d7_id = $d7_ids[$base_form_id];
+  }
+  if (isset($d7_id)) {
+    $hooks = array('form_' . $d7_id);
+    backdrop_alter($hooks, $form, $form_state, $form_id);
+  }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for file_manage_form().
+ */
+function file_entity_form_file_manage_form_alter(&$form, &$form_state) {
+  // Core still checks the D7 permission 'administer files', which Backdrop
+  // renamed to 'manage files', so nobody saw the "Authored by" field.
+  if (isset($form['user'])) {
+    $form['user']['#access'] = user_access('manage files') || user_access('administer files');
+  }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for file_add_form().
+ */
+function file_entity_form_file_add_form_alter(&$form, &$form_state) {
+  // D7 File Entity labelled the "Destination" radios with the stream
+  // wrapper descriptions, which ended in a period ("Public local files served
+  // by the webserver."). Backdrop's descriptions dropped it; restore it so
+  // the upload wizard reads as it did in D7 (Panopoly's Behat features
+  // select the radio by that label).
+  if (isset($form['scheme']['#type']) && $form['scheme']['#type'] == 'radios') {
+    foreach ($form['scheme']['#options'] as $scheme => $label) {
+      if (substr($label, -1) != '.') {
+        $form['scheme']['#options'][$scheme] = $label . '.';
+      }
+    }
+  }
+}
+
+/**
+ * Implements hook_module_implements_alter().
+ */
+function file_entity_module_implements_alter(&$implementations, $hook) {
+  // Run the D7 form ID bridge last, after all other generic form alters.
+  if ($hook == 'form_alter' && isset($implementations['file_entity'])) {
+    $group = $implementations['file_entity'];
+    unset($implementations['file_entity']);
+    $implementations['file_entity'] = $group;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// File display chains.
+// ---------------------------------------------------------------------------
+
+/**
+ * Implements hook_file_formatter_info().
+ */
+function file_entity_file_formatter_info() {
+  $formatters['file_entity_chain'] = array(
+    'label' => t('Multiple displays (first that applies)'),
+    'description' => t('Tries several displays in order of weight and uses the first one that can show the file, as Drupal 7 File Entity did.'),
+    'default settings' => array(
+      'displays' => array(),
+      'view_mode' => '',
+    ),
+    'view callback' => 'file_entity_file_formatter_chain_view',
+    'settings callback' => 'file_entity_file_formatter_chain_settings',
+    'weight' => 100,
+  );
+  return $formatters;
+}
+
+/**
+ * View callback for the 'file_entity_chain' file formatter.
+ *
+ * The same loop as D7 file_view_file(), including hook_file_displays_alter().
+ * Returns NULL when no display applies, so core falls back to a file link.
+ */
+function file_entity_file_formatter_chain_view($file, $display, $langcode) {
+  $displays = isset($display['settings']['displays']) ? $display['settings']['displays'] : array();
+  $view_mode = !empty($display['settings']['view_mode']) ? $display['settings']['view_mode'] : 'default';
+  return file_entity_view_displays($file, $displays, $view_mode, $langcode);
+}
+
+/**
+ * Renders a file with the first applicable display of a D7 display list.
+ *
+ * @param File $file
+ *   The file to render.
+ * @param array $displays
+ *   D7 display list: arrays with 'status', 'weight' and 'settings', keyed by
+ *   file formatter name.
+ * @param string $view_mode
+ *   The view mode passed to hook_file_displays_alter().
+ * @param string $langcode
+ *   (optional) Language code.
+ *
+ * @return array|null
+ *   A render array, or NULL if no display applied.
+ */
+function file_entity_view_displays($file, array $displays, $view_mode = '_custom_display', $langcode = NULL) {
+  if (!isset($langcode)) {
+    $langcode = $GLOBALS['language_content']->langcode;
+  }
+  module_load_include('inc', 'file', 'file.admin');
+
+  backdrop_alter('file_displays', $displays, $file, $view_mode);
+  backdrop_sort($displays, array('weight' => SORT_NUMERIC));
+
+  $element = NULL;
+  foreach ($displays as $formatter_type => $display) {
+    if (empty($display['status']) || $formatter_type == 'file_entity_chain') {
+      continue;
+    }
+    $formatter_info = file_info_formatter_types($formatter_type);
+    // As in D7, skip formatters for MIME types they can't handle.
+    if (isset($formatter_info['mime types']) && !file_entity_match_mimetypes($formatter_info['mime types'], $file->filemime)) {
+      continue;
+    }
+    if (isset($formatter_info['view callback']) && ($function = $formatter_info['view callback']) && function_exists($function)) {
+      $display['type'] = $formatter_type;
+      if (empty($display['settings']) || !is_array($display['settings'])) {
+        $display['settings'] = array();
+      }
+      if (!empty($formatter_info['default settings'])) {
+        $display['settings'] += $formatter_info['default settings'];
+      }
+      $element = $function($file, $display, $langcode);
+      if (isset($element)) {
+        break;
+      }
+    }
+  }
+  return $element;
+}
+
+/**
+ * Settings callback for the 'file_entity_chain' file formatter.
+ *
+ * Mirrors D7's file display form: one row per formatter with an "enabled"
+ * checkbox, a weight and the formatter's own settings.
+ */
+function file_entity_file_formatter_chain_settings($form, &$form_state, $settings, $formatter_type, $file_type, $view_mode) {
+  $element = array();
+  $element['view_mode'] = array(
+    '#type' => 'value',
+    '#value' => $view_mode,
+  );
+  $element['help'] = array(
+    '#markup' => '<p>' . t('Enabled displays are tried in order of weight (lowest first); the first one that can show the file is used.') . '</p>',
+  );
+
+  $type = file_type_load($file_type);
+  $current = isset($settings['displays']) ? $settings['displays'] : array();
+  $formatters = file_info_formatter_types();
+  foreach ($formatters as $name => $formatter) {
+    if ($name == 'file_entity_chain' || !isset($formatter['view callback']) || !function_exists($formatter['view callback'])) {
+      continue;
+    }
+    // Hidden formatters (e.g. core's 'file_image') still show if enabled.
+    if (!empty($formatter['hidden']) && empty($current[$name]['status'])) {
+      continue;
+    }
+    if ($type && isset($formatter['mime types']) && !file_entity_match_mimetypes($formatter['mime types'], $type->mimetypes)) {
+      continue;
+    }
+    $row = isset($current[$name]) ? $current[$name] : array();
+    $row += array('status' => FALSE, 'weight' => 0, 'settings' => array());
+
+    $element['displays'][$name] = array(
+      '#type' => 'fieldset',
+      '#title' => check_plain($formatter['label']),
+      '#collapsible' => TRUE,
+      '#collapsed' => empty($row['status']),
+    );
+    $element['displays'][$name]['status'] = array(
+      '#type' => 'checkbox',
+      '#title' => t('Enabled'),
+      '#default_value' => !empty($row['status']),
+    );
+    $element['displays'][$name]['weight'] = array(
+      '#type' => 'weight',
+      '#title' => t('Weight'),
+      '#delta' => 50,
+      '#default_value' => $row['weight'],
+    );
+    if (isset($formatter['settings callback']) && ($function = $formatter['settings callback']) && function_exists($function)) {
+      $defaults = !empty($formatter['default settings']) ? $formatter['default settings'] : array();
+      $row_settings = (is_array($row['settings']) ? $row['settings'] : array()) + $defaults;
+      $settings_form = $function($form, $form_state, $row_settings, $name, $file_type, $view_mode);
+      if (!empty($settings_form)) {
+        $element['displays'][$name]['settings'] = $settings_form;
+      }
+    }
+  }
+  return $element;
+}
+
+/**
+ * Returns the D7-style display list for a file type and view mode.
+ *
+ * Unlike core's file_displays_load() (which returns core's single display),
+ * this returns D7's format: arrays with 'status', 'weight' and 'settings',
+ * keyed by formatter name. A core single display becomes a one-item list.
+ * Falls back to the 'default' view mode the same way core does.
+ */
+function file_entity_displays($file_type, $view_mode) {
+  $display = file_display($file_type, $view_mode);
+  return file_entity_display_to_list($display);
+}
+
+/**
+ * Converts one core file display into a D7 display list.
+ */
+function file_entity_display_to_list($display) {
+  if (empty($display['formatter'])) {
+    return array();
+  }
+  $formatter = $display['formatter'];
+  if ($formatter == 'file_entity_chain') {
+    return isset($display['settings']['file_entity_chain']['displays']) ? $display['settings']['file_entity_chain']['displays'] : array();
+  }
+  return array(
+    $formatter => array(
+      'status' => TRUE,
+      'weight' => 0,
+      'settings' => isset($display['settings'][$formatter]) ? $display['settings'][$formatter] : array(),
+    ),
+  );
+}
+
+/**
+ * Saves a D7 display list as the core display for a file type and view mode.
+ */
+function file_entity_displays_save($file_type, $view_mode, array $displays) {
+  file_display_save($file_type, $view_mode, file_entity_chain_display($displays, $view_mode));
+}
+
+/**
+ * Builds a core file display that holds a D7 display list.
+ */
+function file_entity_chain_display(array $displays, $view_mode) {
+  foreach ($displays as $name => $display) {
+    $displays[$name] = array(
+      'status' => !empty($display['status']),
+      'weight' => isset($display['weight']) ? (int) $display['weight'] : 0,
+      'settings' => !empty($display['settings']) && is_array($display['settings']) ? $display['settings'] : array(),
+    );
+  }
+  backdrop_sort($displays, array('weight' => SORT_NUMERIC));
+  return array(
+    'formatter' => 'file_entity_chain',
+    'settings' => array(
+      'file_entity_chain' => array(
+        'displays' => $displays,
+        'view_mode' => $view_mode,
+      ),
+    ),
+  );
+}
+
+/**
+ * Creates a new D7-style file display object.
+ */
+function file_display_new($file_type, $view_mode, $formatter_name) {
+  $display = new stdClass();
+  $display->api_version = 1;
+  $display->name = implode('__', array($file_type, $view_mode, $formatter_name));
+  $display->weight = 0;
+  $display->status = FALSE;
+  $display->settings = array();
+  return $display;
+}
+
+/**
+ * Returns all default file displays from hook_file_default_displays().
+ *
+ * @return array
+ *   D7 file display objects keyed by name (TYPE__VIEWMODE__FORMATTER), after
+ *   hook_file_default_displays_alter().
+ */
+function file_entity_get_default_displays() {
+  // D7 loaded MODULE.file_default_displays.inc through the CTools plugin API.
+  foreach (module_list() as $module) {
+    module_load_include('inc', $module, $module . '.file_default_displays');
+  }
+  $displays = array();
+  foreach (module_implements('file_default_displays') as $module) {
+    $result = module_invoke($module, 'file_default_displays');
+    if (is_array($result)) {
+      foreach ($result as $name => $display) {
+        $display = (object) $display;
+        if (empty($display->name)) {
+          $display->name = $name;
+        }
+        $display->export_module = $module;
+        $displays[$display->name] = $display;
+      }
+    }
+  }
+  backdrop_alter('file_default_displays', $displays);
+  return $displays;
+}
+
+/**
+ * Groups default file displays into D7 display lists.
+ *
+ * @return array
+ *   Display lists keyed by file type, then view mode.
+ */
+function file_entity_get_default_display_lists() {
+  $lists = array();
+  foreach (file_entity_get_default_displays() as $name => $display) {
+    $parts = explode('__', $name, 3);
+    if (count($parts) != 3) {
+      continue;
+    }
+    list($type, $view_mode, $formatter) = $parts;
+    $lists[$type][$view_mode][$formatter] = array(
+      'status' => !empty($display->status),
+      'weight' => isset($display->weight) ? (int) $display->weight : 0,
+      'settings' => !empty($display->settings) && is_array($display->settings) ? $display->settings : array(),
+    );
+  }
+  return $lists;
+}
+
+/**
+ * Writes default file displays into core's file display config.
+ *
+ * A display that was changed after the last import (for example in the UI)
+ * is left alone unless $force is TRUE, like an overridden D7 exportable.
+ *
+ * @param bool $force
+ *   (optional) Overwrite customized displays too.
+ *
+ * @return array
+ *   The imported displays, keyed by file type and view mode.
+ */
+function file_entity_import_default_displays($force = FALSE) {
+  $imported = state_get('file_entity_imported_displays', array());
+  $written = array();
+  foreach (file_entity_get_default_display_lists() as $type => $view_modes) {
+    foreach ($view_modes as $view_mode => $list) {
+      $new = file_entity_chain_display($list, $view_mode);
+      $current = file_display_load($type, $view_mode);
+      $customized = isset($imported[$type][$view_mode]) && !empty($current) && $current != $imported[$type][$view_mode];
+      if ($customized && !$force) {
+        continue;
+      }
+      if ($current != $new) {
+        file_display_save($type, $view_mode, $new);
+        $written[$type][$view_mode] = $new;
+      }
+      $imported[$type][$view_mode] = $new;
+    }
+  }
+  state_set('file_entity_imported_displays', $imported);
+  backdrop_static_reset('file_display');
+  return $written;
+}
+
+/**
+ * Implements hook_modules_enabled().
+ */
+function file_entity_modules_enabled($modules) {
+  file_entity_import_default_displays();
+}
+
+/**
+ * Implements hook_flush_caches().
+ */
+function file_entity_flush_caches() {
+  file_entity_import_default_displays();
+  return array();
+}
+
+// ---------------------------------------------------------------------------
+// Image alt / title text from the file's own fields.
+// ---------------------------------------------------------------------------
+
+/**
+ * Implements hook_file_load().
+ *
+ * D7 File Entity set $file->alt and $file->title from the file's
+ * field_file_image_alt_text / field_file_image_title_text fields (or the
+ * file_entity_alt / file_entity_title token variables).
+ */
+function file_entity_file_load($files) {
+  file_entity_set_title_alt_properties($files);
+}
+
+/**
+ * Implements hook_entity_load().
+ *
+ * Image and file field items whose own alt/title are empty fall back to the
+ * file's, as in D7. This is how an image chosen in the media browser (with
+ * "Alt Text" filled in on the file) gets its alt attribute.
+ */
+function file_entity_entity_load($entities, $entity_type) {
+  file_entity_set_title_alt_properties_on_file_fields($entities, $entity_type);
+}
+
+/**
+ * Sets the title / alt properties on file fields attached to entities.
+ */
+function file_entity_set_title_alt_properties_on_file_fields($entities, $entity_type) {
+  foreach ($entities as $entity) {
+    $bundle = $entity->bundle();
+    foreach (field_info_instances($entity_type, $bundle) as $instance) {
+      if (!empty($entity->{$instance['field_name']})) {
+        foreach ($entity->{$instance['field_name']} as &$items) {
+          foreach ($items as &$item) {
+            // Only items that passed through file_field_load().
+            if (is_array($item) && !empty($item['fid']) && isset($item['uri']) && isset($item['filename'])) {
+              $file = (object) $item;
+              file_entity_set_title_alt_properties(array($file));
+              $item = (array) $file;
+            }
+          }
+          unset($item);
+        }
+        unset($items);
+      }
+    }
+  }
+}
+
+/**
+ * Sets the title / alt properties of file objects, if they are empty.
+ */
+function file_entity_set_title_alt_properties($files, $langcode = NULL) {
+  $replace_options = array('clear' => TRUE, 'sanitize' => FALSE);
+  foreach ($files as $file) {
+    if (empty($file->title)) {
+      $file->title = file_entity_replace_title($file, $replace_options, NULL, $langcode);
+    }
+    if (empty($file->alt)) {
+      $file->alt = file_entity_replace_alt($file, $replace_options, NULL, $langcode);
+    }
+  }
+}
+
+/**
+ * Returns a file's title text (D7 file_entity_replace_title()).
+ */
+function file_entity_replace_title($file, $replace_options = array(), $title = NULL, $langcode = NULL) {
+  return _file_entity_replace_text($file, 'title', 'field_file_image_title_text', $replace_options, $title, $langcode);
+}
+
+/**
+ * Returns a file's alt text (D7 file_entity_replace_alt()).
+ */
+function file_entity_replace_alt($file, $replace_options = array(), $alt = NULL, $langcode = NULL) {
+  return _file_entity_replace_text($file, 'alt', 'field_file_image_alt_text', $replace_options, $alt, $langcode);
+}
+
+/**
+ * Shared helper for the alt / title replacements.
+ */
+function _file_entity_replace_text($file, $key, $field_name, $replace_options, $pattern, $langcode) {
+  $replace_options += array('clear' => TRUE, 'sanitize' => FALSE);
+  $default = '[file:' . $field_name . ']';
+  if (!isset($pattern)) {
+    $pattern = variable_get('file_entity_' . $key, $default);
+  }
+  // Inline the default: faster than the token system, and works on the
+  // plain objects built from field items (which aren't File entities).
+  if ($pattern === $default) {
+    if (!empty($file->{$field_name})) {
+      $items = $file->{$field_name};
+      $items = isset($langcode, $items[$langcode]) ? $items[$langcode] : reset($items);
+      return !empty($items[0]['value']) ? $items[0]['value'] : '';
+    }
+    return '';
+  }
+  elseif (!empty($pattern) && $file instanceof File) {
+    return decode_entities(token_replace($pattern, array('file' => $file), $replace_options));
+  }
+  return '';
+}
+
+// ---------------------------------------------------------------------------
+// D7 API functions core renamed or dropped.
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns a file object for a URI, loading an existing file if there is one.
+ */
+function file_uri_to_object($uri, $use_existing = TRUE) {
+  $file = FALSE;
+  $uri = file_stream_wrapper_uri_normalize($uri);
+
+  if ($use_existing) {
+    $files = file_load_multiple(array(), array('uri' => $uri));
+    $file = !empty($files) ? reset($files) : FALSE;
+  }
+
+  if (empty($file)) {
+    $file = entity_create('file', array(
+      'uid' => $GLOBALS['user']->uid,
+      'filename' => backdrop_basename($uri),
+      'uri' => $uri,
+      'filemime' => file_get_mimetype($uri),
+      'filesize' => @filesize($uri),
+      'timestamp' => REQUEST_TIME,
+      'status' => FILE_STATUS_PERMANENT,
+    ));
+  }
+
+  return $file;
+}
+
+/**
+ * Loads all file types, enabled and disabled.
+ */
+function file_type_load_all($reset = FALSE) {
+  if ($reset) {
+    file_type_cache_reset();
+  }
+  return file_type_get_types();
+}
+
+/**
+ * Loads several file types by machine name.
+ */
+function file_type_load_multiple(array $names) {
+  return array_intersect_key(file_type_get_types(), backdrop_map_assoc($names));
+}
+
+/**
+ * Returns all enabled file types.
+ */
+function file_type_get_enabled_types() {
+  return array_filter(file_type_load_all(), 'file_type_is_enabled');
+}
+
+/**
+ * Returns all disabled file types.
+ */
+function file_type_get_disabled_types() {
+  return array_filter(file_type_load_all(), 'file_type_is_disabled');
+}
+
+/**
+ * Returns TRUE if a file type is enabled.
+ */
+function file_type_is_enabled($type) {
+  return empty($type->disabled);
+}
+
+/**
+ * Returns TRUE if a file type is disabled.
+ */
+function file_type_is_disabled($type) {
+  return !empty($type->disabled);
+}
+
+/**
+ * Enables a file type.
+ */
+function file_type_enable($type) {
+  $type = is_object($type) ? $type : file_type_load($type);
+  $type->disabled = FALSE;
+  module_load_include('inc', 'file', 'file.admin');
+  file_type_save($type);
+}
+
+/**
+ * Disables a file type.
+ */
+function file_type_disable($type) {
+  $type = is_object($type) ? $type : file_type_load($type);
+  $type->disabled = TRUE;
+  module_load_include('inc', 'file', 'file.admin');
+  file_type_save($type);
+}
+
+/**
+ * Returns file type labels keyed by machine name.
+ */
+function file_entity_type_get_names() {
+  return file_type_get_names();
+}
+
+/**
+ * Returns the label of a file's type (or of a type name).
+ */
+function file_entity_type_get_name($file) {
+  return file_type_get_name($file);
+}
+
+/**
+ * Returns TRUE if the file's stream wrapper is local.
+ */
+function file_entity_file_is_local($file) {
+  return file_is_local($file);
+}
+
+/**
+ * Returns TRUE if the file's stream wrapper is readable.
+ */
+function file_entity_file_is_readable($file) {
+  $scheme = file_uri_scheme($file->uri);
+  $wrappers = file_get_stream_wrappers(STREAM_WRAPPERS_READ);
+  return !empty($wrappers[$scheme]);
+}
+
+/**
+ * Returns TRUE if the file's stream wrapper is writeable.
+ */
+function file_entity_file_is_writeable($file) {
+  return file_is_writeable($file);
+}
+
+/**
+ * Checks MIME types against wildcard patterns.
+ */
+function file_entity_match_mimetypes($needle, $haystack) {
+  return file_match_mimetypes($needle, $haystack);
+}
+
+/**
+ * fnmatch() with a fallback for systems that lack it.
+ */
+function file_entity_fnmatch($pattern, $string) {
+  return file_fnmatch($pattern, $string);
+}
+
+/**
+ * Returns the file types a file could be, filtered by create access.
+ */
+function file_entity_get_filetype_candidates($file, $selected_files = array()) {
+  module_load_include('inc', 'file', 'file.pages');
+  return file_get_filetype_candidates($file, $selected_files);
+}
+
+/**
+ * Returns the upload destination URI for the given parameters.
+ */
+function file_entity_upload_destination_uri(array $params, array $data = array()) {
+  module_load_include('inc', 'file', 'file.pages');
+  return file_upload_destination_uri($params, $data);
+}
+
+/**
+ * Returns the per-type file permissions for a file type.
+ */
+function file_entity_list_permissions($type) {
+  return file_list_permissions($type);
+}
+
+/**
+ * Returns the file types that have per-type permissions.
+ */
+function file_entity_permissions_get_configured_types() {
+  return file_permissions_get_configured_types();
+}
+
+/**
+ * Returns TRUE if the current page is the file's own page.
+ */
+function file_entity_is_page($file) {
+  return file_is_page($file);
+}
+
+/**
+ * Returns the download URI (path and options) of a file.
+ */
+function file_entity_download_uri($file) {
+  return file_download_uri($file);
+}
+
+/**
+ * Returns the download token of a file.
+ */
+function file_entity_get_download_token($file) {
+  return file_get_download_token($file);
+}
+
+/**
+ * Returns upload validators for the given options.
+ */
+function file_entity_get_upload_validators(array $options = array()) {
+  module_load_include('inc', 'file', 'file.pages');
+  return file_get_upload_validators($options);
+}
+
+/**
+ * Returns the label of a file view mode.
+ */
+function file_entity_view_mode_label($view_mode, $default = FALSE) {
+  return file_view_mode_label($view_mode, $default);
+}
+
+/**
+ * Returns file view mode labels keyed by machine name, 'default' first.
+ */
+function file_entity_view_mode_labels() {
+  $entity_info = entity_get_info('file');
+  $labels = array('default' => t('Default'));
+  foreach ($entity_info['view modes'] as $machine_name => $mode) {
+    $labels[$machine_name] = $mode['label'];
+  }
+  return $labels;
+}
+
+/**
+ * Re-determines a file's type by saving it.
+ */
+function file_entity_type_determine($fid) {
+  file_type_determine($fid);
+}
+
+/**
+ * Returns stream wrapper names grouped as 'public' and 'private'.
+ */
+function file_entity_get_public_and_private_stream_wrapper_names($flag = STREAM_WRAPPERS_VISIBLE) {
+  return file_get_public_and_private_stream_wrapper_names($flag);
+}
+
+/**
+ * Returns the stream wrappers that are not visible.
+ */
+function file_entity_get_hidden_stream_wrappers() {
+  return array_diff_key(file_get_stream_wrappers(STREAM_WRAPPERS_ALL), file_get_stream_wrappers(STREAM_WRAPPERS_VISIBLE));
+}
+
+/**
+ * Returns a stream wrapper's info, or FALSE.
+ */
+function file_entity_get_stream_wrapper($scheme) {
+  return file_get_stream_wrapper($scheme);
+}
+
+/**
+ * Returns TRUE if a saved file's size or URI changed.
+ */
+function file_entity_has_file_changed($file) {
+  return empty($file->is_new) ? empty($file->original) || $file->filesize != $file->original->filesize || $file->uri != $file->original->uri : FALSE;
+}

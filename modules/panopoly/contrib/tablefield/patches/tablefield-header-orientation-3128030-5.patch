@@ -1,0 +1,258 @@
+diff --git a/css/tablefield.css b/css/tablefield.css
+index 8586acc..da7769d 100644
+--- a/css/tablefield.css
++++ b/css/tablefield.css
+@@ -40,3 +40,10 @@
+ .tablefield-form-align {
+   text-align: right; /* LTR */
+ }
++/* Styling headers on the tablefield widget. */
++.form-tablefield.tablefield-header-orientation-horizontal input.tablefield-row-0 {
++  font-weight: bold;
++}
++.form-tablefield.tablefield-header-orientation-vertical td.col-0 input {
++  font-weight: bold;
++}
+diff --git a/css/tablefield_header_hor.css b/css/tablefield_header_hor.css
+deleted file mode 100644
+index 8acf4c0..0000000
+--- a/css/tablefield_header_hor.css
++++ /dev/null
+@@ -1,8 +0,0 @@
+-/**
+- * @file
+- * Styles for TableField form field in case of vertical header (first column).
+- */
+-
+-.form-tablefield input.tablefield-row-0 {
+-  font-weight: bold;
+-}
+diff --git a/css/tablefield_header_vert.css b/css/tablefield_header_vert.css
+deleted file mode 100644
+index 081b1b6..0000000
+--- a/css/tablefield_header_vert.css
++++ /dev/null
+@@ -1,8 +0,0 @@
+-/**
+- * @file
+- * Styles for TableField form field in case of vertical header (first column).
+- */
+-
+-.form-tablefield td.col-0 input {
+-  font-weight: bold;
+-}
+diff --git a/tablefield.install b/tablefield.install
+index 81de258..f0491f0 100644
+--- a/tablefield.install
++++ b/tablefield.install
+@@ -414,3 +414,26 @@ function tablefield_update_7007() {
+   ));
+   drupal_set_message(t('Module !themeless will substitute tablefield_themeless submodule. If you are using tablefield_themeless submodule then disable it and use !themeless', array('!themeless' => $themeless)), 'status');
+ }
++
++/**
++ * Move 'Header orientation' from formatter settings to default field value.
++ */
++function tablefield_update_7008() {
++  $instances = field_info_instances();
++  foreach ($instances as $entity_type => $entities) {
++    foreach ($entities as $bundle => $fields) {
++      foreach ($fields as $field_name => $instance) {
++        $field_info = field_info_field($field_name);
++        if ($instance['display']['default']['type'] == 'tablefield_default') {
++          if (isset($instance['display']['default']['settings']['header_orientation'])) {
++            // Copy 'Header orientation' from field formatter into the
++            // fields default value.
++            $instance['default_value'][0]['tablefield']['rebuild']['header_orientation'] = $instance['display']['default']['settings']['header_orientation'];
++            unset($instance['display']['default']['settings']['header_orientation']);
++            field_update_instance($instance);
++          }
++        }
++      }
++    }
++  }
++}
+diff --git a/tablefield.module b/tablefield.module
+index b496a5f..b583890 100644
+--- a/tablefield.module
++++ b/tablefield.module
+@@ -603,7 +603,6 @@ function tablefield_field_formatter_info() {
+       'label' => t('Tabular view'),
+       'field types' => array('tablefield'),
+       'settings' => array(
+-        'header_orientation' => 'Horizontal',
+         'sticky_header' => TRUE,
+         'striping' => TRUE,
+         'sortable' => FALSE,
+@@ -669,20 +668,9 @@ function tablefield_field_formatter_settings_summary($field, $instance, $view_mo
+       break;
+ 
+     default:
+-      $summary[] = t('Header orientation: %tr', array('%tr' => $settings['header_orientation']));
+-      if ($settings['header_orientation'] === 'Vertical') {
+-        $summary[] = t('Sticky header: %tr', array('%tr' => t('Disabled')));
+-      }
+-      else {
+-        $summary[] = t('Sticky header: %tr', array('%tr' => ($settings['sticky_header']) ? t('Yes') : t('No')));
+-      }
++      $summary[] = t('Sticky header: %tr', array('%tr' => ($settings['sticky_header']) ? t('Yes') : t('No')));
+       $summary[] = t('Striping (odd/even class): %tr', array('%tr' => ($settings['striping']) ? t('Yes') : t('No')));
+-      if (!module_exists('tablesorter') || $settings['header_orientation'] === 'Vertical') {
+-        $summary[] = t('Sortable: %tr', array('%tr' => t('Disabled')));
+-      }
+-      else {
+-        $summary[] = t('Sortable: %tr', array('%tr' => ($settings['sortable']) ? t('Yes') : t('No')));
+-      }
++      $summary[] = t('Sortable: %tr', array('%tr' => ($settings['sortable']) ? t('Yes') : t('No')));
+       $summary[] = t('Hide first row: %tr', array('%tr' => ($settings['hide_header']) ? t('Yes') : t('No')));
+       $summary[] = t('Hide empty columns ignoring column header: %tr', array('%tr' => ($settings['hide_cols_skip_head']) ? t('Yes') : t('No')));
+       $summary[] = t('Trim empty trailing rows: %tr', array('%tr' => ($settings['trim_trailing_rows']) ? t('Yes') : t('No')));
+@@ -802,25 +790,11 @@ function tablefield_field_formatter_settings_form($field, $instance, $view_mode,
+       break;
+ 
+     default:
+-      $element['header_orientation'] = array(
+-        '#type' => 'select',
+-        '#title' => t('Header orientation'),
+-        '#options' => array(
+-          'Horizontal' => t('First row (horizontal)'),
+-          'Vertical' => t('First column (vertical)'),
+-          'Both' => t('Both first row and first column (two headers, horizontal and vertical)'),
+-        ),
+-        '#default_value' => $settings['header_orientation'],
+-      );
+       $element['sticky_header'] = array(
+         '#title' => t('Sticky header'),
+         '#type' => 'checkbox',
+         '#default_value' => $settings['sticky_header'],
+       );
+-      if ($settings['header_orientation'] === 'Vertical') {
+-        $element['sticky_header']['#disabled'] = TRUE;
+-        $element['sticky_header']['#title'] = '<span class="grayed-out">' . t('Sticky header') . '</span> | ' . t("Disabled because above only the first column is set as header.");
+-      }
+       $element['striping'] = array(
+         '#title' => t('Striping (odd/even class)'),
+         '#type' => 'checkbox',
+@@ -837,14 +811,6 @@ function tablefield_field_formatter_settings_form($field, $instance, $view_mode,
+           'target' => '_blank',
+         ),
+       ));
+-      if (!module_exists('tablesorter')) {
+-        $element['sortable']['#disabled'] = TRUE;
+-        $element['sortable']['#title'] = '<span class="grayed-out">' . t('Sortable') . '</span> | ' . t("Disabled until the !tablesorter_module gets enabled.", array('!tablesorter_module' => $tablesorter_module));
+-      }
+-      elseif ($settings['header_orientation'] === 'Vertical') {
+-        $element['sortable']['#disabled'] = TRUE;
+-        $element['sortable']['#title'] = '<span class="grayed-out">' . t('Sortable') . '</span> | ' . t("Disabled because the header orientation is only 'Vertical'.", array('!tablesorter_module' => $tablesorter_module));
+-      }
+       $element['hide_header'] = array(
+         '#title' => t('Hide first row'),
+         '#type' => 'checkbox',
+@@ -1200,6 +1166,10 @@ function tablefield_field_formatter_view($entity_type, $entity, $field, $instanc
+               }
+             }
+ 
++            // Grab the header orientation.
++            $header_orientation = !empty($tabledata['rebuild']['header_orientation']) ? $tabledata['rebuild']['header_orientation'] :
++              (isset($instance['default_value'][0]['tablefield']['rebuild']['header_orientation']) ? $instance['default_value'][0]['tablefield']['rebuild']['header_orientation'] : 'Horizontal');
++
+             // Pull the header for theming.
+             unset($tabledata['caption']);
+             unset($tabledata['tabledata']);
+@@ -1233,7 +1203,7 @@ function tablefield_field_formatter_view($entity_type, $entity, $field, $instanc
+               $element[$delta] = array(
+                 '#theme' => 'tablefield_view',
+                 '#caption' => $caption,
+-                '#header_orientation' => isset($settings['header_orientation']) ? $settings['header_orientation'] : 'Horizontal',
++                '#header_orientation' => $header_orientation,
+                 '#sticky' => isset($settings['sticky_header']) ? $settings['sticky_header'] : NULL,
+                 '#striping' => isset($settings['striping']) ? $settings['striping'] : NULL,
+                 '#sortable' => isset($settings['sortable']) ? $settings['sortable'] : NULL,
+@@ -1283,21 +1253,6 @@ function tablefield_field_widget_form(&$form, &$form_state, $field, $instance, $
+   if ($settings) {
+     $hide_header = isset($settings['hide_header']) ? $settings['hide_header'] : FALSE;
+   }
+-  $header_orientation = isset($settings['header_orientation']) ? $settings['header_orientation'] : 'Horizontal';
+-  switch ($header_orientation) {
+-    case 'Both':
+-      drupal_add_css(drupal_get_path('module', 'tablefield') . '/css/tablefield_header_hor.css');
+-      drupal_add_css(drupal_get_path('module', 'tablefield') . '/css/tablefield_header_vert.css');
+-      break;
+-
+-    case 'Vertical':
+-      drupal_add_css(drupal_get_path('module', 'tablefield') . '/css/tablefield_header_vert.css');
+-      break;
+-
+-    default:
+-      drupal_add_css(drupal_get_path('module', 'tablefield') . '/css/tablefield_header_hor.css');
+-      break;
+-  }
+ 
+   /* Tablefield is sometimes embedded within another form by other modules, such
+    * as Field Collection. Because of that, we cannot rely on field_name and
+@@ -1325,6 +1280,7 @@ function tablefield_field_widget_form(&$form, &$form_state, $field, $instance, $
+   // Default table size.
+   $default_size['count_cols'] = isset($instance['default_value'][0]['tablefield']['rebuild']['count_cols']) ? $instance['default_value'][0]['tablefield']['rebuild']['count_cols'] : 5;
+   $default_size['count_rows'] = isset($instance['default_value'][0]['tablefield']['rebuild']['count_rows']) ? $instance['default_value'][0]['tablefield']['rebuild']['count_rows'] : 5;
++  $default_size['header_orientation'] = isset($instance['default_value'][0]['tablefield']['rebuild']['header_orientation']) ? $instance['default_value'][0]['tablefield']['rebuild']['header_orientation'] : 'Horizontal';
+ 
+   // Default table cell values.
+   $default_value = NULL;
+@@ -1376,10 +1332,16 @@ function tablefield_field_widget_form(&$form, &$form_state, $field, $instance, $
+     $default_value['rebuild'] = $default_size;
+   }
+   else {
++    // If this is data that was saved before 'header_orientation' was a
++    // per-value setting, then we need to keep the valuef from $default_size.
++    if (empty($default_value['rebuild']['header_orientation'])) {
++      $default_value['rebuild']['header_orientation'] = $default_size['header_orientation'];
++    }
+     $default_size = $default_value['rebuild'];
+   }
+   $count_rows = $default_size['count_rows'];
+   $count_cols = $default_size['count_cols'];
++  $header_orientation = $default_size['header_orientation'];
+ 
+   // Now we can build the widget.
+   $help_text = '';
+@@ -1420,6 +1382,12 @@ function tablefield_field_widget_form(&$form, &$form_state, $field, $instance, $
+       $element['tablefield']['#attributes']['class'][] = 'table-no-headers';
+     }
+   }
++  if (in_array($header_orientation, array('Horizontal', 'Both'))) {
++    $element['tablefield']['#attributes']['class'][] = 'tablefield-header-orientation-horizontal';
++  }
++  if (in_array($header_orientation, array('Vertical', 'Both'))) {
++    $element['tablefield']['#attributes']['class'][] = 'tablefield-header-orientation-vertical';
++  }
+ 
+   // Give the fieldset the appropriate class if it is required.
+   if ($element['#required']) {
+@@ -1586,6 +1554,10 @@ function tablefield_field_widget_form(&$form, &$form_state, $field, $instance, $
+         '#type' => 'value',
+         '#value' => $count_rows,
+       ),
++      'header_orientation' => array(
++        '#type' => 'value',
++        '#value' => $header_orientation,
++      ),
+       'rebuild' => array(
+         '#type' => 'value',
+         '#value' => t('Rebuild Table'),
+@@ -1616,6 +1588,16 @@ function tablefield_field_widget_form(&$form, &$form_state, $field, $instance, $
+       '#suffix' => '</div>',
+       '#value' => $count_rows,
+     );
++    $element['tablefield']['rebuild']['header_orientation'] = array(
++      '#type' => 'select',
++      '#title' => t('Header orientation'),
++      '#options' => array(
++        'Horizontal' => t('First row (horizontal)'),
++        'Vertical' => t('First column (vertical)'),
++        'Both' => t('Both first row and first column (two headers, horizontal and vertical)'),
++      ),
++      '#default_value' => $header_orientation,
++    );
+     $element['tablefield']['rebuild']['rebuild'] = array(
+       '#type' => 'button',
+       '#validate' => array(),

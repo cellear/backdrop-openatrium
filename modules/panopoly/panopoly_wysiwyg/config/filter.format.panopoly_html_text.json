@@ -1,0 +1,74 @@
+{
+    "_config_name": "filter.format.panopoly_html_text",
+    "format": "panopoly_html_text",
+    "name": "HTML",
+    "weight": -9,
+    "editor": null,
+    "filters": {
+        "image_resize_filter": {
+            "weight": -50,
+            "status": 1,
+            "module": "image_resize_filter",
+            "settings": {
+                "webp": 0,
+                "link": 0,
+                "link_class": "",
+                "link_rel": "",
+                "image_locations": {
+                    "local": "local",
+                    "remote": "remote"
+                }
+            }
+        },
+        "filter_html": {
+            "weight": -49,
+            "status": 1,
+            "module": "filter",
+            "settings": {
+                "allowed_html": "<a> <div> <br> <em> <i> <strong> <b> <cite> <code> <pre> <blockquote> <ul> <ol> <li> <dl> <dt> <dd> <span> <p> <h1> <h2> <h3> <h4> <h5> <h6> <img> <figure> <figcaption> <u> <s> <del> <table> <thead> <tbody> <tfoot> <tr> <th> <td> <caption> <hr> <sub> <sup>",
+                "filter_html_help": 1,
+                "filter_html_nofollow": 0
+            }
+        },
+        "filter_image_caption": {
+            "weight": -48,
+            "status": 1,
+            "module": "filter",
+            "settings": []
+        },
+        "filter_image_align": {
+            "weight": -48,
+            "status": 1,
+            "module": "filter",
+            "settings": []
+        },
+        "media_filter": {
+            "weight": -47,
+            "status": 1,
+            "module": "media_wysiwyg",
+            "settings": []
+        },
+        "filter_htmlcorrector": {
+            "weight": -46,
+            "status": 1,
+            "module": "filter",
+            "settings": []
+        },
+        "filter_autop": {
+            "weight": -45,
+            "status": 1,
+            "module": "filter",
+            "settings": []
+        },
+        "filter_url": {
+            "weight": -44,
+            "status": 1,
+            "module": "filter",
+            "settings": {
+                "filter_url_length": 72
+            }
+        }
+    },
+    "cache": true,
+    "status": 1
+}

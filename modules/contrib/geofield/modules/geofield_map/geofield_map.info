@@ -1,0 +1,5 @@
+type = module
+name = Geofield Map
+description = Provides a basic mapping interface for Geofields.
+backdrop = 1.x
+dependencies[] = geofield

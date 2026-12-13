@@ -1,0 +1,221 @@
+{
+    "_config_name": "views.view.media_default",
+    "name": "media_default",
+    "description": "Default view for the media browser library tab.",
+    "module": "media",
+    "storage": 4,
+    "tag": "media, default",
+    "disabled": false,
+    "base_table": "file_managed",
+    "human_name": "Media browser",
+    "core": "1.x",
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": {
+                        "query_tags": [
+                            "media_browser"
+                        ]
+                    }
+                },
+                "use_ajax": true,
+                "use_more_always": false,
+                "group_by": true,
+                "access": {
+                    "type": "perm",
+                    "perm": "view files"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic",
+                    "options": {
+                        "reset_button": false
+                    }
+                },
+                "pager": {
+                    "type": "full",
+                    "options": {
+                        "items_per_page": "25",
+                        "offset": "0",
+                        "id": "0"
+                    }
+                },
+                "style_plugin": "media_browser",
+                "empty": {
+                    "area": {
+                        "id": "area",
+                        "table": "views",
+                        "field": "area",
+                        "content": "No files available.",
+                        "format": "plain_text"
+                    }
+                },
+                "fields": {
+                    "filename": {
+                        "id": "filename",
+                        "table": "file_managed",
+                        "field": "filename",
+                        "label": "",
+                        "alter": {
+                            "word_boundary": false,
+                            "ellipsis": false
+                        },
+                        "link_to_file": true
+                    }
+                },
+                "sorts": {
+                    "timestamp": {
+                        "id": "timestamp",
+                        "table": "file_managed",
+                        "field": "timestamp",
+                        "order": "DESC",
+                        "exposed": true,
+                        "expose": {
+                            "label": "Upload date"
+                        }
+                    },
+                    "count": {
+                        "id": "count",
+                        "table": "file_usage",
+                        "field": "count",
+                        "group_type": "sum",
+                        "exposed": true,
+                        "expose": {
+                            "label": "Use count"
+                        }
+                    }
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "file_managed",
+                        "field": "status",
+                        "value": {
+                            "1": "1"
+                        }
+                    },
+                    "filename": {
+                        "id": "filename",
+                        "table": "file_managed",
+                        "field": "filename",
+                        "operator": "contains",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "filename_op",
+                            "label": "File name",
+                            "operator": "filename_op",
+                            "identifier": "filename"
+                        }
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "file_managed",
+                        "field": "type",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "type_op",
+                            "label": "Type",
+                            "operator": "type_op",
+                            "identifier": "type"
+                        }
+                    }
+                }
+            }
+        },
+        "media_browser_1": {
+            "display_title": "Media browser",
+            "display_plugin": "media_browser",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "title": false,
+                    "hide_admin_links": false
+                },
+                "title": "Library"
+            }
+        },
+        "media_browser_my_files": {
+            "display_title": "My files",
+            "display_plugin": "media_browser",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "title": false,
+                    "hide_admin_links": false,
+                    "access": false,
+                    "relationships": false,
+                    "arguments": false,
+                    "filter_groups": false,
+                    "filters": false
+                },
+                "title": "My files",
+                "access": {
+                    "type": "perm",
+                    "perm": "view own files"
+                },
+                "relationships": {
+                    "uid": {
+                        "id": "uid",
+                        "table": "file_managed",
+                        "field": "uid",
+                        "required": true
+                    }
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "file_managed",
+                        "field": "status",
+                        "value": {
+                            "1": "1"
+                        }
+                    },
+                    "filename": {
+                        "id": "filename",
+                        "table": "file_managed",
+                        "field": "filename",
+                        "operator": "contains",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "filename_op",
+                            "label": "File name",
+                            "operator": "filename_op",
+                            "identifier": "filename"
+                        }
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "file_managed",
+                        "field": "type",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "type_op",
+                            "label": "Type",
+                            "operator": "type_op",
+                            "identifier": "type"
+                        }
+                    },
+                    "uid_current": {
+                        "id": "uid_current",
+                        "table": "users",
+                        "field": "uid_current",
+                        "relationship": "uid",
+                        "value": "1"
+                    }
+                }
+            }
+        }
+    }
+}

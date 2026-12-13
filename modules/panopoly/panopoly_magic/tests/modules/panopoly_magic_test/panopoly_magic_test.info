@@ -1,0 +1,7 @@
+name = Panopoly Magic test
+description = Content type plugins used by the Panopoly Magic tests.
+type = module
+backdrop = 1.x
+package = Testing
+hidden = TRUE
+dependencies[] = panopoly_magic

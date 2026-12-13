@@ -1,0 +1,93 @@
+<?php
+/**
+ * @file
+ * Install, update and uninstall functions for Panopoly Admin.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function panopoly_admin_install() {
+  _panopoly_admin_grant_permissions();
+
+  // Drupal 7 strongarm: user_register = 0 (only administrators create
+  // accounts). The admin_toolbar variable (D7 Admin module) has no Backdrop
+  // counterpart: core's admin bar replaces it.
+  config_set('system.core', 'user_register', 'admin_only');
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function panopoly_admin_uninstall() {
+  config('panopoly_admin.settings')->delete();
+}
+
+/**
+ * Grants Panopoly's default administrator and editor permissions.
+ *
+ * Drupal 7 Panopoly gave the administrator role every permission and made it
+ * the site's administrator role (user_admin_role), so permissions of modules
+ * enabled later are granted to it automatically. It also exported a list of
+ * editor permissions (hook_defaultconfig_user_default_permissions()).
+ *
+ * Called from hook_install() and from hook_modules_installed(): during a
+ * profile install the roles from panopoly_core's config/ may not be visible to
+ * user_role_load() yet, so the role config is written directly (see
+ * LEARNINGS/porting.md).
+ */
+function _panopoly_admin_grant_permissions() {
+  $grants = array(
+    'administrator' => array_keys(module_invoke_all('permission')),
+    'editor' => _panopoly_admin_editor_permissions(),
+  );
+  $changed = FALSE;
+  foreach ($grants as $role => $permissions) {
+    $config = config('user.role.' . $role);
+    if ($config->isNew()) {
+      continue;
+    }
+    $existing = (array) $config->get('permissions');
+    $merged = array_values(array_unique(array_merge($existing, $permissions)));
+    if ($merged != $existing) {
+      $config->set('permissions', $merged);
+      $config->save();
+      $changed = TRUE;
+    }
+  }
+
+  // Backdrop's equivalent of D7's user_admin_role variable.
+  if (!config('user.role.administrator')->isNew()) {
+    config_set('system.core', 'user_admin_role', 'administrator');
+  }
+
+  if ($changed) {
+    backdrop_static_reset('user_roles');
+    backdrop_static_reset('user_access');
+    backdrop_static_reset('user_role_permissions');
+  }
+}
+
+/**
+ * Permissions Drupal 7 Panopoly Admin gave the editor role.
+ *
+ * From panopoly_admin_defaultconfig_user_default_permissions(), minus
+ * "access navbar" (navbar is replaced by core's admin bar, which needs
+ * "access administration bar"). Only permissions that exist are returned.
+ */
+function _panopoly_admin_editor_permissions() {
+  $wanted = array(
+    'access administration bar',
+    'access administration pages',
+    'access content overview',
+    'administer menu',
+    'administer taxonomy',
+    'delete revisions',
+    'revert revisions',
+    'save draft',
+    'view own unpublished content',
+    'view revisions',
+  );
+  $available = array_keys(module_invoke_all('permission'));
+  return array_values(array_intersect($wanted, $available));
+}

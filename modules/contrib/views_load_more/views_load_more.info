@@ -1,0 +1,7 @@
+name = Views Load More
+description = A pager plugin for views. Gives users the option to add a 'more' button to a view and have the results appended to existing results being displayed.
+backdrop = 1.x
+package = Views
+dependencies[] = views
+type = module
+version = 1.x-1.0.1

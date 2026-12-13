@@ -1,0 +1,6 @@
+name = Panelizer Test Exportables
+description = "Helper module for testing Panelizer's exportables."
+type = module
+backdrop = 1.x
+hidden = TRUE
+dependencies[] = panelizer

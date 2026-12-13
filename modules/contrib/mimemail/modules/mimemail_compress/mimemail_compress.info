@@ -1,0 +1,8 @@
+name = Mime Mail CSS Compressor
+description = Converts CSS to inline styles in an HTML message. (Requires the PHP DOM extension.)
+package = Mail
+dependencies[] = mimemail
+version = BACKDROP_VERSION
+backdrop = 1.x
+
+files[] = mimemail_compress.inc

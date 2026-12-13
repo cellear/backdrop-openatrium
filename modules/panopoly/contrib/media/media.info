@@ -1,0 +1,13 @@
+name = Media
+description = Provides the core Media API
+package = Media
+type = module
+backdrop = 1.x
+version = 1.x-2.27.0-dev
+
+dependencies[] = ctools
+dependencies[] = file
+dependencies[] = image
+dependencies[] = views
+
+configure = admin/config/media/browser

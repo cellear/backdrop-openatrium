@@ -1,0 +1,5 @@
+[PanopolySearchTestCase]
+name = Panopoly Search
+description = Search API servers, indexes, facets, search page and search box; searching, facets, Panelizer content and logging (search.feature).
+group = Panopoly
+file = panopoly_search.test

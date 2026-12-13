@@ -1,0 +1,12 @@
+name = Panels Breadcrumbs
+description = Adds the ability to set breadcrumbs directly from Panels and takes advantage of arguments and contexts as placeholder tokens
+type = module
+backdrop = 1.x
+package = Panels
+dependencies[] = ctools
+dependencies[] = page_manager
+dependencies[] = panels
+
+; Ported from Drupal 7 panels_breadcrumbs 7.x-2.4
+; (git.drupalcode.org/project/panels_breadcrumbs, ea4e51a6).
+version = 1.x-2.4.0

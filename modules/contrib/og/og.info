@@ -1,0 +1,25 @@
+name = Organic groups
+description = "API to allow associating content with groups."
+package = "Organic groups"
+dependencies[] = options
+dependencies[] = list
+dependencies[] = text
+dependencies[] = entity
+dependencies[] = entity_plus (>1.x-1.0.14)
+dependencies[] = entity_ui
+dependencies[] = entityreference
+backdrop = 1.x
+type = module
+
+stylesheets[all][] = css/og.css
+
+; Entity API controllers
+; Test files
+; Views plugins
+; Views fields
+; Views filters
+; Views relationships
+; Migrate destinations
+; Migrate from 6.x to 7.x
+; Migrate OGUR data from 6.x to 7.x-2.x
+; Migrate from 7.x-1.x to 7.x-2.x

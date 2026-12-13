@@ -1,0 +1,40 @@
+name = Panopoly Core
+description = The magical core of the Panopoly framework.
+backdrop = 1.x
+type = module
+package = Panopoly
+version = 1.x-1.0.0-dev
+configure = admin/config/panopoly/core
+
+; Order matters: Panopoly's tests expect "taxonomy" at position 0
+; (panopoly_core_dependencies.feature).
+dependencies[] = taxonomy
+; Backdrop core modules that replace Drupal 7 contrib dependencies:
+; date (date, date_api, date_popup, date_views), entity, entityreference,
+; field_group, path (pathauto). token and transliteration are core APIs with
+; no module. features, strongarm and defaultconfig are replaced by the config
+; files in config/. jquery_update is dropped (core ships current jQuery).
+dependencies[] = date
+dependencies[] = entity
+dependencies[] = entityreference
+dependencies[] = field_group
+dependencies[] = field_sql_storage
+dependencies[] = image
+dependencies[] = list
+dependencies[] = menu
+dependencies[] = path
+dependencies[] = views
+; Panels family (ported under modules/contrib/).
+dependencies[] = ctools
+dependencies[] = page_manager
+dependencies[] = views_content
+dependencies[] = panels
+dependencies[] = panels_ipe
+dependencies[] = panelizer
+dependencies[] = fieldable_panels_panes
+dependencies[] = panels_breadcrumbs
+dependencies[] = pm_existing_pages
+dependencies[] = views_autocomplete_filters
+dependencies[] = libraries
+
+stylesheets[all][] = css/panopoly-dropbutton.css

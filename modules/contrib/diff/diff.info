@@ -1,0 +1,9 @@
+name = Diff
+description = Show differences between content revisions.
+backdrop = 1.x
+type = module
+tags[] = Revisions
+tags[] = Differences
+tags[] = Utility
+tags[] = Content
+configure = admin/config/content/diff/settings

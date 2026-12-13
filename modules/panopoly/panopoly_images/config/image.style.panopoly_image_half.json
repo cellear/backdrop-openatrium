@@ -1,0 +1,25 @@
+{
+    "_config_name": "image.style.panopoly_image_half",
+    "storage": 4,
+    "module": "panopoly_images",
+    "label": "Half width (of the containing region - could upscale small images)",
+    "name": "panopoly_image_half",
+    "effects": [
+        {
+            "name": "manualcrop_reuse",
+            "data": {
+                "reuse_crop_style": "panopoly_image_full"
+            },
+            "weight": 0
+        },
+        {
+            "name": "image_scale",
+            "data": {
+                "width": 480,
+                "height": "",
+                "upscale": 0
+            },
+            "weight": 1
+        }
+    ]
+}

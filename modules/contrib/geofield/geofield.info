@@ -1,0 +1,6 @@
+name = Geofield
+description = Stores geographic and location data (points, lines, and polygons).
+core = 7.x
+backdrop = 1.x
+type = module
+package = Fields

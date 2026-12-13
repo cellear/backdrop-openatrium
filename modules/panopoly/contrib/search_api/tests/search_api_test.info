@@ -1,0 +1,9 @@
+name = Search API Test
+description = "Some dummy implementations for testing the Search API."
+backdrop = 1.x
+type = module
+package = Search
+
+dependencies[] = search_api:search_api
+
+hidden = TRUE

@@ -1,0 +1,101 @@
+<?php
+
+/**
+ * @file
+ * Alters Media: Vimeo video handling to make it suitable for local testing.
+ *
+ * Added in the Backdrop port: D7 media_vimeo 2.1 has no tests. Modeled on
+ * media_youtube_test. Points oEmbed requests at a local fake endpoint, so the
+ * tests do not need vimeo.com.
+ */
+
+/**
+ * Implements hook_autoload_info().
+ */
+function media_vimeo_test_autoload_info() {
+  return array(
+    'MediaVimeoTestStreamWrapper' => 'includes/MediaVimeoTestStreamWrapper.inc',
+    'MediaVimeoTestHandler' => 'includes/MediaVimeoTestHandler.inc',
+  );
+}
+
+/**
+ * Implements hook_menu().
+ */
+function media_vimeo_test_menu() {
+  $items['media-vimeo-test/oembed'] = array(
+    'title' => 'Fake Vimeo oEmbed',
+    'page callback' => 'media_vimeo_test_oembed',
+    // Backdrop renders a full page around NULL page callback results, so
+    // deliver the data as JSON instead of printing it.
+    'delivery callback' => 'backdrop_json_deliver',
+    'access arguments' => array('access content'),
+    'type' => MENU_CALLBACK,
+  );
+
+  return $items;
+}
+
+/**
+ * Provides a fake oEmbed endpoint for local testing.
+ */
+function media_vimeo_test_oembed() {
+  $query_parameters = backdrop_get_query_parameters();
+  $video_id = basename(parse_url($query_parameters['url'], PHP_URL_PATH));
+
+  $data = array(
+    'type' => 'video',
+    'version' => '1.0',
+    'provider_name' => 'Vimeo',
+    'provider_url' => 'https://vimeo.com/',
+    'title' => 'Vimeo test video ' . $video_id,
+    'author_name' => 'Vimeo Staff',
+    'author_url' => 'https://vimeo.com/staff',
+    'html' => '<iframe src="https://player.vimeo.com/video/' . $video_id . '" width="480" height="270" frameborder="0" allowfullscreen></iframe>',
+    'width' => 480,
+    'height' => 270,
+    'duration' => 60,
+    'thumbnail_url' => 'https://i.vimeocdn.com/video/' . $video_id . '_295x166.jpg',
+    'thumbnail_width' => 295,
+    'thumbnail_height' => 166,
+    'video_id' => (int) $video_id,
+  );
+
+  return $data;
+}
+
+/**
+ * Implements hook_media_internet_providers_alter().
+ */
+function media_vimeo_test_media_internet_providers_alter(&$providers) {
+  $provider = $providers['MediaInternetVimeoHandler'];
+  unset($providers['MediaInternetVimeoHandler']);
+  $providers['MediaVimeoTestHandler'] = $provider;
+}
+
+/**
+ * Implements hook_stream_wrappers_alter().
+ */
+function media_vimeo_test_stream_wrappers_alter(&$wrappers) {
+  $wrappers['vimeo']['class'] = 'MediaVimeoTestStreamWrapper';
+}
+
+/**
+ * Implements hook_media_parse_alter().
+ */
+function media_vimeo_test_media_parse_alter(&$success, $context) {
+  if ($context['module'] == 'media_vimeo') {
+    $handler = new MediaVimeoTestHandler($context['url']);
+    $success = $handler->parse($context['url']);
+  }
+}
+
+/**
+ * Returns the absolute URL of the fake oEmbed endpoint for a video URI.
+ */
+function media_vimeo_test_oembed_url($uri) {
+  return url('media-vimeo-test/oembed', array(
+    'query' => array('url' => file_create_url($uri)),
+    'absolute' => TRUE,
+  ));
+}

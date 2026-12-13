@@ -1,0 +1,159 @@
+<?php
+/**
+ * @file
+ * Install, update and uninstall functions for Panopoly Core.
+ */
+
+/**
+ * Implements hook_requirements().
+ *
+ * Adapted from system_requirements().
+ */
+function panopoly_core_requirements($phase) {
+  $requirements = array();
+
+  // Ensure translations don't break at install time.
+  $t = get_t();
+
+  // Recommend more memory than Backdrop core does.
+  $memory_limit = ini_get('memory_limit');
+  $panopoly_memory_limit = '196M';
+  $requirements['panopoly_core_memory_limit'] = array(
+    'title' => $t('PHP memory limit'),
+    'value' => $memory_limit == -1 ? $t('-1 (Unlimited)') : $memory_limit,
+    'weight' => 0,
+  );
+
+  if ($memory_limit && $memory_limit != -1 && parse_size($memory_limit) < parse_size($panopoly_memory_limit)) {
+    $description = '';
+    if ($phase == 'install') {
+      $description = $t('Consider increasing your PHP memory limit to %memory_minimum_limit to help prevent errors in the installation process.', array('%memory_minimum_limit' => $panopoly_memory_limit));
+    }
+    elseif ($phase == 'update') {
+      $description = $t('Consider increasing your PHP memory limit to %memory_minimum_limit to help prevent errors in the update process.', array('%memory_minimum_limit' => $panopoly_memory_limit));
+    }
+    elseif ($phase == 'runtime') {
+      $description = $t('Depending on your configuration, Backdrop can run with a %memory_limit PHP memory limit. However, a %memory_minimum_limit PHP memory limit or above is recommended, especially if your site uses additional custom or contributed modules.', array('%memory_limit' => $memory_limit, '%memory_minimum_limit' => $panopoly_memory_limit));
+    }
+
+    if (!empty($description)) {
+      if ($php_ini_path = get_cfg_var('cfg_file_path')) {
+        $description .= ' ' . $t('Increase the memory limit by editing the memory_limit parameter in the file %configuration-file and then restart your web server (or contact your system administrator or hosting provider for assistance).', array('%configuration-file' => $php_ini_path));
+      }
+      else {
+        $description .= ' ' . $t('Contact your system administrator or hosting provider for assistance with increasing your PHP memory limit.');
+      }
+      $requirements['panopoly_core_memory_limit']['description'] = $description;
+      $requirements['panopoly_core_memory_limit']['severity'] = REQUIREMENT_WARNING;
+    }
+  }
+  return $requirements;
+}
+
+/**
+ * Implements hook_install().
+ */
+function panopoly_core_install() {
+  // Add a login link for users to log in. Backdrop's user module already
+  // puts one in the user menu, so only add it if it is missing.
+  $exists = db_query("SELECT COUNT(*) FROM {menu_links} WHERE link_path = 'user/login' AND menu_name = 'user-menu' AND hidden = 0")->fetchField();
+  if (!$exists) {
+    $item = array(
+      'link_path' => 'user/login',
+      'link_title' => 'Log in',
+      'menu_name' => 'user-menu',
+    );
+    menu_link_save($item);
+  }
+
+  // Date formats. In Drupal 7 these were strongarm variables
+  // (date_format_*) plus hook_date_format_types()/hook_date_formats().
+  // Backdrop keeps all formats in system.date, which already exists, so
+  // they are set here rather than shipped as a config file.
+  $formats = array(
+    'long' => array('label' => 'Long', 'pattern' => 'l, F j, Y - g:ia', 'module' => 'system'),
+    'medium' => array('label' => 'Medium', 'pattern' => 'F j, Y - g:ia', 'module' => 'system'),
+    'short' => array('label' => 'Short', 'pattern' => 'M j Y - g:ia', 'module' => 'system'),
+    'panopoly_time' => array('label' => 'Time', 'pattern' => 'g:ia', 'module' => 'panopoly_core'),
+    'panopoly_day' => array('label' => 'Day', 'pattern' => 'F j, Y', 'module' => 'panopoly_core'),
+  );
+  foreach ($formats as $name => $format) {
+    $format['name'] = $name;
+    system_date_format_save($format);
+  }
+  // Drupal 7 strongarm: date_first_day = 0 (Sunday).
+  config_set('system.date', 'first_day', 0);
+
+  // Drupal 7 strongarm: pathauto_update_action and the Categories pattern.
+  $path_config = config('path.settings');
+  $path_config->set('update_action', 1);
+  $path_config->set('taxonomy_term_panopoly_categories_pattern', 'categories/[term:name]');
+  $path_config->save();
+
+  // The vocabulary and field come from config/; make sure the entity and
+  // field caches know about them.
+  field_cache_clear();
+
+  _panopoly_core_install_panels_settings();
+}
+
+/**
+ * Applies the Drupal 7 settings that belong to the Panels family.
+ *
+ * In Drupal 7 these were strongarm/defaultconfig exports. The CTools, Page
+ * Manager, Panels and Panelizer ports still keep their settings in variables,
+ * so the D7 export files in legacy/ are read and applied as they are. Settings
+ * for modules that have no Backdrop port (apps, jquery_update, pathauto, date
+ * formats) are skipped; panopoly_core_install() handles the date and path ones.
+ */
+function _panopoly_core_install_panels_settings() {
+  $dir = backdrop_get_path('module', 'panopoly_core') . '/legacy';
+  require_once BACKDROP_ROOT . '/' . $dir . '/panopoly_core.strongarm.inc';
+  require_once BACKDROP_ROOT . '/' . $dir . '/panopoly_core.features.defaultconfig.inc';
+
+  $exports = panopoly_core_strongarm() + panopoly_core_defaultconfig_strongarm();
+  foreach ($exports as $name => $export) {
+    if (preg_match('/^(ctools|page_manager|panels|panelizer)_/', $name)) {
+      // panels_page_allowed_layouts is stored serialized, as D7 did.
+      variable_set($name, $export->value);
+    }
+  }
+
+  // Permissions from hook_defaultconfig_user_default_permissions().
+  $grants = array();
+  foreach (panopoly_core_defaultconfig_user_default_permissions() as $permission => $info) {
+    foreach ($info['roles'] as $role) {
+      $grants[$role][] = $permission;
+    }
+  }
+  // The roles come from this module's config/ files; write to their config
+  // directly, since user_role_load() may not see them yet during install.
+  foreach ($grants as $role => $permissions) {
+    $config = config('user.role.' . $role);
+    if ($config->isNew()) {
+      continue;
+    }
+    $existing = (array) $config->get('permissions');
+    $config->set('permissions', array_values(array_unique(array_merge($existing, $permissions))));
+    $config->save();
+  }
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function panopoly_core_uninstall() {
+  config_clear('system.date', 'formats.panopoly_time');
+  config_clear('system.date', 'formats.panopoly_day');
+  config_clear('path.settings', 'taxonomy_term_panopoly_categories_pattern');
+}
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * Drupal 7 updates 7001-7111 were for sites upgrading between Panopoly 7.x
+ * releases and are not carried over.
+ */
+function panopoly_core_update_last_removed() {
+  return 7111;
+}

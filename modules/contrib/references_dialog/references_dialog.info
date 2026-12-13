@@ -1,0 +1,7 @@
+name = References dialog
+description = Enhances references fields by adding dialogs for adding and creating entities.
+package = Fields
+backdrop = 1.x
+type = module
+dependencies[] = field
+dependencies[]= entity_plus

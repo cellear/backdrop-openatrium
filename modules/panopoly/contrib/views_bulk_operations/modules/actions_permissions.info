@@ -1,0 +1,7 @@
+type = module
+name = Actions permissions (VBO)
+description = Provides permission-based access control for actions. Used by Views Bulk Operations.
+package = Administration
+backdrop = 1.x
+
+dependencies[] = views_bulk_operations

@@ -1,0 +1,16 @@
+<?php
+/**
+ * @file
+ * Install, update and uninstall functions for Panopoly Theme.
+ */
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * Drupal 7 updates 7001-7003 moved the logo and switched old Panopoly layout
+ * names to Radix layouts. Sites coming from Drupal 7 must run them there
+ * first.
+ */
+function panopoly_theme_update_last_removed() {
+  return 7003;
+}

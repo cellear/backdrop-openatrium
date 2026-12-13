@@ -1,0 +1,32 @@
+name = Panopoly Widgets
+description = Creates generic widget functionality to customize wide and far.
+backdrop = 1.x
+type = module
+package = Panopoly
+version = 1.x-1.0.0-dev
+
+; Drupal 7 dependencies kept (Backdrop core, or ported under modules/contrib/).
+; Dropped: features, defaultconfig (replaced by config/ and hook_install());
+dependencies[] = ctools
+dependencies[] = fieldable_panels_panes
+dependencies[] = file
+dependencies[] = file_entity
+dependencies[] = image
+dependencies[] = link
+dependencies[] = list
+dependencies[] = media
+dependencies[] = media_vimeo
+dependencies[] = media_youtube
+dependencies[] = menu_block
+dependencies[] = number
+dependencies[] = options
+dependencies[] = page_manager
+dependencies[] = simple_gmap
+dependencies[] = tablefield
+dependencies[] = text
+dependencies[] = views
+dependencies[] = views_autocomplete_filters
+dependencies[] = views_content
+
+stylesheets[all][] = css/panopoly-widgets.css
+stylesheets[all][] = css/panopoly-widgets-spotlight.css

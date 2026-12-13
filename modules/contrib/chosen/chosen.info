@@ -1,0 +1,6 @@
+type = module
+name = Chosen
+description = Makes select elements more user-friendly with the Chosen jQuery plugin.
+package = User interface
+configure = admin/config/user-interface/chosen
+backdrop = 1.x

@@ -1,0 +1,25 @@
+name = Panopoly WYSIWYG
+description = Text formats and a WYSIWYG editor (core CKEditor 5) for Panopoly.
+backdrop = 1.x
+type = module
+package = Panopoly
+version = 1.x-1.0.0-dev
+configure = admin/config/content/formats
+
+; D7 used wysiwyg + TinyMCE/markItUp, wysiwyg_filter and caption_filter.
+; Backdrop core replaces them: ckeditor5 (editor), filter_html (allowed tags)
+; and filter_image_caption / filter_image_align (captions). features,
+; strongarm and defaultconfig are replaced by the config files in config/.
+; The media button comes from media_wysiwyg's CKEditor 5 plugin.
+dependencies[] = filter
+dependencies[] = ckeditor5
+dependencies[] = image_resize_filter
+dependencies[] = ctools
+dependencies[] = linkit
+dependencies[] = media
+dependencies[] = media_internet
+dependencies[] = media_wysiwyg
+dependencies[] = media_youtube
+dependencies[] = media_vimeo
+
+stylesheets[all][] = css/panopoly-wysiwyg.css

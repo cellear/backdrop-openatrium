@@ -1,0 +1,5 @@
+[PanopolyImagesTestCase]
+name = Panopoly Images
+description = Image styles, Manual Crop on the media upload form, file displays and image markup (image_crop.feature, minus the widget/IPE part).
+group = Panopoly
+file = panopoly_images.test

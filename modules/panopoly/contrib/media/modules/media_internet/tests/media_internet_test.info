@@ -1,0 +1,6 @@
+name = Media Internet Test
+description = Provides a test media internet provider.
+package = Media
+type = module
+backdrop = 1.x
+hidden = TRUE

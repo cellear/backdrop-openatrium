@@ -1,0 +1,41 @@
+[FppPermissionsTest]
+name = FPP tests for permissions
+description = Confirm that the different permissions work correctly.
+group = FPP
+file = tests/fpp.permissions.test
+
+[FppEntityFormTest]
+name = FPP tests
+description = Confirm that the entity form fields work as intended.
+group = FPP
+file = tests/fpp.entity_form.test
+
+[FppLocaleTest]
+name = FPP tests for language handling
+description = Confirm that language handling works correctly.
+group = FPP
+file = tests/fpp.locale.test
+
+[FppFileAccessTest]
+name = FPP tests for file access
+description = Confirm that file access logic work correctly.
+group = FPP
+file = tests/fpp.file_access.test
+
+[FppWithPathautoTest]
+name = FPP tests for path aliases
+description = Confirm that FPP does not break when using automatic path aliases, Pathauto being part of Backdrop core.
+group = FPP
+file = tests/fpp.with_pathauto.test
+
+[FppWithPanelsTest]
+name = FPP tests for Panels
+description = Confirm that FPP works with Panels and Page Manager.
+group = FPP
+file = tests/fpp.with_panels.test
+
+[FppWithPanelsAndEntityTest]
+name = FPP tests for Panels with Entity Plus
+description = Confirm that FPP works with Panels when the Entity Plus module is enabled.
+group = FPP
+file = tests/fpp.with_panels_and_entity.test

@@ -1,0 +1,18 @@
+{
+    "_config_name": "image.style.linkit_thumb",
+    "overridden": false,
+    "module": "linkit",
+    "label": "Linkit thumbnail (50x50)",
+    "name": "linkit_thumb",
+    "effects": [
+        {
+            "name": "image_scale",
+            "data": {
+                "width": "50",
+                "height": "50",
+                "upscale": 0
+            },
+            "weight": 0
+        }
+    ]
+}

@@ -1,0 +1,17 @@
+[PanelsNodeViewWebTestCase]
+name = Panels node_view tests
+description = Test the standard node_view task handler.
+group = Panels
+file = PanelsNodeViewWebTestCase.test
+
+[PanelsTermViewWebTestCase]
+name = Panels term_view tests
+description = Test the standard term_view task handler.
+group = Panels
+file = PanelsTermViewWebTestCase.test
+
+[PanelsUserViewWebTestCase]
+name = Panels user_view tests
+description = Test the standard user_view task handler.
+group = Panels
+file = PanelsUserViewWebTestCase.test

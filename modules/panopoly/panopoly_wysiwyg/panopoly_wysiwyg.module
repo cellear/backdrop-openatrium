@@ -1,0 +1,289 @@
+<?php
+/**
+ * @file
+ * Text formats and WYSIWYG editor integration for Panopoly.
+ *
+ * Backdrop port of Panopoly 7.x-1.x panopoly_wysiwyg. The text formats live in
+ * config/ (filter.format.panopoly_wysiwyg_text, filter.format.panopoly_html_text)
+ * and use core CKEditor 5 instead of the wysiwyg module with TinyMCE.
+ */
+
+/**
+ * Implements hook_ctools_plugin_api().
+ */
+function panopoly_wysiwyg_ctools_plugin_api($module = NULL, $api = NULL) {
+  if ($module == 'linkit' && $api == 'linkit_profiles') {
+    return array('version' => '1');
+  }
+}
+
+/**
+ * Implements hook_modules_installed().
+ *
+ * The editor role comes from panopoly_core's config, which may be installed
+ * after this module; grant the format permissions once it exists.
+ */
+function panopoly_wysiwyg_modules_installed($modules) {
+  if (in_array('panopoly_core', $modules)) {
+    _panopoly_wysiwyg_grant_format_permissions();
+  }
+}
+
+/**
+ * Grants the Panopoly text formats to the administrator and editor roles.
+ *
+ * D7 Panopoly did this with defaultconfig permissions.
+ */
+function _panopoly_wysiwyg_grant_format_permissions() {
+  $permissions = array(
+    'use text format panopoly_wysiwyg_text',
+    'use text format panopoly_html_text',
+  );
+  // Write the role config directly: user_role_load() caches statically and
+  // may not see roles created from config earlier in the same request.
+  foreach (array('administrator', 'editor') as $role_name) {
+    $config = config('user.role.' . $role_name);
+    if ($config->isNew()) {
+      continue;
+    }
+    $existing = (array) $config->get('permissions');
+    if (array_diff($permissions, $existing)) {
+      $config->set('permissions', array_values(array_unique(array_merge($existing, $permissions))));
+      $config->save();
+    }
+  }
+  backdrop_static_reset('user_role_load');
+  backdrop_static_reset('user_roles');
+}
+
+/**
+ * Implements hook_config_info().
+ */
+function panopoly_wysiwyg_config_info() {
+  $prefixes['panopoly_wysiwyg.settings'] = array(
+    'label' => t('Panopoly WYSIWYG settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Implements hook_menu().
+ */
+function panopoly_wysiwyg_menu() {
+  $items['admin/config/content/panopoly-wysiwyg'] = array(
+    'title' => 'Panopoly WYSIWYG',
+    'description' => 'Configure how Panopoly shows text format details.',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('panopoly_wysiwyg_configure_form'),
+    'access arguments' => array('administer filters'),
+  );
+  return $items;
+}
+
+/**
+ * Configuration form for Panopoly WYSIWYG.
+ */
+function panopoly_wysiwyg_configure_form($form, &$form_state) {
+  $form['#config'] = 'panopoly_wysiwyg.settings';
+  $form['show_format_details'] = array(
+    '#title' => t('Show Text Formatter Details'),
+    '#type' => 'select',
+    '#required' => TRUE,
+    '#options' => array(
+      '1' => t('Show'),
+      '0' => t('Do Not Show'),
+    ),
+    '#default_value' => config_get('panopoly_wysiwyg.settings', 'show_format_details') ? '1' : '0',
+    '#description' => t('Do you want Panopoly to show the help text and text format guidelines?'),
+  );
+  return system_settings_form($form);
+}
+
+/**
+ * Implements hook_element_info_alter().
+ */
+function panopoly_wysiwyg_element_info_alter(&$type) {
+  if (isset($type['text_format'])) {
+    $type['text_format']['#process'][] = 'panopoly_wysiwyg_filter_process_format';
+  }
+}
+
+/**
+ * Process callback for the text_format element.
+ *
+ * Like D7 Panopoly: unless format details are turned on, show only a compact
+ * "Editor" select under the field, without the collapsed "Formatting options"
+ * fieldset, the help link and the guidelines.
+ */
+function panopoly_wysiwyg_filter_process_format($element) {
+  if (!isset($element['format'])) {
+    return $element;
+  }
+
+  // Do not auto-submit CTools forms (e.g. Panels pane settings) when the
+  // format changes.
+  $element['format']['format']['#attributes']['class'][] = 'ctools-auto-submit-exclude';
+
+  // Backdrop core drops the fallback (Plain text) format from the select when
+  // other formats are available; D7 listed it, and Panopoly's Behat features
+  // pick "plain_text" in the Editor select. Put it back, in weight order,
+  // unless #allowed_formats excludes it.
+  $fallback = filter_fallback_format();
+  $select = &$element['format']['format'];
+  if (isset($select['#options']) && !isset($select['#options'][$fallback])
+    && (empty($element['#allowed_formats']) || in_array($fallback, $element['#allowed_formats']))
+    && ($fallback_format = filter_format_load($fallback)) && !empty($fallback_format->status)) {
+    $options = array();
+    foreach (filter_formats() as $format_id => $format) {
+      if (isset($select['#options'][$format_id])) {
+        $options[$format_id] = $select['#options'][$format_id];
+      }
+      elseif ($format_id == $fallback) {
+        $options[$format_id] = $format->name;
+      }
+    }
+    $select['#options'] = $options;
+  }
+  unset($select);
+
+  if (!config_get('panopoly_wysiwyg.settings', 'show_format_details')) {
+    $element['format']['#weight'] = 1;
+    $element['format']['#prefix'] = '<div class="clearfix"><div class="format-toggle">';
+    $element['format']['#suffix'] = '</div></div>';
+    // Render the children without the fieldset wrapper.
+    $element['format']['#type'] = 'container';
+    unset($element['format']['#title'], $element['format']['#collapsible'], $element['format']['#collapsed']);
+    if (isset($element['format']['format']['#type']) && $element['format']['format']['#type'] == 'select') {
+      $element['format']['format']['#title'] = t('Editor');
+    }
+    if (isset($element['format']['help'])) {
+      $element['format']['help']['#access'] = FALSE;
+    }
+    if (isset($element['format']['guidelines'])) {
+      $element['format']['guidelines']['#access'] = FALSE;
+    }
+  }
+
+  return $element;
+}
+
+/**
+ * Implements hook_ckeditor5_config_alter().
+ *
+ * Panopoly formats (machine names starting with "panopoly_", as in D7):
+ * Backdrop core's indent buttons only indent list items. Panopoly's TinyMCE
+ * also indented paragraphs and headings, so enable CKEditor's IndentBlock
+ * plugin with the indent1-3 classes core already uses for indented content.
+ */
+function panopoly_wysiwyg_ckeditor5_config_alter(array &$config, $format) {
+  if (strpos($format->format, 'panopoly_') !== 0) {
+    return;
+  }
+  $toolbar = isset($config['toolbar']['items']) ? $config['toolbar']['items'] : array();
+  if (array_intersect(array('indent', 'outdent'), $toolbar)) {
+    $config['pluginList'][] = 'indent.IndentBlock';
+    $config['pluginList'] = array_values(array_unique($config['pluginList']));
+    $config['indentBlock']['classes'] = array('indent1', 'indent2', 'indent3');
+  }
+}
+
+/**
+ * Implements hook_filter_info().
+ */
+function panopoly_wysiwyg_filter_info() {
+  $filters['panopoly_wysiwyg_legacy_markup'] = array(
+    'title' => t('Panopoly: output inline styles like Panopoly 7.x'),
+    'description' => t('Renders CKEditor 5 markup the way Panopoly 7.x (TinyMCE) stored it: &lt;u&gt;, &lt;s&gt; and &lt;del&gt; become &lt;span style="text-decoration: ..."&gt;, text-align-* classes add a text-align style, indent1-3 classes add padding-left in 30px steps. Must come after "Limit allowed HTML tags", which strips style attributes.'),
+    'process callback' => '_panopoly_wysiwyg_process_legacy_markup',
+    'weight' => 5,
+  );
+  $filters['panopoly_images_fix_captions'] = array(
+    'title' => t('Add Panopoly image classes to caption wrappers'),
+    'description' => t('This filter must come AFTER the caption filter. Adds the panopoly-image-* class from the img tag to the caption wrapper.'),
+    'process callback' => '_panopoly_wysiwyg_process_caption_filter',
+    'weight' => 10,
+  );
+  return $filters;
+}
+
+/**
+ * Filter process callback: CKEditor 5 markup to Panopoly 7.x inline styles.
+ *
+ * Panopoly's tests (wysiwyg.feature) check the style attribute of the
+ * rendered element, as TinyMCE wrote it: <span style="text-decoration:
+ * line-through">, <p style="text-align: center">, <p style="padding-left:
+ * 30px">. CKEditor 5 writes <del>/<s>/<u> and classes instead.
+ */
+function _panopoly_wysiwyg_process_legacy_markup($text, $filter, $format, $langcode, $cache, $cache_id) {
+  if (!preg_match('@<(u|s|del)[\s>]|text-align-|indent[123]@i', $text)) {
+    return $text;
+  }
+
+  $dom = filter_dom_load($text);
+  $xpath = new DOMXPath($dom);
+
+  // Underline and strike-through: replace the element with a styled span.
+  $decorations = array('u' => 'underline', 's' => 'line-through', 'del' => 'line-through');
+  foreach ($xpath->query('//u | //s | //del') as $element) {
+    $span = $dom->createElement('span');
+    $span->setAttribute('style', 'text-decoration: ' . $decorations[strtolower($element->nodeName)] . ';');
+    while ($element->firstChild) {
+      $span->appendChild($element->firstChild);
+    }
+    $element->parentNode->replaceChild($span, $element);
+  }
+
+  // Alignment and indent classes: add the matching inline style.
+  foreach ($xpath->query("//*[contains(@class, 'text-align-') or contains(@class, 'indent')]") as $element) {
+    $styles = array();
+    $classes = preg_split('/\s+/', $element->getAttribute('class'), -1, PREG_SPLIT_NO_EMPTY);
+    foreach ($classes as $class) {
+      if (preg_match('/^text-align-(left|center|right|justify)$/', $class, $match)) {
+        $styles[] = 'text-align: ' . $match[1] . ';';
+      }
+      elseif (preg_match('/^indent([123])$/', $class, $match)) {
+        $styles[] = 'padding-left: ' . ($match[1] * 30) . 'px;';
+      }
+    }
+    if ($styles) {
+      $existing = trim($element->getAttribute('style'));
+      $element->setAttribute('style', trim($existing . ' ' . implode(' ', $styles)));
+    }
+  }
+
+  return filter_dom_serialize($dom);
+}
+
+/**
+ * Filter process callback: copy panopoly-image-* classes to caption wrappers.
+ *
+ * D7 caption_filter wrapped captioned images in div.caption. Backdrop core's
+ * filter_image_caption uses <figure class="caption ...">; both are handled.
+ */
+function _panopoly_wysiwyg_process_caption_filter($text, $filter, $format, $langcode, $cache, $cache_id) {
+  if (stripos($text, 'caption') === FALSE || stripos($text, 'panopoly-image-') === FALSE) {
+    return $text;
+  }
+
+  $dom = filter_dom_load($text);
+  $xpath = new DOMXPath($dom);
+  $captions = $xpath->query("//*[self::div or self::figure][contains(concat(' ', normalize-space(@class), ' '), ' caption ')]");
+  $changed = FALSE;
+  foreach ($captions as $caption) {
+    $panopoly_image_class = NULL;
+    foreach ($caption->getElementsByTagName('img') as $img) {
+      if (preg_match('/panopoly-image-[a-z]+/', $img->getAttribute('class'), $match)) {
+        $panopoly_image_class = $match[0];
+      }
+    }
+    if (!$panopoly_image_class) {
+      continue;
+    }
+    $classes = trim($caption->getAttribute('class') . ' ' . $panopoly_image_class);
+    $caption->setAttribute('class', $classes);
+    $changed = TRUE;
+  }
+
+  return $changed ? filter_dom_serialize($dom) : $text;
+}

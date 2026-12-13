@@ -1,0 +1,48 @@
+{
+    "_config_name": "field.instance.fieldable_panels_pane.map.field_map_address",
+    "field_name": "field_map_address",
+    "entity_type": "fieldable_panels_pane",
+    "bundle": "map",
+    "default_value": null,
+    "description": "The street address of the location you wish to map. This widget will contact Google and try to do its best to create a map!",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "simple_gmap",
+            "settings": {
+                "apikey": "",
+                "iframe_height": 400,
+                "iframe_title": "Google Map of [address]",
+                "iframe_width": 600,
+                "include_link": 0,
+                "include_map": 1,
+                "include_static_map": 0,
+                "include_text": 0,
+                "information_bubble": 0,
+                "langcode": "en",
+                "link_text": "View larger map",
+                "map_type": "m",
+                "static_scale": 1,
+                "zoom_level": 14
+            },
+            "type": "simple_gmap",
+            "weight": 0
+        }
+    },
+    "label": "Address",
+    "required": 1,
+    "settings": {
+        "text_processing": 0,
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "size": 60
+        },
+        "type": "text_textfield",
+        "weight": -4
+    },
+    "deleted": 0
+}

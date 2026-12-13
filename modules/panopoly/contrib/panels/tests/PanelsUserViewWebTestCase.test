@@ -1,0 +1,41 @@
+<?php
+
+/**
+ * @file
+ * Some rudimentary tests for the user_view handler.
+ */
+
+require_once __DIR__ . '/PanelsEntityViewWebTestCase.test';
+
+/**
+ * Test class.
+ */
+class PanelsUserViewWebTestCase extends PanelsEntityViewWebTestCase {
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function getInfo() {
+    return array(
+      'name' => 'Panels user_view tests',
+      'description' => 'Test the standard user_view task handler.',
+      'group' => 'Panels',
+    );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected $view_name = 'user_view';
+
+  /**
+   * {@inheritdoc}
+   *
+   * Backdrop port: D7 used 'Users', which only matched by accident (the title
+   * of the Search task's user subtask, from user_search_info()). Backdrop core
+   * renamed that to 'User accounts', so use the user_view task's own label,
+   * as the node and term tests do.
+   */
+  protected $view_label = 'User profile template';
+
+}

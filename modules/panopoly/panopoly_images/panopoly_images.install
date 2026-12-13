@@ -1,0 +1,45 @@
+<?php
+/**
+ * @file
+ * Install hooks for Panopoly Images.
+ */
+
+/**
+ * Manual Crop settings for image files in the media browser / file forms.
+ *
+ * D7 exported these as the strongarm variable
+ * manualcrop_file_entity_settings_image. The Backdrop manualcrop port reads
+ * them from manualcrop.settings under the same key.
+ */
+function panopoly_images_manualcrop_file_settings() {
+  return array(
+    'manualcrop_enable' => 1,
+    'manualcrop_keyboard' => 1,
+    'manualcrop_thumblist' => 0,
+    'manualcrop_inline_crop' => 0,
+    'manualcrop_crop_info' => 1,
+    'manualcrop_instant_preview' => 1,
+    'manualcrop_instant_crop' => 0,
+    'manualcrop_default_crop_area' => 0,
+    'manualcrop_maximize_default_crop_area' => 0,
+    'manualcrop_styles_mode' => 'include',
+    'manualcrop_styles_list' => array(
+      'panopoly_image_full' => 'panopoly_image_full',
+    ),
+    'manualcrop_require_cropping' => array(),
+  );
+}
+
+/**
+ * Implements hook_install().
+ */
+function panopoly_images_install() {
+  $config = config('manualcrop.settings');
+  $config->set('manualcrop_file_entity_settings_image', panopoly_images_manualcrop_file_settings());
+  $config->save();
+
+  // D7 deleted legacy file_entity 2.0-alpha displays (image__*__file_image)
+  // here. Backdrop has none; file_entity imports this module's
+  // hook_file_default_displays() and _alter() when the module is enabled.
+  cache()->delete('image_styles');
+}

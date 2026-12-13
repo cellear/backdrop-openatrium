@@ -1,0 +1,7 @@
+name = Feeds Import
+description = An example of a node importer and a user importer.
+backdrop = 1.x
+type = module
+package = Feeds
+dependencies[] = feeds
+files[] = feeds_import.test

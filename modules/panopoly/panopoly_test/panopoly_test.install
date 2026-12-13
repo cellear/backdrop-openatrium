@@ -1,0 +1,63 @@
+<?php
+/**
+ * @file
+ * Install and uninstall functions for Panopoly Test.
+ */
+
+/**
+ * Returns the Drupal 7 strongarm variables this module still applies.
+ *
+ * The Panelizer port keeps its settings in variables, so the D7 export in
+ * legacy/ is applied as it is. The node type settings went to config/, and
+ * the date_popup_authored_* variables are dropped (module not used here).
+ */
+function _panopoly_test_panelizer_variables() {
+  require_once BACKDROP_ROOT . '/' . backdrop_get_path('module', 'panopoly_test') . '/legacy/panopoly_test.strongarm.inc';
+  $variables = array();
+  foreach (panopoly_test_strongarm() as $name => $export) {
+    if (strpos($name, 'panelizer_') === 0) {
+      $variables[$name] = $export->value;
+    }
+  }
+  return $variables;
+}
+
+/**
+ * Implements hook_install().
+ */
+function panopoly_test_install() {
+  // The node types and fields come from config/; make sure the caches know
+  // about them before Panelizer and the permissions are set up.
+  node_type_cache_reset();
+  field_info_cache_clear();
+
+  foreach (_panopoly_test_panelizer_variables() as $name => $value) {
+    variable_set($name, $value);
+  }
+
+  // Drupal 7 features user_permission export: everything went to
+  // "authenticated user", except the Panelizer "defaults" and "overview"
+  // permissions, which no role had.
+  $permissions = array();
+  foreach (array('panopoly_test_landing_page', 'panopoly_test_page', 'panopoly_test_page_simple') as $type) {
+    foreach (array('create %s content', 'edit own %s content', 'edit any %s content', 'delete own %s content', 'delete any %s content') as $pattern) {
+      $permissions[] = sprintf($pattern, $type);
+    }
+    if ($type != 'panopoly_test_page_simple') {
+      foreach (array('breadcrumbs', 'content', 'context', 'layout', 'settings') as $component) {
+        $permissions[] = "administer panelizer node $type $component";
+      }
+    }
+  }
+  backdrop_static_reset('user_roles');
+  user_role_grant_permissions(BACKDROP_AUTHENTICATED_ROLE, $permissions);
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function panopoly_test_uninstall() {
+  foreach (array_keys(_panopoly_test_panelizer_variables()) as $name) {
+    variable_del($name);
+  }
+}

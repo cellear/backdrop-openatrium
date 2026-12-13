@@ -1,0 +1,40 @@
+<?php
+/**
+ * @file
+ * Install hooks for Panopoly Magic.
+ */
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * Backdrop port: D7 updates 7101-7106 fixed up D7 sites' panes and variables.
+ * A site upgraded from D7 must have run them before the Backdrop upgrade.
+ */
+function panopoly_magic_update_last_removed() {
+  return 7106;
+}
+
+/**
+ * Move Panopoly Magic settings from variables to config.
+ */
+function panopoly_magic_update_1000() {
+  $config = config('panopoly_magic.settings');
+  $keys = array(
+    'live_preview',
+    'pane_add_preview',
+    'pane_show_description',
+    'show_panels_styles',
+    'strip_js_from_preview',
+    'preview_use_legacy_fieldset',
+    'hidden_view_mode_options',
+    'modal_style',
+  );
+  foreach ($keys as $key) {
+    $value = update_variable_get('panopoly_magic_' . $key, NULL);
+    if ($value !== NULL) {
+      $config->set($key, $value);
+    }
+    update_variable_del('panopoly_magic_' . $key);
+  }
+  $config->save();
+}

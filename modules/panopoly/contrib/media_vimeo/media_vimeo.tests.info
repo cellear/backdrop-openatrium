@@ -1,0 +1,11 @@
+[MediaVimeoStreamWrapperTestCase]
+name = Vimeo stream wrapper and theme
+description = Test Vimeo URL parsing, the vimeo:// stream wrapper and embed markup.
+group = Media Vimeo
+file = media_vimeo.test
+
+[MediaInternetVimeoTestCase]
+name = Vimeo file handler provider
+description = Test the Vimeo handler provider.
+group = Media Vimeo
+file = media_vimeo.test

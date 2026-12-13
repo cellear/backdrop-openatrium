@@ -1,0 +1,16 @@
+{
+    "_config_name": "image.style.panopoly_image_original",
+    "storage": 4,
+    "module": "panopoly_images",
+    "label": "Original size (after manual crop)",
+    "name": "panopoly_image_original",
+    "effects": [
+        {
+            "name": "manualcrop_reuse",
+            "data": {
+                "reuse_crop_style": "panopoly_image_full"
+            },
+            "weight": 0
+        }
+    ]
+}

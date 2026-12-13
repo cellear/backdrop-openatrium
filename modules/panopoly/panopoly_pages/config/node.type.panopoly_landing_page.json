@@ -1,0 +1,38 @@
+{
+    "_config_name": "node.type.panopoly_landing_page",
+    "type": "panopoly_landing_page",
+    "name": "Landing Page",
+    "description": "A primary landing page to display to users on your site.",
+    "settings": {
+        "status_default": 1,
+        "promote_enabled": true,
+        "promote_default": false,
+        "sticky_enabled": true,
+        "sticky_default": false,
+        "revision_enabled": true,
+        "revision_default": false,
+        "scheduling_enabled": true,
+        "node_preview": false,
+        "node_submitted": false,
+        "node_user_picture": false,
+        "node_submitted_format": "[node:created:medium] by [node:author]",
+        "menu_default": false,
+        "menu_options": [
+            "main-menu"
+        ],
+        "menu_parent": "main-menu:0",
+        "comment_enabled": false,
+        "comment_default": 1,
+        "hidden_path": false,
+        "language": 0,
+        "node_permissions": true
+    },
+    "base": "node_content",
+    "module": "node",
+    "help": "<p>Here you can set the <em>Landing Page's</em> metadata, for example the title, path and menu options.</p>\n<p>To add content to the page, first save this form and then click the \"Customize this page\" button.</p>",
+    "modified": false,
+    "disabled": false,
+    "has_title": true,
+    "title_label": "Title",
+    "orig_type": "panopoly_landing_page"
+}

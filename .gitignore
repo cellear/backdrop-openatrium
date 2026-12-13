@@ -1,0 +1,4 @@
+tests/behat/vendor/
+tests/behat/composer.lock.bak
+d7-baseline/.proxy-ca.crt
+tests/behat/features/scratch/

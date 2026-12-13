@@ -1,0 +1,5 @@
+name = "Node Clone"
+description = "Allows users to clone (copy then edit) existing content."
+backdrop = 1.x
+type = module
+configure = admin/config/content/clone

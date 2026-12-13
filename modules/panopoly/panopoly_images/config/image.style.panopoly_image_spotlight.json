@@ -1,0 +1,28 @@
+{
+    "_config_name": "image.style.panopoly_image_spotlight",
+    "storage": 4,
+    "module": "panopoly_images",
+    "label": "Spotlight widget",
+    "name": "panopoly_image_spotlight",
+    "effects": [
+        {
+            "name": "manualcrop_crop",
+            "data": {
+                "width": 96,
+                "height": 56,
+                "keepproportions": 1,
+                "reuse_crop_style": "panopoly_image_full",
+                "style_name": "panopoly_image_spotlight"
+            },
+            "weight": 1
+        },
+        {
+            "name": "image_scale_and_crop",
+            "data": {
+                "width": 960,
+                "height": 560
+            },
+            "weight": 2
+        }
+    ]
+}

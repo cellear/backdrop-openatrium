@@ -1,0 +1,28 @@
+{
+    "_config_name": "image.style.panopoly_image_square",
+    "storage": 4,
+    "module": "panopoly_images",
+    "label": "Square",
+    "name": "panopoly_image_square",
+    "effects": [
+        {
+            "name": "manualcrop_crop",
+            "data": {
+                "width": 20,
+                "height": 20,
+                "keepproportions": 1,
+                "reuse_crop_style": "panopoly_image_full",
+                "style_name": "panopoly_image_square"
+            },
+            "weight": 0
+        },
+        {
+            "name": "image_scale_and_crop",
+            "data": {
+                "width": 200,
+                "height": 200
+            },
+            "weight": 1
+        }
+    ]
+}

@@ -1,0 +1,34 @@
+{
+    "_config_name": "field.bundle.taxonomy_term.panopoly_categories",
+    "bundle": "panopoly_categories",
+    "entity_type": "taxonomy_term",
+    "view_modes": {
+        "full": {
+            "custom_settings": false
+        },
+        "token": {
+            "custom_settings": false
+        }
+    },
+    "extra_fields": {
+        "form": {
+            "path": {
+                "weight": "3"
+            },
+            "name": {
+                "weight": "0"
+            },
+            "description": {
+                "weight": "2"
+            }
+        },
+        "display": {
+            "description": {
+                "default": {
+                    "weight": "1",
+                    "visible": true
+                }
+            }
+        }
+    }
+}

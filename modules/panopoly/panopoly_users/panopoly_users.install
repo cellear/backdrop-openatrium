@@ -1,0 +1,122 @@
+<?php
+/**
+ * @file
+ * Install, update and uninstall functions for Panopoly Users.
+ */
+
+/**
+ * Drupal 7 strongarm variables that the Backdrop ports still read as
+ * variables (Panelizer, Page Manager).
+ */
+function _panopoly_users_variables() {
+  return array(
+    'page_manager_user_view_disabled' => FALSE,
+    'panelizer_user:user:default_selection' => 'user:user:default:default',
+    'panelizer_user:user:featured_selection' => 'user:user:default:featured',
+    'panelizer_user:user:page_manager_selection' => 'user:user:default',
+    'panelizer_user:user_allowed_layouts_default' => 1,
+    'panelizer_user:user_allowed_types_default' => 1,
+    // Drupal 7 defaultconfig.
+    'panelizer_defaults_user_user' => array(
+      'status' => 1,
+      'help' => '',
+      'view modes' => array(
+        'page_manager' => array(
+          'status' => 1,
+          'substitute' => '',
+          'default' => 1,
+          'choice' => 0,
+        ),
+        'default' => array(
+          'status' => 1,
+          'substitute' => '',
+          'default' => 1,
+          'choice' => 0,
+        ),
+        'featured' => array(
+          'status' => 1,
+          'substitute' => '',
+          'default' => 1,
+          'choice' => 0,
+        ),
+      ),
+    ),
+  );
+}
+
+/**
+ * Implements hook_install().
+ */
+function panopoly_users_install() {
+  field_info_cache_clear();
+
+  foreach (_panopoly_users_variables() as $name => $value) {
+    variable_set($name, $value);
+  }
+
+  // Drupal 7 pm_existing_pages_disabled_* variables: the three existing
+  // pages are enabled.
+  foreach (array('user_login', 'user_password', 'user_register') as $task_id) {
+    pm_existing_pages_set_disabled($task_id, FALSE);
+  }
+
+  // user_picture_field: copy field_user_picture to the core user picture.
+  config('user_picture_field.settings')
+    ->set('source_entity', 'user')
+    ->set('source_bundle', '')
+    ->set('source_field', 'field_user_picture')
+    ->save();
+
+  // Drupal 7 had no weak-password rejection, and Panopoly's login.feature
+  // sets the password "mycoolpassword", which Backdrop rejects by default.
+  // Site builders can turn the check back on under Account settings.
+  config_set('system.core', 'user_password_reject_weak', FALSE);
+
+  // Drupal 7 user_pictures / user_picture_style.
+  config_set('system.core', 'user_pictures', 1);
+  _panopoly_users_set_picture_style();
+
+  // Drupal 7 defaultconfig permissions.
+  $permissions = array(
+    'administrator' => array('breadcrumbs', 'content', 'context', 'defaults', 'layout', 'overview', 'settings'),
+    'editor' => array('content', 'layout'),
+  );
+  backdrop_static_reset('user_roles');
+  foreach ($permissions as $role => $components) {
+    if (user_role_load($role)) {
+      $names = array();
+      foreach ($components as $component) {
+        $names[] = "administer panelizer user user $component";
+      }
+      user_role_grant_permissions($role, $names);
+    }
+  }
+}
+
+/**
+ * Uses panopoly_images' thumbnail style for user pictures, if it exists.
+ */
+function _panopoly_users_set_picture_style() {
+  if (image_style_load('panopoly_image_thumbnail')) {
+    config_set('system.core', 'user_picture_style', 'panopoly_image_thumbnail');
+  }
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function panopoly_users_uninstall() {
+  foreach (array_keys(_panopoly_users_variables()) as $name) {
+    variable_del($name);
+  }
+}
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * Drupal 7 update 7001 enabled user_picture_field for sites upgrading between
+ * Panopoly 7.x releases; it is not carried over.
+ */
+function panopoly_users_update_last_removed() {
+  return 7001;
+}

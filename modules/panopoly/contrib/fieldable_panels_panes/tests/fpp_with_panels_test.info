@@ -1,0 +1,14 @@
+name = FPP-with-Panels Tests
+description = Helper module for testing the Panels integration for FPP.
+type = module
+backdrop = 1.x
+package = Testing
+
+; Don't show this on the modules admin page.
+hidden = TRUE
+
+dependencies[] = ctools
+dependencies[] = page_manager
+; Backdrop port: FPP no longer requires Panels, so the test module does.
+dependencies[] = panels
+dependencies[] = fieldable_panels_panes

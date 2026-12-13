@@ -1,0 +1,237 @@
+<?php
+/**
+ * @file
+ * Tests for Panopoly WYSIWYG.
+ */
+
+/**
+ * Tests the Panopoly text formats, filters and editor form.
+ */
+class PanopolyWysiwygTestCase extends BackdropWebTestCase {
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp() {
+    parent::setUp(array('panopoly_wysiwyg'));
+    $this->backdropCreateContentType(array('type' => 'panopoly_test_page', 'name' => 'Test page'));
+  }
+
+  /**
+   * The formats exist with the expected editor and filters.
+   */
+  public function testFormats() {
+    $formats = filter_formats();
+    $this->assertTrue(isset($formats['panopoly_wysiwyg_text']), 'WYSIWYG format exists.');
+    $this->assertTrue(isset($formats['panopoly_html_text']), 'HTML format exists.');
+
+    $wysiwyg = $formats['panopoly_wysiwyg_text'];
+    $this->assertEqual($wysiwyg->name, 'WYSIWYG');
+    $this->assertEqual($wysiwyg->editor, 'ckeditor5', 'WYSIWYG format uses CKEditor 5.');
+    foreach (array('linkit', 'bold', 'italic', 'strikethrough', 'underline', 'indent', 'alignment:justify') as $button) {
+      $this->assertTrue(in_array($button, $wysiwyg->editor_settings['toolbar']), format_string('Toolbar has @button.', array('@button' => $button)));
+    }
+    $this->assertTrue(empty($formats['panopoly_html_text']->editor), 'HTML format has no editor.');
+
+    // The WYSIWYG editor config enables block indent for paragraphs.
+    $config = ckeditor5_get_config($wysiwyg);
+    $this->assertTrue(in_array('indent.IndentBlock', $config['pluginList']), 'IndentBlock plugin enabled.');
+    $this->assertEqual($config['indentBlock']['classes'], array('indent1', 'indent2', 'indent3'));
+    $this->assertEqual($config['linkit']['profile'], 'content_editors', 'Linkit profile attached to the editor.');
+
+    // Linkit profile from D7 is available.
+    $profile = linkit_profile_load('content_editors');
+    $this->assertTrue($profile && !empty($profile->data['text_formats']['panopoly_wysiwyg_text']), 'Linkit profile covers the WYSIWYG format.');
+  }
+
+  /**
+   * Rendered output matches what Panopoly 7.x (TinyMCE) produced.
+   */
+  public function testFilters() {
+    $input = '<p class="text-align-center">Center</p>'
+      . '<p class="indent1">Indented</p>'
+      . '<p><u>Under</u> <del>Struck</del> <s>Struck2</s> <strong>Bold</strong></p>'
+      . '<script>alert(1)</script><p style="color:red" onclick="x()">Styled</p>';
+    $output = check_markup($input, 'panopoly_wysiwyg_text');
+    $this->assertTrue(strpos($output, '<p class="text-align-center" style="text-align: center;">Center</p>') !== FALSE, 'Alignment class gets inline style.');
+    $this->assertTrue(strpos($output, 'style="padding-left: 30px;">Indented') !== FALSE, 'Indent class gets padding.');
+    $this->assertTrue(strpos($output, '<span style="text-decoration: underline;">Under</span>') !== FALSE, 'Underline becomes styled span.');
+    $this->assertTrue(strpos($output, '<span style="text-decoration: line-through;">Struck</span>') !== FALSE, 'del becomes styled span.');
+    $this->assertTrue(strpos($output, '<span style="text-decoration: line-through;">Struck2</span>') !== FALSE, 's becomes styled span.');
+    $this->assertTrue(strpos($output, '<strong>Bold</strong>') !== FALSE, 'Bold kept.');
+    $this->assertTrue(strpos($output, '<script') === FALSE, 'Script stripped.');
+    $this->assertTrue(strpos($output, 'color:red') === FALSE && strpos($output, 'onclick') === FALSE, 'User style and event attributes stripped.');
+
+    $output = check_markup('<p>Line one' . "\n" . 'two</p><h1>Head</h1>', 'panopoly_html_text');
+    $this->assertTrue(strpos($output, '<h1>Head</h1>') !== FALSE, 'HTML format allows h1.');
+  }
+
+  /**
+   * Captioned Panopoly images pass their class to the caption wrapper.
+   */
+  public function testCaptionClasses() {
+    $input = '<figure class="caption caption-img"><img class="panopoly-image-full" src="/x.png" alt="" /><figcaption>Cap</figcaption></figure>';
+    $output = _panopoly_wysiwyg_process_caption_filter($input, NULL, NULL, NULL, FALSE, NULL);
+    $this->assertTrue(strpos($output, 'class="caption caption-img panopoly-image-full"') !== FALSE, 'Caption gets the panopoly-image class.');
+  }
+
+  /**
+   * The node form shows a compact "Editor" select and loads CKEditor 5.
+   */
+  public function testEditorForm() {
+    $account = $this->backdropCreateUser(array(
+      'create panopoly_test_page content',
+      'use text format panopoly_wysiwyg_text',
+      'use text format panopoly_html_text',
+    ));
+    $this->backdropLogin($account);
+    $this->backdropGet('node/add/panopoly-test-page');
+    $this->assertFieldByXPath('//select[@name="body[und][0][format]"]', NULL, 'Format select present.');
+    $this->assertFieldByXPath('//div[contains(@class, "format-toggle")]//label[normalize-space(text())="Editor"]', NULL, 'Select is labelled "Editor".');
+    $this->assertRaw('format-toggle', 'Compact format toggle wrapper.');
+    $this->assertNoText('Formatting options', 'No collapsed fieldset.');
+    $this->assertRaw('ckeditor5', 'CKEditor 5 assets attached.');
+    // D7 listed Plain text too; Backdrop core hides the fallback format.
+    $this->assertFieldByXPath('//select[@name="body[und][0][format]"]/option[@value="plain_text"]', NULL, 'Plain text can be chosen in the Editor select.');
+    $this->assertFieldByXPath('//select[@name="body[und][0][format]"]/option[@value="panopoly_wysiwyg_text"]', NULL, 'WYSIWYG can be chosen in the Editor select.');
+
+    $edit = array(
+      'title' => 'Testing WYSIWYG',
+      'body[und][0][value]' => '<p class="text-align-right">Testing body</p>',
+      'body[und][0][format]' => 'panopoly_wysiwyg_text',
+    );
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $this->assertRaw('style="text-align: right;">Testing body</p>', 'Body rendered with inline alignment.');
+
+    // Format details can be turned back on.
+    config_set('panopoly_wysiwyg.settings', 'show_format_details', 1);
+    $this->backdropGet('node/add/panopoly-test-page');
+    $this->assertText('Formatting options', 'Fieldset back when details are shown.');
+  }
+
+  /**
+   * The media button, media filter and media setup from D7 Panopoly.
+   */
+  public function testMedia() {
+    $formats = filter_formats();
+    $wysiwyg = $formats['panopoly_wysiwyg_text'];
+    $this->assertTrue(in_array('mediaWysiwyg', $wysiwyg->editor_settings['toolbar']), 'Toolbar has the media button.');
+    foreach (array('panopoly_wysiwyg_text', 'panopoly_html_text') as $format_name) {
+      $this->assertTrue(!empty($formats[$format_name]->filters['media_filter']->status), format_string('@format has the media filter.', array('@format' => $format_name)));
+    }
+
+    // D7 strongarm variables and defaultconfig permission.
+    $this->assertEqual(variable_get('media_wysiwyg_wysiwyg_browser_plugins'), array('upload', 'media_default--media_browser_1', 'media_internet'));
+    $this->assertEqual(variable_get('media_wysiwyg_wysiwyg_allowed_types'), array('image', 'video', 'audio', 'document'));
+    $this->assertTrue(in_array('use media wysiwyg', config_get('user.role.authenticated', 'permissions')), 'Authenticated users may use media in the editor.');
+
+    // Image alt/title fields that D7 file_entity provided, overridable per embed.
+    foreach (array('field_file_image_alt_text', 'field_file_image_title_text') as $field_name) {
+      $instance = field_info_instance('file', $field_name, 'image');
+      $this->assertTrue($instance && !empty($instance['settings']['wysiwyg_override']), format_string('@field on images, overridable in the editor.', array('@field' => $field_name)));
+    }
+
+    // The CKEditor 5 plugin is registered with its library.
+    $plugins = ckeditor5_plugins();
+    $this->assertTrue(isset($plugins['mediaWysiwyg.MediaWysiwyg']['buttons']['mediaWysiwyg']), 'Media plugin provides the mediaWysiwyg button.');
+    $library = backdrop_get_library('media_wysiwyg', 'ckeditor5');
+    $this->assertTrue(isset($library['js'][backdrop_get_path('module', 'media_wysiwyg') . '/js/ckeditor5/media-wysiwyg.js']), 'Media plugin library.');
+    $this->assertTrue((bool) backdrop_get_library('media', 'media_browser'), 'Media browser library is registered.');
+
+    // A D7 media macro (as D7's editor stored it, HTML-escaped) renders as an
+    // image with the overridden alt and title text.
+    $image = current($this->backdropGetTestFiles('image'));
+    $file = entity_create('file', array(
+      'uri' => $image->uri,
+      'filename' => $image->filename,
+      'filemime' => 'image/png',
+      'uid' => 1,
+      'status' => FILE_STATUS_PERMANENT,
+    ));
+    file_save($file);
+    $this->assertEqual($file->type, 'image', 'Test file is an image.');
+    $info = array(
+      'fid' => $file->fid,
+      'view_mode' => 'default',
+      'type' => 'media',
+      'fields' => array(
+        'format' => 'default',
+        'field_file_image_alt_text[und][0][value]' => 'Alt & some > "character\'s" <',
+        'field_file_image_title_text[und][0][value]' => 'Title text',
+      ),
+      'attributes' => array(
+        'alt' => 'Alt & some > "character\'s" <',
+        'title' => 'Title text',
+        'class' => 'media-element file-default',
+        'data-delta' => '1',
+      ),
+    );
+    $macro = '[[' . json_encode($info, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . ']]';
+    $stored = '<p>Testing body ' . htmlspecialchars($macro, ENT_NOQUOTES) . '</p>';
+    $output = check_markup($stored, 'panopoly_wysiwyg_text');
+    $this->assertTrue(strpos($output, '[[') === FALSE, 'Macro replaced.');
+    $this->assertTrue(preg_match('/<img [^>]*alt="Alt &amp; some &gt; &quot;character\'s&quot; &lt;"/', $output), 'Image rendered with the decoded alt text.');
+    $this->assertTrue(preg_match('/<img [^>]*title="Title text"/', $output), 'Image rendered with the title text.');
+
+    // The node form loads the plugin and the media browser for editors who
+    // may use them, and hides the button from others.
+    $account = $this->backdropCreateUser(array(
+      'create panopoly_test_page content',
+      'edit own panopoly_test_page content',
+      'use text format panopoly_wysiwyg_text',
+      'use media wysiwyg',
+      'access media browser',
+    ));
+    $this->backdropLogin($account);
+    $this->backdropGet('node/add/panopoly-test-page');
+    $settings = $this->backdropGetSettings();
+    $js = implode(' ', array_keys($settings['ajaxPageState']['js']));
+    $this->assertTrue(strpos($js, 'js/ckeditor5/media-wysiwyg.js') !== FALSE, 'Media CKEditor 5 plugin loaded.');
+    $this->assertTrue(strpos($js, 'js/media.popups.js') !== FALSE, 'Media browser popups loaded.');
+    $this->assertTrue(strpos($js, 'js/media_wysiwyg.filter.js') !== FALSE, 'Media macro helpers loaded.');
+    $this->assertTrue(!empty($settings['media']['browserUrl']), 'Media browser settings added.');
+    $editor_settings = $settings['filter']['formats']['panopoly_wysiwyg_text']['editorSettings'];
+    $this->assertTrue(in_array('mediaWysiwyg', $editor_settings['toolbar']['items']), 'Media button in the toolbar.');
+    $this->assertTrue(in_array('mediaWysiwyg.MediaWysiwyg', $editor_settings['pluginList']), 'Media plugin enabled.');
+    $this->assertEqual($editor_settings['mediaWysiwyg']['buttonLabel'], 'Media browser', 'Button is labelled "Media browser".');
+
+    // Editing content with a macro gives the editor its preview markup.
+    $node = $this->backdropCreateNode(array(
+      'type' => 'panopoly_test_page',
+      'uid' => $account->uid,
+      'body' => array(LANGUAGE_NONE => array(array('value' => $stored, 'format' => 'panopoly_wysiwyg_text'))),
+    ));
+    $this->backdropGet('node/' . $node->nid . '/edit');
+    $settings = $this->backdropGetSettings();
+    $this->assertTrue(isset($settings['tagmap'][$macro]) || isset($settings['tagmap'][htmlspecialchars($macro, ENT_NOQUOTES)]), 'Tag map has preview markup for the macro.');
+
+    $account = $this->backdropCreateUser(array(
+      'create panopoly_test_page content',
+      'use text format panopoly_wysiwyg_text',
+    ));
+    $this->backdropLogin($account);
+    $this->backdropGet('node/add/panopoly-test-page');
+    $settings = $this->backdropGetSettings();
+    $editor_settings = $settings['filter']['formats']['panopoly_wysiwyg_text']['editorSettings'];
+    $this->assertFalse(in_array('mediaWysiwyg', $editor_settings['toolbar']['items']), 'No media button without the media browser permission.');
+  }
+
+  /**
+   * Admin and editor roles get both formats.
+   */
+  public function testPermissions() {
+    $config = config('user.role.administrator');
+    if (!$config->isNew()) {
+      $permissions = $config->get('permissions');
+      $this->assertTrue(in_array('use text format panopoly_wysiwyg_text', $permissions), 'Administrator can use WYSIWYG.');
+    }
+    // Editor role is created by panopoly_core; simulate that.
+    $role = (object) array('name' => 'editor', 'label' => 'Editor');
+    user_role_save($role);
+    module_invoke('panopoly_wysiwyg', 'modules_installed', array('panopoly_core'));
+    $permissions = config_get('user.role.editor', 'permissions');
+    $this->assertTrue(in_array('use text format panopoly_html_text', $permissions), 'Editor can use HTML.');
+    $this->assertTrue(in_array('use text format panopoly_wysiwyg_text', $permissions), 'Editor can use WYSIWYG.');
+  }
+
+}

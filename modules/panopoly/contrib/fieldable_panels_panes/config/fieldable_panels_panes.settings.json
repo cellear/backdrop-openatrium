@@ -1,0 +1,8 @@
+{
+    "_config_name": "fieldable_panels_panes.settings",
+    "revision_locking": "lock",
+    "hide_contextual_links": false,
+    "blocks_expose": false,
+    "allow_reusable_access": false,
+    "expose_bundles": []
+}

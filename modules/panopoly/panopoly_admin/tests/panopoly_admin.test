@@ -1,0 +1,291 @@
+<?php
+/**
+ * @file
+ * Tests for Panopoly Admin on a site installed with the panopoly profile.
+ */
+
+/**
+ * Tests the Panopoly admin section, permissions and node form changes.
+ *
+ * Mirrors pathauto_administrator.feature and pathauto_editor.feature on the
+ * Content Page type (the features use panopoly_test's test page type).
+ */
+class PanopolyAdminWebTestCase extends BackdropWebTestCase {
+
+  /**
+   * {@inheritdoc}
+   */
+  protected $profile = 'panopoly';
+
+  /**
+   * {@inheritdoc}
+   *
+   * Simpletest enables the profile's dependencies without their own
+   * dependencies (module_enable(..., FALSE)), unlike the real installer.
+   * Enable what the Panopoly modules under test require, as install does.
+   */
+  public function setUp() {
+    parent::setUp();
+    $files = system_rebuild_module_data();
+    $required = array();
+    foreach (array('panopoly_core', 'panopoly_pages', 'panopoly_admin') as $module) {
+      $required += $files[$module]->requires;
+    }
+    module_enable(array_keys($required), TRUE);
+    // Grant again now that every permission-providing module is on (the real
+    // installer enables dependencies first, so this is a no-op there).
+    module_load_install('panopoly_admin');
+    _panopoly_admin_grant_permissions();
+    $this->resetAll();
+  }
+
+  /**
+   * Creates and logs in a user with one of Panopoly's roles.
+   */
+  protected function loginWithRole($role) {
+    $account = $this->backdropCreateUser(array());
+    $account->roles[] = $role;
+    user_save($account);
+    $this->backdropLogin($account);
+    return $account;
+  }
+
+  /**
+   * The text of the page's h1.
+   */
+  protected function h1() {
+    $h1 = $this->xpath('//h1');
+    return $h1 ? trim(strip_tags($h1[0]->asXML())) : '';
+  }
+
+  /**
+   * Creates a Content Page through the form, as the pathauto features do.
+   */
+  protected function createContentPage($title) {
+    $edit = array(
+      'title' => $title,
+      'body[und][0][value]' => 'Testing body',
+      'body[und][0][format]' => 'panopoly_html_text',
+    );
+    $this->backdropPost('node/add/panopoly-page', $edit, t('Publish'));
+    $this->assertEqual($this->h1(), $title, "Created \"$title\".");
+  }
+
+  /**
+   * Clicks the node's Edit tab and submits the form.
+   */
+  protected function editCurrentNode(array $edit) {
+    $this->clickLink(t('Edit'));
+    $this->backdropPost(NULL, $edit, t('Save'));
+  }
+
+  /**
+   * Administrator and editor permissions, as in Drupal 7 Panopoly.
+   */
+  public function testPermissions() {
+    $this->assertEqual(config_get('system.core', 'user_admin_role'), 'administrator', 'The administrator role is the site administrator role.');
+
+    $all = array_keys(module_invoke_all('permission'));
+    $administrator = user_role_load('administrator');
+    $missing = array_diff($all, $administrator->permissions);
+    $this->assertEqual($missing, array(), 'The administrator role has every permission.');
+
+    $editor = user_role_load('editor');
+    foreach (array('access administration bar', 'access administration pages', 'access content overview', 'administer menu', 'administer taxonomy', 'delete revisions', 'revert revisions', 'save draft', 'view own unpublished content', 'view revisions') as $permission) {
+      $this->assertTrue(in_array($permission, $editor->permissions), "The editor role has \"$permission\".");
+    }
+    $this->assertFalse(in_array('administer site configuration', $editor->permissions), 'The editor role cannot administer site configuration.');
+
+    // A module enabled later gives its permissions to the administrator.
+    // Panelizer's per-bundle permissions for new node types included (the
+    // Behat harness enables panopoly_test this way).
+    module_enable(array('contact', 'panopoly_test'));
+    backdrop_static_reset('user_roles');
+    $administrator = user_role_load('administrator');
+    $this->assertTrue(in_array('administer contact forms', $administrator->permissions), 'Permissions of modules enabled later go to the administrator role.');
+    $this->assertTrue(in_array('administer panelizer node panopoly_test_page content', $administrator->permissions), 'Panelizer permissions of node types added later go to the administrator role.');
+
+    $this->loginWithRole('administrator');
+    foreach (array('admin/panopoly', 'admin/panopoly/settings', 'admin/config', 'admin/people', 'admin/structure/pages', 'node/add/panopoly-page') as $path) {
+      $this->backdropGet($path);
+      $this->assertResponse(200, "Administrators can open $path.");
+    }
+    $this->backdropLogout();
+
+    $this->loginWithRole('editor');
+    $this->backdropGet('admin/panopoly');
+    $this->assertResponse(200, 'Editors can open the Panopoly admin section.');
+    $this->backdropGet('admin/content');
+    $this->assertResponse(200, 'Editors can open the content overview.');
+    foreach (array('admin/panopoly/settings', 'admin/config', 'admin/structure/pages') as $path) {
+      $this->backdropGet($path);
+      $this->assertResponse(403, "Editors cannot open $path.");
+    }
+  }
+
+  /**
+   * The Panopoly admin section, libraries and settings form.
+   */
+  public function testAdminPages() {
+    $this->loginWithRole('administrator');
+
+    $this->backdropGet('admin/panopoly');
+    $this->assertLink('Panopoly Layouts');
+    $this->assertLink('Panopoly Pages');
+    $this->assertLink('Panopoly Panes');
+    $this->assertLink('Panopoly Settings');
+
+    $this->backdropGet('admin/panopoly/layouts');
+    $this->assertResponse(200);
+    $this->assertText('Layout Library');
+    $this->assertText('Default (Radix)', 'The layout library lists the Radix layouts.');
+    $this->assertLink('Add Flexible Layout');
+
+    $this->backdropGet('admin/panopoly/pages');
+    $this->assertResponse(200);
+    $this->assertText('Page Library');
+    $this->assertText('Content Page', 'The page library lists the Content Page template.');
+    $this->assertText('/content/[node:title]', 'The page library shows the URL pattern.');
+    $this->assertText('No page templates have yet been overridden!');
+
+    $this->backdropGet('admin/panopoly/panes');
+    $this->assertResponse(200);
+    $this->assertText('Pane Library');
+    $this->assertNoText('Miscellaneous', 'The "Miscellaneous" pane category is called "Blocks".');
+
+    $this->backdropGet('admin/panopoly/settings');
+    $this->assertLink('Panopoly Admin');
+    $this->backdropGet('admin/panopoly/settings/panopoly_admin');
+    $this->assertFieldByName('advanced_plugins', '0');
+    $this->backdropPost(NULL, array('advanced_plugins' => '1', 'front_page_and_sticky' => '1'), t('Save configuration'));
+    $this->assertEqual(config_get('panopoly_admin.settings', 'advanced_plugins'), 1, 'The settings form saves to config.');
+    $this->assertEqual(config_get('panopoly_admin.settings', 'front_page_and_sticky'), 1, 'The settings form saves to config.');
+
+    // Layout enable/disable AJAX callback (tokens belong to the browser's
+    // session, so take the link from the page).
+    $this->backdropGet('admin/panopoly/layouts');
+    $links = $this->xpath('//a[contains(@href, "admin/panopoly/panes/layout/disable/radix_boxton/")]');
+    $this->assertTrue(!empty($links), 'The layout library links to disable Boxton.');
+    $href = (string) $links[0]['href'];
+    $this->backdropGet(substr($href, strpos($href, 'admin/panopoly')));
+    $allowed = unserialize(variable_get('panels_page_allowed_layouts', serialize('')));
+    $this->assertTrue(is_object($allowed) && $allowed->allowed_layout_settings['radix_boxton'] === FALSE, 'A layout can be disabled.');
+    $this->assertRaw('admin\\/panopoly\\/panes\\/layout\\/enable\\/radix_boxton', 'The AJAX response offers to enable it again.');
+    $this->backdropGet('admin/panopoly/panes/layout/enable/radix_boxton/bad-token');
+    $allowed = unserialize(variable_get('panels_page_allowed_layouts', serialize('')));
+    $this->assertTrue($allowed->allowed_layout_settings['radix_boxton'] === FALSE, 'A bad token changes nothing.');
+  }
+
+  /**
+   * Advanced pane plugins are hidden from the Add content modal by default.
+   */
+  public function testAdvancedPlugins() {
+    $this->assertTrue(panopoly_admin_is_advanced_plugin('Anything', 'Panopoly Test Advanced'), 'Panopoly Test Advanced is an advanced category.');
+    $this->assertTrue(panopoly_admin_is_advanced_plugin('Anything', 'Node (tokens)'), 'Token categories are advanced.');
+    $this->assertTrue(panopoly_admin_is_advanced_plugin('User login', 'Blocks'), 'User login is an advanced pane.');
+    $this->assertFalse(panopoly_admin_is_advanced_plugin('Text', 'Add widget'), 'Widgets are not advanced.');
+
+    // The preprocess function runs before Panels' own.
+    $registry = theme_get_registry();
+    $functions = $registry['panels_add_content_modal']['preprocess functions'];
+    $ours = array_search('panopoly_admin_prepreprocess_panels_add_content_modal', $functions);
+    $theirs = array_search('template_preprocess_panels_add_content_modal', $functions);
+    $this->assertTrue($ours !== FALSE && $theirs !== FALSE && $ours < $theirs, 'The Add content modal filter runs before Panels builds the modal.');
+
+    $categories = array(
+      'panopoly-test-advanced' => array('title' => 'Panopoly Test Advanced', 'content' => array('a' => array('title' => 'Advanced pane'))),
+      'blocks' => array('title' => 'Blocks', 'content' => array('login' => array('title' => 'User login'), 'other' => array('title' => 'Other block'))),
+    );
+    config_set('panopoly_admin.settings', 'advanced_plugins', 0);
+    $vars = array('categories' => $categories);
+    panopoly_admin_prepreprocess_panels_add_content_modal($vars);
+    $this->assertFalse(isset($vars['categories']['panopoly-test-advanced']), 'Advanced categories are hidden when "Use Advanced Panel Plugins" is disabled.');
+    $this->assertEqual(array_keys($vars['categories']['blocks']['content']), array('other'), 'Advanced panes are hidden.');
+
+    config_set('panopoly_admin.settings', 'advanced_plugins', 1);
+    $vars = array('categories' => $categories);
+    panopoly_admin_prepreprocess_panels_add_content_modal($vars);
+    $this->assertEqual($vars['categories'], $categories, 'Nothing is hidden when "Use Advanced Panel Plugins" is enabled.');
+  }
+
+  /**
+   * The node edit page is a Panels page with Panopoly's form changes.
+   */
+  public function testNodeForm() {
+    $this->loginWithRole('administrator');
+    $this->backdropGet('node/add/panopoly-page');
+    $this->assertResponse(200);
+    $this->assertRaw('id="node-edit"', 'The node form is rendered by the Panopoly node edit panel.');
+    $this->assertRaw('radix-burr-flipped', 'The node edit panel uses the Burr Flipped layout.');
+    $this->assertRaw('<strong>Permalink:</strong>', 'The URL alias field is labelled Permalink.');
+    $this->assertRaw('placeholder="&lt;magically generated&gt;"', 'An automatic alias shows a placeholder.');
+    $this->assertNoFieldByName('path[auto]', NULL, 'The automatic alias checkbox is hidden.');
+    $this->assertRaw('placeholder="Title"', 'The title label is a placeholder.');
+    $this->assertNoFieldByName('promote', NULL, 'Promote to front page is hidden.');
+    $this->assertNoFieldByName('sticky', NULL, 'Sticky is hidden.');
+    $this->assertText('Author');
+    $this->assertRaw('panopoly-admin.js');
+
+    config_set('panopoly_admin.settings', 'front_page_and_sticky', 1);
+    $this->backdropGet('node/add/panopoly-page');
+    $this->assertFieldByName('promote', NULL, 'Promote to front page is shown when enabled.');
+    $this->assertFieldByName('sticky', NULL, 'Sticky is shown when enabled.');
+
+    // Menu link title is required when "Provide a menu link" is checked.
+    $edit = array(
+      'title' => '',
+      'body[und][0][value]' => 'Body',
+      'body[und][0][format]' => 'panopoly_html_text',
+      'menu[enabled]' => 1,
+      'menu[link_title]' => '',
+    );
+    $this->backdropPost('node/add/panopoly-page', array('title' => 'Menu test') + $edit, t('Publish'));
+    $this->assertText('Menu link title is required.');
+  }
+
+  /**
+   * Pathauto behaviour for administrators (pathauto_administrator.feature).
+   */
+  public function testPathautoAdministrator() {
+    $this->loginWithRole('administrator');
+
+    // Pathauto should automatically assign an url.
+    $this->createContentPage('Testing title');
+    $this->assertUrl('content/testing-title');
+
+    // Pathauto should automatically assign a new url when changing the title.
+    $this->editCurrentNode(array('title' => 'Completely other title'));
+    $this->assertUrl('content/completely-other-title');
+    // But visiting the old URL should continue to work.
+    $this->backdropGet('content/testing-title');
+    $this->assertEqual($this->h1(), 'Completely other title');
+
+    // My own permalink should be kept even if changing title.
+    $this->createContentPage('Second title');
+    $this->editCurrentNode(array('path[alias]' => 'my-custom-permalink'));
+    $this->assertUrl('my-custom-permalink');
+    $this->editCurrentNode(array('title' => 'Saving Title Again'));
+    $this->assertUrl('my-custom-permalink');
+    $this->backdropGet('my-custom-permalink');
+    $this->assertResponse(200);
+    $this->assertEqual($this->h1(), 'Saving Title Again');
+
+    // Clearing the permalink goes back to an automatic alias.
+    $this->editCurrentNode(array('path[alias]' => ''));
+    $this->assertUrl('content/saving-title-again');
+  }
+
+  /**
+   * Pathauto behaviour for editors (pathauto_editor.feature).
+   */
+  public function testPathautoEditor() {
+    $this->loginWithRole('editor');
+    $this->createContentPage('Testing title');
+    $this->assertUrl('content/testing-title');
+    $this->editCurrentNode(array('title' => 'Completely other title'));
+    $this->assertUrl('content/completely-other-title');
+    $this->backdropGet('content/testing-title');
+    $this->assertEqual($this->h1(), 'Completely other title');
+  }
+
+}

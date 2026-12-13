@@ -1,0 +1,12 @@
+name = Panelizer
+description = Allow any node type to have custom panel displays, similar to the panel node type.
+package = Panels
+type = module
+backdrop = 1.x
+dependencies[] = panels
+dependencies[] = ctools
+dependencies[] = page_manager
+configure = admin/structure/panelizer
+
+; Ported from Drupal 7 Panelizer 7.x-3.4 (+ Panopoly patches 1549608, 2788851).
+version = 1.x-3.4-dev

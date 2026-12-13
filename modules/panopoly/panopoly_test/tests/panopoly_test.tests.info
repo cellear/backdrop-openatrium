@@ -1,0 +1,5 @@
+[PanopolyTestTestCase]
+name = Panopoly Test
+description = Panopoly's Behat fixtures: test content types, fields, text formats, views, Panelizer defaults, permissions, test panes and pane style.
+group = Panopoly
+file = panopoly_test.test

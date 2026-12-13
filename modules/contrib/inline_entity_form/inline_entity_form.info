@@ -1,0 +1,6 @@
+name = Inline Entity Form
+description = "Provides a widget for inline management (creation, modification, removal) of referenced entities. "
+backdrop = 1.x
+type = module
+package = Fields
+dependencies[] = entity_plus

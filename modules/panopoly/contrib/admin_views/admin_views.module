@@ -1,0 +1,131 @@
+<?php
+
+/**
+ * @file
+ * Replaces system object management pages with real views.
+ *
+ * Backdrop port of Drupal 7 admin_views 7.x-1.7. Backdrop core already ships
+ * views for admin/content (node_admin_content) and admin/people (user_admin),
+ * so this port only provides views for the pages core still builds by hand:
+ * comments, taxonomy terms and books. See PORTING.md.
+ */
+
+/**
+ * Implements hook_views_api().
+ */
+function admin_views_views_api() {
+  return array(
+    'api' => 3,
+  );
+}
+
+/**
+ * Implements hook_autoload_info().
+ */
+function admin_views_autoload_info() {
+  return array(
+    'views_plugin_display_system' => 'plugins/views_plugin_display_system.inc',
+    'views_plugin_access_menu' => 'plugins/views_plugin_access_menu.inc',
+  );
+}
+
+/**
+ * Implements hook_modules_enabled().
+ *
+ * Installs the default admin views whose primary module was just enabled.
+ */
+function admin_views_modules_enabled($modules) {
+  admin_views_install_default_views($modules);
+}
+
+/**
+ * Implements hook_modules_disabled().
+ *
+ * Removes default admin views whose primary module was disabled, because their
+ * Views handlers no longer exist (D7 skipped those views at runtime).
+ */
+function admin_views_modules_disabled($modules) {
+  foreach (admin_views_default_view_files() as $name => $info) {
+    if (in_array($info['module'], $modules)) {
+      config('views.view.' . $name)->delete();
+    }
+  }
+  views_invalidate_cache();
+  state_set('menu_rebuild_needed', TRUE);
+}
+
+/**
+ * Lists the default admin views shipped in admin_views_default/.
+ *
+ * Each file is named <module>.views.view.<name>.json: the prefix before the
+ * first dot is the module the view needs, as in D7 admin_views.
+ *
+ * @return array
+ *   Keyed by view name: 'module' and 'path' (file path).
+ */
+function admin_views_default_view_files() {
+  $files = array();
+  $dir = backdrop_get_path('module', 'admin_views') . '/admin_views_default';
+  foreach (file_scan_directory($dir, '/\.json$/') as $file) {
+    list($module, $config_name) = explode('.', $file->name, 2);
+    $files[substr($config_name, strlen('views.view.'))] = array(
+      'module' => $module,
+      'path' => $file->uri,
+    );
+  }
+  return $files;
+}
+
+/**
+ * Saves the default admin views for the given (or all enabled) modules.
+ *
+ * Views that already exist in active config are left alone, so site changes
+ * are kept.
+ *
+ * @param array|null $modules
+ *   Module names to install views for, or NULL for every enabled module.
+ */
+function admin_views_install_default_views($modules = NULL) {
+  $changed = FALSE;
+  foreach (admin_views_default_view_files() as $name => $info) {
+    if (isset($modules) && !in_array($info['module'], $modules)) {
+      continue;
+    }
+    if (!module_exists($info['module'])) {
+      continue;
+    }
+    $config = config('views.view.' . $name);
+    if (!$config->isNew()) {
+      continue;
+    }
+    $data = json_decode(file_get_contents($info['path']), TRUE);
+    $config->setData($data);
+    $config->save();
+    $changed = TRUE;
+  }
+  if ($changed) {
+    views_invalidate_cache();
+    state_set('menu_rebuild_needed', TRUE);
+  }
+}
+
+/**
+ * Page callback for system displays that replace a path with loaders.
+ *
+ * @param string $view_name
+ *   The view name.
+ * @param string $display_id
+ *   The display ID.
+ * @param string ...
+ *   Positions (as strings) of the path parts to pass to the view as
+ *   arguments. The raw path parts are passed, not the loaded objects.
+ *
+ * @see views_plugin_display_system::execute_hook_menu()
+ */
+function admin_views_system_page($view_name, $display_id) {
+  $args = array($view_name, $display_id);
+  foreach (array_slice(func_get_args(), 2) as $pos) {
+    $args[] = arg((int) $pos);
+  }
+  return call_user_func_array('views_page', $args);
+}

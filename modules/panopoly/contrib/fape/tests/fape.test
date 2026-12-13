@@ -1,0 +1,158 @@
+<?php
+/**
+ * @file
+ * Tests for the Field API Pane Editor (FAPE) Backdrop port.
+ *
+ * D7 fape 7.x-1.2 shipped no tests; these cover what Panopoly relies on.
+ */
+
+class FapeFieldEditTestCase extends BackdropWebTestCase {
+  protected $node;
+  protected $editor;
+
+  function setUp() {
+    parent::setUp(array('fape', 'ctools', 'panels', 'contextual'));
+    $this->backdropCreateContentType(array('type' => 'page', 'name' => 'Basic page'));
+    $this->editor = $this->backdropCreateUser(array('access content', 'edit any page content', 'access contextual links'));
+    $this->node = $this->backdropCreateNode(array(
+      'type' => 'page',
+      'title' => 'Original title',
+      'body' => array(LANGUAGE_NONE => array(array('value' => 'Original body', 'format' => 'plain_text'))),
+      'uid' => 1,
+    ));
+  }
+
+  /**
+   * Field API field (body) is edited and saved.
+   */
+  function testEditBodyField() {
+    $this->backdropLogin($this->editor);
+    $nid = $this->node->nid;
+    $this->backdropGet("admin/field/edit/node/$nid/body");
+    $this->assertResponse(200);
+    $this->assertRaw('<em>Edit Basic page</em> Body', 'Title names the bundle and the field.');
+    $this->assertFieldByName('body[und][0][value]', 'Original body');
+    $this->backdropPost(NULL, array('body[und][0][value]' => 'Changed body'), t('Save'));
+    $node = node_load($nid, NULL, TRUE);
+    $this->assertEqual($node->body[LANGUAGE_NONE][0]['value'], 'Changed body', 'Body saved.');
+    $this->assertEqual($node->title, 'Original title', 'Title untouched.');
+  }
+
+  /**
+   * Node title, author and created pseudo-fields.
+   */
+  function testEditNodeProperties() {
+    $this->backdropLogin($this->editor);
+    $nid = $this->node->nid;
+
+    $this->backdropGet("admin/field/edit/node/$nid/title");
+    $this->assertRaw('<em>Edit Basic page</em> Title', 'Page title names the property.');
+    $this->backdropPost("admin/field/edit/node/$nid/title", array('title' => 'New title'), t('Save'));
+    $node = node_load($nid, NULL, TRUE);
+    $this->assertEqual($node->title, 'New title', 'Title saved.');
+
+    $this->backdropPost("admin/field/edit/node/$nid/author", array('name' => $this->editor->name), t('Save'));
+    $node = node_load($nid, NULL, TRUE);
+    $this->assertEqual($node->uid, $this->editor->uid, 'Author saved.');
+
+    $this->backdropPost("admin/field/edit/node/$nid/author", array('name' => 'no-such-user-xyz'), t('Save'));
+    $this->assertText('The username no-such-user-xyz does not exist.');
+
+    $this->backdropPost("admin/field/edit/node/$nid/created", array('date' => '2014-04-30 12:00:00 +0000'), t('Save'));
+    $node = node_load($nid, NULL, TRUE);
+    $this->assertEqual($node->created, strtotime('2014-04-30 12:00:00 +0000'), 'Created date saved.');
+
+    $this->backdropPost("admin/field/edit/node/$nid/created", array('date' => 'not a date'), t('Save'));
+    $this->assertText('You have to specify a valid date.');
+  }
+
+  /**
+   * Cancel does not save; access and not-found checks.
+   */
+  function testCancelAndAccess() {
+    $nid = $this->node->nid;
+
+    // Anonymous users can't edit.
+    $this->backdropGet("admin/field/edit/node/$nid/body");
+    $this->assertResponse(403);
+
+    $this->backdropLogin($this->editor);
+    $this->backdropPost("admin/field/edit/node/$nid/body", array('body[und][0][value]' => 'Should not save'), t('Cancel'));
+    $node = node_load($nid, NULL, TRUE);
+    $this->assertEqual($node->body[LANGUAGE_NONE][0]['value'], 'Original body', 'Cancel did not save.');
+
+    $this->backdropGet("admin/field/edit/node/99999/body");
+    $this->assertResponse(404);
+    $this->backdropGet("admin/field/edit/node/$nid/no_such_field");
+    $this->assertResponse(404);
+    $this->backdropGet("admin/field/edit/no_such_type/$nid/body");
+    $this->assertResponse(404);
+  }
+
+  /**
+   * Revision options follow the node type's revision settings.
+   */
+  function testRevisions() {
+    $type = node_type_get_type('page');
+    $type->settings['revision_enabled'] = TRUE;
+    $type->settings['revision_default'] = TRUE;
+    node_type_save($type);
+    node_type_cache_reset();
+
+    $admin = $this->backdropCreateUser(array('access content', 'edit any page content', 'administer nodes'));
+    $this->backdropLogin($admin);
+    $nid = $this->node->nid;
+    $vid = $this->node->vid;
+    $this->backdropGet("admin/field/edit/node/$nid/body");
+    $this->assertFieldChecked('edit-revision', 'New revision checked by default.');
+    $this->backdropPost(NULL, array('body[und][0][value]' => 'Revised body', 'log' => 'FAPE log'), t('Save'));
+    $node = node_load($nid, NULL, TRUE);
+    $this->assertNotEqual($node->vid, $vid, 'A new revision was created.');
+    $this->assertEqual($node->log, 'FAPE log', 'Revision log saved.');
+
+    // Editors without "administer nodes" get no checkbox but still a revision.
+    $this->backdropLogin($this->editor);
+    $this->backdropGet("admin/field/edit/node/$nid/body");
+    $this->assertNoFieldById('edit-revision');
+    $this->backdropPost(NULL, array('body[und][0][value]' => 'Editor body'), t('Save'));
+    $node2 = node_load($nid, NULL, TRUE);
+    $this->assertNotEqual($node2->vid, $node->vid, 'Editor save also made a revision.');
+  }
+
+  /**
+   * hook_panels_pane_content_alter() adds the "Edit field" admin link.
+   */
+  function testPanelsPaneLink() {
+    ctools_include('context');
+    ctools_include('content');
+    $context = ctools_context_create('entity:node', $this->node);
+    $contexts = array('panelizer' => $context);
+
+    $pane = new stdClass();
+    $pane->type = 'entity_field';
+    $pane->subtype = 'node:body';
+    $pane->configuration = array('context' => 'panelizer');
+    $content = new stdClass();
+    $content->content = 'x';
+
+    // Anonymous: no link. (setUp() leaves the test runner logged in as uid 1.)
+    $GLOBALS['user'] = backdrop_anonymous_user();
+    backdrop_static_reset('node_access');
+    fape_panels_pane_content_alter($content, $pane, array(), $contexts);
+    $this->assertTrue(empty($content->admin_links), 'No link without access.');
+
+    // Editor: link to the field edit page.
+    $GLOBALS['user'] = $this->editor;
+    backdrop_static_reset('node_access');
+    fape_panels_pane_content_alter($content, $pane, array(), $contexts);
+    $this->assertEqual($content->admin_links[0]['href'], 'admin/field/edit/node/' . $this->node->nid . '/body', 'Field link added.');
+
+    $pane->type = 'node_title';
+    $pane->subtype = 'node_title';
+    $content2 = new stdClass();
+    $content2->content = 'x';
+    fape_panels_pane_content_alter($content2, $pane, array(), $contexts);
+    $this->assertEqual($content2->admin_links[0]['href'], 'admin/field/edit/node/' . $this->node->nid . '/title', 'Title link added.');
+    $GLOBALS['user'] = backdrop_anonymous_user();
+  }
+}

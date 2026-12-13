@@ -1,0 +1,26 @@
+{
+    "_config_name": "field.field.field_map_address",
+    "field_name": "field_map_address",
+    "type": "text",
+    "module": "text",
+    "entity_types": [],
+    "active": 1,
+    "locked": 0,
+    "cardinality": 1,
+    "translatable": 0,
+    "deleted": 0,
+    "settings": {
+        "max_length": 255
+    },
+    "indexes": {
+        "format": [
+            "format"
+        ]
+    },
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

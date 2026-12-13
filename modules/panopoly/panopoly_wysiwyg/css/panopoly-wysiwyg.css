@@ -1,0 +1,34 @@
+/**
+ * Panopoly WYSIWYG styling.
+ */
+
+/* CKEditor 5 indent classes (core has no styles for them). TinyMCE in
+   Panopoly 7.x indented in 30px steps. */
+.indent1 {
+  padding-left: 30px;
+}
+.indent2 {
+  padding-left: 60px;
+}
+.indent3 {
+  padding-left: 90px;
+}
+
+/* Compact "Editor" select under text fields (see
+   panopoly_wysiwyg_filter_process_format()). */
+#modalContent div.ctools-modal-content .format-toggle label,
+.format-toggle label {
+  float: left;
+  margin-right: 5px;
+  margin-top: 2px;
+  font-weight: 400;
+  display: block;
+  width: auto;
+}
+
+div.ctools-modal-content .format-toggle,
+.format-toggle {
+  float: right;
+  margin-top: 5px;
+  margin-bottom: 5px;
+}

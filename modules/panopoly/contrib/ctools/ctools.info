@@ -1,0 +1,5 @@
+name = Chaos tools
+description = A library of helpful tools by Merlin of Chaos.
+backdrop = 1.x
+type = module
+package = Chaos tool suite

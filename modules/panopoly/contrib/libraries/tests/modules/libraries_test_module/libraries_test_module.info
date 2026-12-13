@@ -1,0 +1,7 @@
+name = Libraries test module
+description = Tests library detection and loading.
+backdrop = 1.x
+type = module
+package = Testing
+dependencies[] = libraries
+hidden = TRUE

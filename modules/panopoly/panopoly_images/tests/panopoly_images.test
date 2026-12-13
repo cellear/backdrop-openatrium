@@ -1,0 +1,192 @@
+<?php
+/**
+ * @file
+ * Tests for Panopoly Images.
+ *
+ * image_crop.feature drives the crop tool from the Image widget in the Panels
+ * IPE (panopoly_widgets). These tests cover this module's part of it without
+ * JavaScript: the media upload form gets the Crop button, a submitted crop
+ * selection is saved and used by the Panopoly image styles.
+ */
+
+class PanopolyImagesTestCase extends BackdropWebTestCase {
+
+  /**
+   * Runs under the default 'standard' profile with panopoly_images and its
+   * dependencies.
+   *
+   * Not the panopoly profile: BackdropWebTestCase::setUp() enables a profile's
+   * dependencies without resolving theirs.
+   */
+  public function setUp() {
+    parent::setUp('panopoly_images');
+  }
+
+  /**
+   * Logs in a user with every permission.
+   */
+  protected function loginAdmin() {
+    $account = $this->backdropCreateUser(array_keys(module_invoke_all('permission')));
+    $this->backdropLogin($account);
+    return $account;
+  }
+
+  /**
+   * Uploads a PNG through the file wizard up to the fields step.
+   *
+   * Like image_crop.feature: upload, then pick the public scheme on the
+   * "Destination" step (the test site has private files configured).
+   */
+  protected function uploadToFieldsStep($path) {
+    $image = backdrop_realpath('core/modules/simpletest/files/image-test.png');
+    $field = $path == 'file/add' ? 'files[upload][]' : 'files[upload]';
+    $this->backdropPost($path, array($field => $image), t('Next'));
+    $this->assertText('Destination', "$path: the wizard asks for the destination.");
+    $this->backdropPost(NULL, array('scheme' => 'public'), t('Next'));
+  }
+
+  /**
+   * Returns the newest managed file.
+   */
+  protected function newestFile() {
+    $fid = db_query('SELECT MAX(fid) FROM {file_managed}')->fetchField();
+    entity_get_controller('file')->resetCache();
+    return file_load($fid);
+  }
+
+  /**
+   * The D7 exports are in place after install.
+   */
+  public function testInstall() {
+    $expected = array(
+      'panopoly_image_featured' => array('Featured', array('manualcrop_crop', 'image_scale', 'image_crop')),
+      'panopoly_image_full' => array('Full width (of the containing region - could upscale small images)', array('manualcrop_crop', 'image_scale')),
+      'panopoly_image_half' => array('Half width (of the containing region - could upscale small images)', array('manualcrop_reuse', 'image_scale')),
+      'panopoly_image_original' => array('Original size (after manual crop)', array('manualcrop_reuse')),
+      'panopoly_image_quarter' => array('Quarter width (of the containing region - could upscale small images)', array('manualcrop_reuse', 'image_scale')),
+      'panopoly_image_spotlight' => array('Spotlight widget', array('manualcrop_crop', 'image_scale_and_crop')),
+      'panopoly_image_square' => array('Square', array('manualcrop_crop', 'image_scale_and_crop')),
+      'panopoly_image_thumbnail' => array('Thumbnail', array('manualcrop_crop', 'image_scale')),
+      'panopoly_image_video' => array('Video widget', array('image_scale_and_crop')),
+    );
+    foreach ($expected as $name => $info) {
+      $style = image_style_load($name);
+      $this->assertEqual($style['label'], $info[0], "Image style $name has its D7 label.");
+      $effects = array();
+      foreach ($style['effects'] as $effect) {
+        $effects[] = $effect['name'];
+      }
+      $this->assertEqual($effects, $info[1], "Image style $name has its D7 effects in order.");
+    }
+
+    // Manual Crop styles: full is the one cropped by hand, the others reuse it.
+    $crop_styles = manualcrop_styles_with_crop();
+    $this->assertTrue(isset($crop_styles['panopoly_image_full']), 'panopoly_image_full has a Manual Crop effect.');
+    $this->assertEqual($crop_styles['panopoly_image_featured']['effect']['data']['reuse_crop_style'], 'panopoly_image_full');
+
+    // Media browser crop settings (D7 strongarm variable).
+    $settings = config_get('manualcrop.settings', 'manualcrop_file_entity_settings_image');
+    $this->assertEqual($settings['manualcrop_enable'], 1, 'Manual Crop is enabled for image files.');
+    $this->assertEqual($settings['manualcrop_styles_mode'], 'include');
+    $this->assertEqual($settings['manualcrop_styles_list'], array('panopoly_image_full' => 'panopoly_image_full'));
+
+    // File displays: Panopoly's image styles, the file link fallback is off.
+    $chains = array(
+      'default' => 'panopoly_image_original',
+      'preview' => 'panopoly_image_thumbnail',
+      'teaser' => 'panopoly_image_quarter',
+    );
+    foreach ($chains as $view_mode => $image_style) {
+      $display = file_display_load('image', $view_mode);
+      $this->assertEqual($display['formatter'], 'file_entity_chain', "Image $view_mode display is a file_entity chain.");
+      $list = $display['settings']['file_entity_chain']['displays'];
+      $this->assertTrue($list['file_field_image']['status'], "Image $view_mode display renders the image.");
+      $this->assertEqual($list['file_field_image']['settings']['image_style'], $image_style, "Image $view_mode display uses $image_style.");
+      $this->assertFalse($list['file_field_file_default']['status'], "Image $view_mode display has no file link fallback.");
+    }
+    $link = file_display_load('image', 'link');
+    $this->assertTrue($link['settings']['file_entity_chain']['displays']['file_field_file_default']['status'], 'Image link display shows a link to the file.');
+
+    $info = entity_get_info('file');
+    $this->assertTrue(isset($info['view modes']['link']), 'Files have a "Link" view mode.');
+
+    // The alt and title fields (D7 file_entity) make the wizard show its
+    // fields step, where the Crop button lives.
+    $this->assertTrue(field_info_instance('file', 'field_file_image_alt_text', 'image'), 'Image files have an alt text field.');
+    $this->assertTrue(field_info_instance('file', 'field_file_image_title_text', 'image'), 'Image files have a title text field.');
+  }
+
+  /**
+   * CSS and JS are on every page.
+   */
+  public function testAssets() {
+    // Aggregation is on in tests, so look at the ajaxPageState file lists.
+    $this->backdropGet('user/login');
+    $this->assertRaw('panopoly_images\\/panopoly-images.css', 'Panopoly Images CSS is added.');
+    $this->assertRaw('panopoly_images\\/panopoly-images.js', 'Panopoly Images JS is added.');
+    $this->assertRaw('imagesloaded.pkgd.min.js', 'imagesLoaded library is added.');
+  }
+
+  /**
+   * Crop an uploaded image, as image_crop.feature does in the media browser.
+   */
+  public function testCropUpload() {
+    $this->loginAdmin();
+
+    foreach (array('file/add', 'media/browser') as $path) {
+      $this->uploadToFieldsStep($path);
+      $this->assertText('Alt Text', "$path: the upload wizard shows the fields step.");
+      $this->assertFieldByXPath('//input[@type="submit" and @value="Crop"]', NULL, "$path: the Crop button is shown.");
+      $this->assertNoFieldByXPath('//input[@type="submit" and @value="Crop (cropped)"]', NULL, "$path: no crop yet.");
+    }
+
+    // Submit a crop selection ("Maximize selection" + "Save" in the browser
+    // fill this hidden field) and save the file.
+    $file = $this->newestFile();
+    $info = image_get_info($file->uri);
+    $field = 'manualcrop[file_' . $file->fid . '][manualcrop_selections][panopoly_image_full]';
+    $this->assertFieldByName($field, '', 'The crop selection field for panopoly_image_full exists.');
+    $half_width = (int) floor($info['width'] / 2);
+    $this->backdropPost(NULL, array($field => "0|0|$half_width|{$info['height']}"), t('Save'));
+
+    $selection = manualcrop_load_crop_selection($file->uri, 'panopoly_image_full');
+    $this->assertTrue($selection, 'The crop selection was saved.');
+    $this->assertEqual($selection->width, $half_width, 'The crop selection has the submitted width.');
+
+    // The derivatives use the crop: original and half reuse the full crop.
+    foreach (array('panopoly_image_original', 'panopoly_image_half') as $style_name) {
+      $derivative = image_style_path($style_name, $file->uri);
+      image_style_create_derivative(image_style_load($style_name), $file->uri, $derivative);
+      $derived = image_get_info($derivative);
+      $this->assertEqual($derived['width'], $half_width, "$style_name derivative is cropped to the selection width.");
+      $this->assertEqual($derived['height'], $info['height'], "$style_name derivative keeps the selection height.");
+    }
+
+    // The edit form carries the saved selection (manualcrop.js turns the
+    // button into "Crop (cropped)" from it).
+    $this->backdropGet('file/' . $file->fid . '/manage');
+    $this->assertFieldByXPath('//input[@type="submit" and @value="Crop"]', NULL, 'The edit form has the Crop button.');
+    $this->assertFieldByName($field, "0|0|$half_width|{$info['height']}", 'The edit form has the saved crop selection.');
+  }
+
+  /**
+   * Image markup: style classes and empty alt.
+   */
+  public function testImageMarkup() {
+    $html = theme('image_style', array(
+      'style_name' => 'panopoly_image_half',
+      'uri' => 'public://example.png',
+      'attributes' => array('class' => 'panopoly-image-full extra'),
+    ));
+    $this->assertTrue(strpos($html, 'panopoly-image-half') !== FALSE, 'The style class is added.');
+    $this->assertTrue(strpos($html, 'panopoly-image-full') === FALSE, 'Other image style classes are removed.');
+    $this->assertTrue(strpos($html, 'extra') !== FALSE, 'Other classes are kept.');
+    $this->assertTrue(strpos($html, 'alt=""') !== FALSE, 'Images without alt get an empty alt attribute.');
+
+    $form = array('image_style' => array('#options' => array('large' => 'Large', 'thumbnail' => 'Thumbnail', 'panopoly_image_full' => 'Full')));
+    $form_state = array();
+    panopoly_images_form_alter($form, $form_state, 'ctools_entity_field_content_type_formatter_styles');
+    $this->assertEqual(array_keys($form['image_style']['#options']), array('panopoly_image_full'), 'Core image styles are hidden from the Panels field style select.');
+  }
+
+}

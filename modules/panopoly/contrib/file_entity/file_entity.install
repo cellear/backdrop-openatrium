@@ -1,0 +1,94 @@
+<?php
+/**
+ * @file
+ * Install and uninstall functions for file_entity.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function file_entity_install() {
+  _file_entity_create_alt_title_fields();
+}
+
+/**
+ * Creates the D7 alt and title text fields on the image file type.
+ *
+ * D7 file_entity created field_file_image_alt_text and
+ * field_file_image_title_text on install; media reads alt/title from them
+ * ([file:field_file_image_alt_text] tokens) and, because the image type then
+ * has fields, the upload wizard shows its "Configure file fields" step (where
+ * Manual Crop adds its Crop button). Backdrop core creates neither.
+ */
+function _file_entity_create_alt_title_fields() {
+  $fields = array(
+    'field_file_image_alt_text' => array(
+      'label' => 'Alt Text',
+      'description' => 'Alternative text is used by screen readers, search engines, and when the image cannot be loaded. By adding alt text you improve accessibility and search engine optimization.',
+      'weight' => -4,
+      'display_weight' => 0,
+    ),
+    'field_file_image_title_text' => array(
+      'label' => 'Title Text',
+      'description' => 'Title text is used in the tool tip when a user hovers their mouse over the image. Adding title text makes it easier to understand the context of an image and improves usability.',
+      'weight' => -3,
+      'display_weight' => 1,
+    ),
+  );
+  foreach ($fields as $field_name => $info) {
+    if (!field_info_field($field_name)) {
+      field_create_field(array(
+        'field_name' => $field_name,
+        'type' => 'text',
+        'module' => 'text',
+        'cardinality' => 1,
+        'translatable' => FALSE,
+        'settings' => array('max_length' => 255),
+      ));
+    }
+    if (!field_info_instance('file', $field_name, 'image')) {
+      $hidden = array('label' => 'above', 'settings' => array(), 'type' => 'hidden', 'weight' => $info['display_weight']);
+      field_create_instance(array(
+        'field_name' => $field_name,
+        'entity_type' => 'file',
+        'bundle' => 'image',
+        'label' => $info['label'],
+        'description' => $info['description'],
+        'required' => 0,
+        'default_value' => NULL,
+        'settings' => array('text_processing' => 0, 'user_register_form' => FALSE),
+        'widget' => array(
+          'active' => 1,
+          'module' => 'text',
+          'settings' => array('size' => 60),
+          'type' => 'text_textfield',
+          'weight' => $info['weight'],
+        ),
+        'display' => array(
+          'default' => $hidden,
+          'full' => array('weight' => 0) + $hidden,
+          'preview' => array('weight' => 0) + $hidden,
+          'teaser' => array('weight' => 0) + $hidden,
+        ),
+      ));
+    }
+  }
+}
+
+/**
+ * Add the D7 alt and title text fields to the image file type.
+ */
+function file_entity_update_1000() {
+  _file_entity_create_alt_title_fields();
+}
+
+/**
+ * Implements hook_uninstall().
+ *
+ * Imported file display chains stay in core's file_display.* config: core's
+ * own "Manage file display" form can change them. Without this module a
+ * chain shows as a link to the file.
+ */
+function file_entity_uninstall() {
+  state_del('file_entity_imported_displays');
+}

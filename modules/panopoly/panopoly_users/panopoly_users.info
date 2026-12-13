@@ -1,0 +1,21 @@
+name = Panopoly Users
+description = Maintains user accounts and user workflows.
+backdrop = 1.x
+type = module
+package = Panopoly
+version = 1.x-1.0.0-dev
+configure = admin/config/people/panopoly-users
+
+; Drupal 7 dependencies kept (core in Backdrop, or ported under
+; modules/contrib/). Dropped: features, strongarm, defaultconfig (replaced by
+; config/ and hook_install()). field_group is a core module since Backdrop
+; 1.35.0.
+dependencies[] = ctools
+dependencies[] = field_group
+dependencies[] = image
+dependencies[] = page_manager
+dependencies[] = panelizer
+dependencies[] = pm_existing_pages
+dependencies[] = radix_layouts
+dependencies[] = text
+dependencies[] = user_picture_field

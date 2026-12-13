@@ -1,0 +1,96 @@
+[CtoolsContextIDTestCase]
+name = Context IDs
+description = Verify that Context IDs work properly.
+group = ctools
+file = tests/context.test
+dependencies[] = ctools
+
+[CtoolsContextKeywordsSubstitutionTestCase]
+name = Keywords substitution
+description = Verify that keywords are properly replaced with data.
+group = ctools
+file = tests/context.test
+dependencies[] = ctools
+
+[CtoolsContextUnitTestCase]
+name = Context unit tests
+description = Verifies that context classes behave correctly
+group = ctools
+file = tests/context.test
+dependencies[] = ctools
+
+[CtoolsCssTestCase]
+name = CSS Tools tests
+description = Confirm the custom CSS handling works.
+group = ctools
+file = tests/css.test
+dependencies[] = ctools
+
+[CtoolsCSSObjectCache]
+name = CSS cache
+description = Tests the custom CSS cache handler.
+group = ctools
+file = tests/css_cache.test
+dependencies[] = ctools
+
+[CtoolsPluginsGetInfoTestCase]
+name = Get plugin info
+description = Verify that plugin type definitions can properly set and overide values.
+group = ctools
+file = tests/ctools.plugins.test
+dependencies[] = ctools
+
+[CtoolsModuleTestCase]
+name = Ctools module functions tests
+description = Check functions in the ctools.module not otherwise tested.
+group = ctools
+file = tests/ctools.test
+dependencies[] = ctools
+
+[CtoolsExportCrudTestCase]
+name = Export CRUD
+description = Test the CRUD functionality for the ctools export system.
+group = ctools
+file = tests/ctools_export_test/ctools_export.test
+
+[CtoolsMathExpressionTestCase]
+name = Math expressions
+description = Test the math expression library of ctools.
+group = ctools
+file = tests/math_expression.test
+dependencies[] = ctools
+
+[CtoolsMathExpressionStackTestCase]
+name = Math expressions stack
+description = Test the stack class of the math expression library.
+group = ctools
+file = tests/math_expression_stack.test
+dependencies[] = ctools
+
+[CtoolsObjectCache]
+name = Object cache storage (UI tests)
+description = Verify that objects are written, readable and lockable.
+group = ctools
+file = tests/object_cache.test
+dependencies[] = ctools
+
+[CtoolsUnitObjectCachePlugins]
+name = Object cache storage (unit tests)
+description = Verify that objects are written, readable and lockable.
+group = ctools
+file = tests/object_cache_unit.test
+dependencies[] = ctools
+
+[CtoolsPageTokens]
+name = Page token processing
+description = Verify that page tokens can be set and read.
+group = ctools
+file = tests/page_tokens.test
+dependencies[] = ctools
+
+[CtoolsRoleAccessTestCase]
+name = Role access plugin
+description = Verify the User: role access plugin with custom roles.
+group = ctools
+file = tests/role_access.test
+dependencies[] = ctools

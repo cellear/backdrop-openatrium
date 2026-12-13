@@ -1,0 +1,63 @@
+; Revisioning and Workbench Moderation tests are @todo stubs that need
+; modules with no Backdrop port; they are not registered. (The revisioning
+; test was also never registered in D7: its filename is misspelled.)
+
+[PanelizerAdminTest]
+name = Panelizer administration
+description = Test panelizer administration page functionality.
+group = Panelizer
+file = panelizer.admin_settings.test
+
+[PanelizerExportablesTest]
+name = Panelizer exportables
+description = Test how exported configurations work.
+group = Panelizer
+file = panelizer.exportables.test
+
+[PanelizerNodeTest]
+name = Panelizer node workflow (excluding IPE)
+description = Test entity bundle configuration settings, excluding IPE.
+group = Panelizer
+file = panelizer.node.test
+
+[PanelizerNodeContentTranslationTest]
+name = Panelizer node translations
+description = Test node translations using Content Translation.
+group = Panelizer
+file = panelizer.node_content_translation.test
+
+[PanelizerNodeRevisionTest]
+name = Panelizer node revisions (excluding IPE)
+description = Test panelizer customization in node revisions, excluding IPE.
+group = Panelizer
+file = panelizer.node_revisions.test
+
+[PanelizerTermTest]
+name = Panelizer term workflow (excluding IPE)
+description = Test the typical workflow of working with terms, excluding IPE.
+group = Panelizer
+file = panelizer.term.test
+
+[PanelizerUserTest]
+name = Panelizer user workflow (excluding IPE)
+description = Test the typical workflow of working with users, excluding IPE.
+group = Panelizer
+file = panelizer.user.test
+
+[PanelizerWithPanelsIPE]
+name = Panelizer IPE
+description = Tests for IPE.
+group = Panelizer
+file = panelizer.with_panels_ipe.test
+
+[PanelizerWithPathautoTest]
+name = Panelizer w Pathauto
+description = Test Pathauto integration.
+group = Panelizer
+file = panelizer.with_pathauto.test
+
+[PanelizerWithViewsTest]
+name = Panelizer w Views
+description = Test Views integration.
+group = Panelizer
+file = panelizer.with_views.test

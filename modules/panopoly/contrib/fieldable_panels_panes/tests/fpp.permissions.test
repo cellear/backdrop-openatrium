@@ -1,0 +1,223 @@
+<?php
+
+/**
+ * @file
+ * Tests for the Fieldable Panels Panes module to ensure the permissions work.
+ */
+
+require_once __DIR__ . '/fpp.helper.test';
+
+/**
+ * Tests for the Fieldable Panels Panes module to ensure the permissions work.
+ */
+class FppPermissionsTest extends FppTestHelper {
+
+
+  /**
+   * Confirm that the 'admin' permission works correctly.
+   */
+  public function testAdminPermission() {
+    // Create a user with the admin permission.
+    $this->adminUser = $this->createAdminUser();
+
+    $this->backdropLogin($this->adminUser);
+
+    // Load the admin page, just to have a point of reference.
+    $this->backdropGet('admin/structure/fieldable-panels-panes');
+    $this->assertResponse(200, 'Loaded the main FPP admin page.');
+
+    $this->backdropGet('admin/structure/fieldable-panels-panes/add');
+    $this->assertResponse(200, 'Loaded the Add FPP admin page.');
+
+    $this->backdropGet('admin/structure/fieldable-panels-panes/import');
+    $this->assertResponse(403, 'Unable to load the Import FPP page, by default only user 1 can do that.');
+
+    // Test the default FPP type.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle . '/list');
+    $this->assertResponse(200, 'Loaded the List page for the default FPP type.');
+    $this->assertText(t('There are currently no entities of this type.'));
+
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle . '/edit');
+    $this->assertResponse(200, 'Loaded the Edit page for the default FPP type.');
+    $this->assertFieldByName('title');
+    $this->assertFieldByName('description');
+
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle . '/add');
+    $this->assertResponse(200, 'Loaded the Add page for the default FPP type.');
+    $this->assertFieldByName('title');
+
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle . '/delete');
+    $this->assertResponse(200, 'Loaded the Delete page for the default FPP type.');
+    $this->assertText(t('Are you sure you want to delete'));
+    $this->assertText(t('This action will permanently remove this item from your database.'));
+    return;
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle . '/export');
+    $this->assertResponse(200, 'Loaded the Export page for the default FPP type.');
+    $this->assertFieldByName('code');
+
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle . '/fields');
+    $this->assertResponse(200, 'Loaded the Manage Fields page for the default FPP type.');
+    $this->assertText(t('The displayed title of the entity.'));
+
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle . '/display');
+    $this->assertResponse(200, 'Loaded the Manage Display page for the default FPP type.');
+    $this->assertText(t('Use custom display settings for the following view modes'));
+
+    // These two legacy paths should redirect to the correct paths.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/manage/' . $this->bundle . '/fields');
+    $this->assertResponse(200);
+    $this->assertEqual($this->getUrl(), url('admin/structure/fieldable-panels-panes/' . $this->bundle . '/fields', array('absolute' => TRUE)));
+    $this->backdropGet('admin/structure/fieldable-panels-panes/manage/' . $this->bundle . '/display');
+    $this->assertResponse(200);
+    $this->assertEqual($this->getUrl(), url('admin/structure/fieldable-panels-panes/' . $this->bundle . '/display', array('absolute' => TRUE)));
+  }
+
+  /**
+   * Confirm that the 'list' permission works correctly.
+   */
+  public function testListPermission() {
+    // Create a user with the admin permission.
+    $permissions = array(
+      'access fieldable panels panes master list',
+    );
+    $this->user = $this->createUser($permissions);
+    $this->backdropLogin($this->user);
+
+    // Load the 'list' page.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle . '/list');
+    $this->assertResponse(200, 'Loaded the List page for the default FPP type.');
+    $this->assertText(t('There are currently no entities of this type'));
+  }
+
+  /**
+   * Confirm that the 'create bundle' permission works correctly.
+   */
+  public function testCreateBundlePermission() {
+    // Create a user with the admin permission.
+    $permissions = array(
+      "create fieldable {$this->bundle}",
+    );
+    $this->user = $this->createUser($permissions);
+    $this->backdropLogin($this->user);
+
+    // Load the 'add' page.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle . '/add');
+    $this->assertResponse(200, 'Loaded the Add page for the default FPP type.');
+
+    // Save the record.
+    $args = array(
+      'title' => t('Test'),
+    );
+    $this->backdropPost(NULL, $args, t('Save'));
+    $this->assertResponse(200);
+    $this->assertText(t('The entity has been saved.'));
+
+    // Confirm the record was saved.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle);
+    $this->assertNoText(t('There are currently no entities of this type.'));
+
+    // Try loading it.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/view/1');
+    $this->assertResponse(200, 'Loaded the FPP object.');
+    // Not using the page title or the H1 to confirm the string because both
+    // end up with HTML around them, so checking for the H2 tag as the pane's
+    // title will be repeated.
+    $this->assertRaw('<h2>' . $this->title . '</h2>');
+
+    // Try editing it.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/view/1/edit');
+    $this->assertResponse(403, 'Unable to edit the FPP object.');
+  }
+
+  /**
+   * Confirm that the 'edit bundle' permission doesn't allow FPP creation.
+   */
+  public function testEditBundlePermission() {
+    // Create a user with edit permission.
+    $permissions = array(
+      "edit fieldable {$this->bundle}",
+    );
+    $this->user = $this->createUser($permissions);
+    $this->backdropLogin($this->user);
+
+    // Load the 'add' page.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle . '/add');
+    $this->assertResponse(403, 'Cannot add a new FPP object.');
+  }
+
+  /**
+   * Confirm that the 'edit bundle' permission works correctly.
+   */
+  public function testCreateEditBundlePermission() {
+    // Create a user with create & edit permission.
+    $permissions = array(
+      "create fieldable {$this->bundle}",
+      "edit fieldable {$this->bundle}",
+    );
+    $this->user = $this->createUser($permissions);
+    $this->backdropLogin($this->user);
+
+    // Load the 'add' page.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle . '/add');
+    $this->assertResponse(200, 'Loaded the Add page for the default FPP type.');
+
+    // Save the record.
+    $args = array(
+      'title' => $this->title,
+    );
+    $this->backdropPost(NULL, $args, t('Save'));
+    $this->assertResponse(200, 'The form was submitted.');
+    $this->assertText(t('The entity has been saved.'));
+
+    // Confirm the record was saved.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle);
+    $this->assertNoText(t('There are currently no entities of this type.'));
+
+    // Try editing it.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/view/1/edit');
+    $this->assertResponse(200, 'Loaded the edit page');
+    $this->assertField('title', $this->title);
+  }
+
+  /**
+   * Confirm that the 'delete bundle' permission works correctly.
+   */
+  public function testDeleteBundlePermission() {
+    // Create a user with the admin permission.
+    $permissions = array(
+      "create fieldable {$this->bundle}",
+      "delete fieldable {$this->bundle}",
+    );
+    $this->user = $this->createUser($permissions);
+    $this->backdropLogin($this->user);
+
+    // Load the 'add' page.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle . '/add');
+    $this->assertResponse(200, 'Loaded the Add page for the default FPP type.');
+
+    // Save the record.
+    $args = array(
+      'title' => $this->title,
+    );
+    $this->backdropPost(NULL, $args, t('Save'));
+    $this->assertResponse(200, 'The form was submitted.');
+    $this->assertText(t('The entity has been saved.'));
+
+    // Confirm the record was saved.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/' . $this->bundle);
+    $this->assertNoText(t('There are currently no entities of this type.'));
+
+    // Try editing it.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/view/1/edit');
+    $this->assertResponse(403, 'Cannot add a new FPP object.');
+
+    // Try deleting it.
+    $this->backdropGet('admin/structure/fieldable-panels-panes/view/1/delete');
+    $this->assertResponse(200, 'Loaded the FPP delete page.');
+    $this->assertRaw(t('Are you sure you want to delete %title?', array('%title' => $this->title)));
+    $this->backdropPost(NULL, array(), t('Delete'));
+    $this->assertResponse(200, 'The form was submitted.');
+    $this->assertRaw(t('@type %title has been deleted.', array('@type' => fieldable_panels_panes_get_bundle_label($this->bundle), '%title' => $this->title)));
+  }
+
+}

@@ -1,0 +1,9 @@
+{
+    "_config_name": "tablefield.settings",
+    "csv_separator": ",",
+    "detect_encodings": [
+        "UTF-8",
+        "ISO-8859-1",
+        "WINDOWS-1251"
+    ]
+}

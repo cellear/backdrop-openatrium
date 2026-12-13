@@ -1,0 +1,13 @@
+name = Paragraphs
+description = Paragraphs module to control your content flow.
+backdrop = 1.x
+type = module
+package = Paragraphs
+configure = admin/structure/paragraphs
+
+stylesheets[all][] = css/paragraphs.css
+dependencies[] = entity
+dependencies[] = entity_plus (>=1.0.5)
+dependencies[] = system (>=1.33.0)
+
+php = 7.1
