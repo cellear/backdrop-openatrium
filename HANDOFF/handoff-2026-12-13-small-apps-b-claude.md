@@ -48,6 +48,13 @@ Regression results: see the PR description.
   config + `views.view.trash_flag_bin`): paths are now `archive` and
   `node/%/archive`.
 
+## Follow-up PR
+
+oa_comment's handoff asked oa_related to call
+`oa_comment_sync_related_instances()`: done on install and on the settings
+submit; OaRelatedTestCase checks discussion posts and their comments get the
+field (111/0). OaCommentWebTestCase 280/0, oa_discussionWeb 83/0 unchanged.
+
 ## Gaps
 
 See each PORTING.md. Main ones: oa_related's custom paragraph *form*

@@ -82,6 +82,14 @@ class OaRelatedTestCase extends oa_coreBaseWebTest {
     $this->assertTrue(field_info_instance('node', 'field_oa_related', 'oa_space'), 'Spaces have the Related Content field.');
     $this->assertTrue(field_info_instance('node', 'field_oa_related', 'oa_section'), 'Sections have the Related Content field.');
     $this->assertFalse(field_info_instance('node', 'field_oa_related', 'panopoly_page'), 'Other content types do not.');
+    // oa_discussion lists its type, and oa_comment adds the field to the
+    // comments of types with open comments (both enabled before oa_related).
+    if (node_type_get_type('oa_discussion_post')) {
+      $this->assertTrue(field_info_instance('node', 'field_oa_related', 'oa_discussion_post'), 'Discussion posts have the Related Content field.');
+      if (module_exists('oa_comment')) {
+        $this->assertTrue(field_info_instance('comment', 'field_oa_related', 'comment_node_oa_discussion_post'), 'Discussion post comments have the Related Content field.');
+      }
+    }
     $instance = field_info_instance('node', 'field_oa_related', 'oa_space');
     $this->assertEqual($instance['widget']['type'], 'paragraphs_embed');
     $this->assertEqual($instance['display']['default']['type'], 'paragraphs_view');
