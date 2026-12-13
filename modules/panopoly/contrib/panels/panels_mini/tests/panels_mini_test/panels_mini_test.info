@@ -1,0 +1,7 @@
+name = Mini panels test
+description = Provides a default mini panel for PanelsMiniWebTestCase.
+package = Testing
+backdrop = 1.x
+type = module
+hidden = TRUE
+dependencies[] = panels_mini
