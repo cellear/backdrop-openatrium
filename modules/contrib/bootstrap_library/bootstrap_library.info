@@ -1,0 +1,12 @@
+name = Bootstrap Library
+description = Loads the Bootstrap 3 library (bundled, or from a libraries/bootstrap directory) on selected pages and themes.
+type = module
+backdrop = 1.x
+package = Theme helpers
+dependencies[] = libraries
+configure = admin/config/development/bootstrap_library
+
+; Ported from Drupal 7 bootstrap_library 7.x-1.0+2-dev (the copy shipped in
+; Open Atrium 7.x-2.652, whose .info also carries 7.x-1.4 packaging lines),
+; with Bootstrap 3.4.1 bundled. See PORTING.md.
+version = 1.x-1.4.0

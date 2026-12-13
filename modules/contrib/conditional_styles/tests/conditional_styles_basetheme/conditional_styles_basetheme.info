@@ -1,0 +1,7 @@
+name = Conditional stylesheets test base theme
+description = Test theme which acts as a base theme for other test subthemes.
+type = theme
+backdrop = 1.x
+hidden = TRUE
+
+stylesheets-conditional[gte IE 1]['all'][] = base-style.css

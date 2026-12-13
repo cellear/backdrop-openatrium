@@ -1,0 +1,7 @@
+name = OG session context test
+description = Helper module for og_session_context tests.
+package = Testing
+backdrop = 1.x
+type = module
+hidden = TRUE
+dependencies[] = og_session_context
