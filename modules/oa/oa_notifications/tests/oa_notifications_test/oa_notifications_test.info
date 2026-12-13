@@ -1,0 +1,9 @@
+name = Open Atrium Notifications test
+description = Test helper: a commentable space content type standing in for oa_discussion_post.
+package = Testing
+backdrop = 1.x
+type = module
+hidden = TRUE
+
+dependencies[] = oa_notifications
+dependencies[] = comment

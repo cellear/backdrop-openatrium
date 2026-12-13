@@ -69,7 +69,7 @@ class FeedsFileFetcherTestCase extends FeedsWebTestCase {
     // Verify batching through directories.
     // Copy directory of files.
     $dir = 'public://batchtest';
-    $this->copyDir($this->absolutePath() . '/tests/feeds/batch', $dir);
+    $this->copyDir($this->absolutePath() . '/tests/resources/batch', $dir);
 
     // Ingest directory of files. Set limit to 5 to force processor to batch,
     // too.
@@ -96,7 +96,7 @@ class FeedsFileFetcherTestCase extends FeedsWebTestCase {
     // Verify batching through directories.
     // Copy directory of files.
     $dir = 'private://batchtest';
-    $this->copyDir($this->absolutePath() . '/tests/feeds/batch', $dir);
+    $this->copyDir($this->absolutePath() . '/tests/resources/batch', $dir);
 
     // Ingest directory of files. Set limit to 5 to force processor to batch,
     // too.
@@ -118,7 +118,7 @@ class FeedsFileFetcherTestCase extends FeedsWebTestCase {
     ));
 
     // Import the file.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Created 2 nodes');
 
     // Assert that the file no longer exists.
@@ -155,7 +155,7 @@ class FeedsFileFetcherTestCase extends FeedsWebTestCase {
     variable_set('feeds_tests_feeds_after_save_sleep', 1);
 
     // Import a file with 9 nodes.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/nodes.csv', 'Schedule import');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/nodes.csv', 'Schedule import');
 
     // Assert that the file has been created.
     $this->assertTrue(file_exists('private://feeds/nodes.csv'), 'The imported file is created.');
