@@ -67,6 +67,30 @@ class oa_filesWeb extends oa_coreBaseWebTest {
   }
 
   /**
+   * Creates a Files section in the test space.
+   */
+  protected function createFilesSection($term = NULL) {
+    if (!$term) {
+      $terms = taxonomy_term_load_multiple_by_name('Files Section', 'section_type');
+      $term = reset($terms);
+    }
+    $section = $this->createNodeInOaSpace($this->space, array(
+      'type' => 'oa_section',
+      'title' => 'Library',
+      'uid' => 1,
+      'field_oa_section' => array(LANGUAGE_NONE => array(array('tid' => $term->tid))),
+    ));
+    // The section form's JavaScript picks the type's layout; do it here.
+    $section = node_load($section->nid, NULL, TRUE);
+    $handler = panelizer_entity_plugin_get_handler('node');
+    $panelizer = $handler->get_default_panelizer_object('oa_section.page_manager', 'node:oa_section:oa_section_files');
+    $panelizer->did = NULL;
+    $section->panelizer['page_manager'] = $panelizer;
+    node_save($section);
+    return $section;
+  }
+
+  /**
    * files.feature: a document page that is just one file opens the file.
    */
   public function testSingleFileDocumentOpensFile() {
@@ -76,8 +100,8 @@ class oa_filesWeb extends oa_coreBaseWebTest {
     $this->assertResponse(200);
     $this->assertRaw('Open Atrium acceptance test attachment.');
 
-    // oa_wiki's uri callback points at the file while oa_files is enabled.
-    $uri = entity_uri('node', node_load($this->document->nid, NULL, TRUE));
+    // oa_wiki's URI helper points at the file while oa_files is enabled.
+    $uri = oa_wiki_node_uri(node_load($this->document->nid, NULL, TRUE));
     $this->assertTrue(strpos($uri['path'], 'oa-test.txt') !== FALSE, 'The document URI is the file URL.');
 
     // "Show node instead of file" keeps the page.
@@ -134,19 +158,7 @@ class oa_filesWeb extends oa_coreBaseWebTest {
     $this->assertEqual($term->field_oa_section_layout[LANGUAGE_NONE][0]['value'], 'node:oa_section:oa_section_files');
     $this->assertTrue(command_buttons_machine_name_exists('add_file'), 'The Add File command button exists.');
 
-    $section = $this->createNodeInOaSpace($this->space, array(
-      'type' => 'oa_section',
-      'title' => 'Library',
-      'uid' => 1,
-      'field_oa_section' => array(LANGUAGE_NONE => array(array('tid' => $term->tid))),
-    ));
-    // The section form's JavaScript picks the type's layout; do it here.
-    $section = node_load($section->nid, NULL, TRUE);
-    $handler = panelizer_entity_plugin_get_handler('node');
-    $panelizer = $handler->get_default_panelizer_object('oa_section.page_manager', 'node:oa_section:oa_section_files');
-    $panelizer->did = NULL;
-    $section->panelizer['page_manager'] = $panelizer;
-    node_save($section);
+    $section = $this->createFilesSection($term);
 
     $node = node_load($this->document->nid, NULL, TRUE);
     $node->oa_section_ref[LANGUAGE_NONE][0]['target_id'] = $section->nid;
@@ -167,7 +179,8 @@ class oa_filesWeb extends oa_coreBaseWebTest {
     $this->assertTrue(strpos($item['downloadurl'], 'file/') !== FALSE && strpos($item['downloadurl'], '/download?token=') !== FALSE, 'The download link carries a token.');
 
     // The download link works for the member and not for the outsider.
-    $this->backdropGet($item['downloadurl']);
+    $parts = backdrop_parse_url(substr($item['downloadurl'], strlen(base_path())));
+    $this->backdropGet($parts['path'], array('query' => $parts['query']));
     $this->assertResponse(200);
     $this->assertRaw('Open Atrium acceptance test attachment.');
     $this->backdropLogin($this->outsider);
@@ -182,11 +195,7 @@ class oa_filesWeb extends oa_coreBaseWebTest {
     $this->backdropLogin($this->sharer);
     // A space page puts the token in the settings and sets the OG context
     // (session) the callback reads.
-    $section = $this->createNodeInOaSpace($this->space, array(
-      'type' => 'oa_section',
-      'title' => 'Library',
-      'uid' => 1,
-    ));
+    $section = $this->createFilesSection();
     $this->backdropGet('node/' . $section->nid);
     $settings = $this->backdropGetSettings();
     $token = isset($settings['oa_files']['node_token']['undefined']) ? $settings['oa_files']['node_token']['undefined'] : '';

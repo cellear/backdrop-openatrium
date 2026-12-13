@@ -720,7 +720,8 @@ function oa_files_add_file_links(&$files, $conf) {
       $files[$id]['filename'] = $file->filename;
       $files[$id]['date'] = format_date($file->timestamp, 'short');
 
-      $icon = file_icon_url($file);
+      // Backdrop: file_icon_url() takes a File entity.
+      $icon = file_icon_url(entity_create('file', array('filemime' => $file->filemime, 'uri' => $file->uri)));
       $files[$id]['icon'] = $icon;
       $files[$id]['mimetype'] = $file->filemime;
     }
