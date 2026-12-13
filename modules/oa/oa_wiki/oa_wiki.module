@@ -2,87 +2,129 @@
 /**
  * @file
  * Code for the OpenAtrium Wiki feature.
+ *
+ * Backdrop: the oa_wiki_page node type, its fields, field group and settings
+ * are config (config/) plus hook_install(); the Drupal 7 Features exports are
+ * kept in legacy/. See PORTING.md.
  */
-
-include_once 'oa_wiki.features.inc';
 
 /**
- * Implements hook_pre_features_rebuild().
- *
- * @see http://drupal.org/node/1549608
+ * Implements hook_config_info().
  */
-function oa_wiki_pre_features_rebuild($component) {
-  if ($component == 'user_permission') {
-    drupal_static_reset('panelizer_entity_plugin_get_handler');
+function oa_wiki_config_info() {
+  $prefixes['oa_wiki.settings'] = array(
+    'label' => t('Open Atrium Documents settings'),
+    'group' => t('Open Atrium'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Implements hook_ctools_plugin_api().
+ */
+function oa_wiki_ctools_plugin_api($module = NULL, $api = NULL) {
+  if ($module == "page_manager" && $api == "pages_default") {
+    return array("version" => "1");
+  }
+  if ($module == "panelizer" && $api == "panelizer") {
+    return array("version" => "1");
   }
 }
 
+/**
+ * Implements hook_og_variables_info().
+ *
+ * Backdrop port of D7 hook_variable_info() (legacy/oa_wiki.variable.inc).
+ * oa_variables already lets groups override oa_wiki_vocab.
+ */
+function oa_wiki_og_variables_info() {
+  $variable = array();
+  $options = array(0 => t('-None-')) + oa_wiki_get_vocab_options();
+  $variable['oa_wiki_vocab'] = array(
+    'type' => 'select',
+    'title' => t('Document Vocabulary'),
+    'options' => $options,
+    'default' => 0,
+    'description' => t("The vocabulary used for Document sections.  Leave empty for menu-based documents."),
+    'config' => 'oa_wiki.settings',
+    'key' => 'oa_wiki_vocab',
+    'group' => 'oa_taxonomy',
+  );
+  return $variable;
+}
+
+/**
+ * Helper function to determine which vocabularies are allowed on this content type
+ *
+ * Backdrop: vocabularies have no numeric ID, so the keys (and og_vocab's
+ * "vids") are vocabulary machine names.
+ */
+function oa_wiki_get_vocab_options($type = 'oa_wiki_page') {
+  $vids = array();
+  $vocab_names = array();
+
+  // first grab any taxonomy reference fields on the content type
+  $field_info = field_info_fields();
+  $fields = field_info_instances('node', $type);
+  foreach ($fields as $key => $field) {
+    $info = $field_info[$key];
+    if ($info['module'] == 'taxonomy') {
+      foreach ($info['settings']['allowed_values'] as $index => $item) {
+        $vocab_names[] = $item['vocabulary'];
+      }
+    }
+  }
+
+  // if using og_vocab, grab the valid vocab ids.
+  if (module_exists('og_vocab') && defined('OG_VOCAB_FIELD')) {
+    $vids = og_vocab_get_accessible_vocabs('node', $type, OG_VOCAB_FIELD);
+    $vids = !empty($vids) ? $vids : array();
+  }
+
+  $result = array();
+  foreach (taxonomy_get_vocabularies() as $vocab) {
+    if (in_array($vocab->machine_name, $vids) || in_array($vocab->machine_name, $vocab_names)) {
+      $result[$vocab->machine_name] = $vocab->name;
+    }
+  }
+  return $result;
+}
 
 /**
  * Implements hook_node_prepare().
  */
-function oa_wiki_node_prepare($node) {
+function oa_wiki_node_prepare(Node $node) {
   if (empty($node->nid) && $node->type == 'oa_wiki_page' && module_exists('og_menu_single') && (function_exists('oa_core_get_section_context') && ($section = oa_core_get_section_context())) && ($plid = og_menu_single_get_link_mlid('node', $section))) {
-    global $conf;
     // No good way to set default for parent.
     // @see menu_form_node_form_alter().
-    $conf['menu_parent_oa_wiki_page'] = OG_MENU_SINGLE_MENU_NAME . ':' . $plid;
+    // Drupal 7 overrode the menu_parent_oa_wiki_page variable in $conf;
+    // Backdrop reads the node type's menu_parent setting, so change the
+    // statically cached node type for this request.
+    if ($node_type = node_type_get_type('oa_wiki_page')) {
+      $node_type->settings['menu_parent'] = OG_MENU_SINGLE_MENU_NAME . ':' . $plid;
+    }
   }
 }
 
 /**
- * Implements hook_strongarm_alter().
+ * Implements hook_modules_enabled().
+ *
+ * Drupal 7 used hook_modules_installed() and hook_strongarm_alter() to add
+ * 'moderation' to node_options_oa_wiki_page when workbench_moderation is
+ * enabled. Backdrop has no workbench_moderation port; if one appears, turn
+ * on its setting for oa_wiki_page here.
  */
-function oa_wiki_strongarm_alter(&$items) {
-  // If workbench_moderation is enabled when oa_wiki is enabled, then we enable
-  // moderation for oa_wiki_pages.
-  if (module_exists('workbench_moderation')) {
-    $node_options_name = "node_options_oa_wiki_page";
-    if (isset($items[$node_options_name])) {
-      $items[$node_options_name]->value[] = 'moderation';
-      sort($items[$node_options_name]->value);
-    }
-  }
-
-  // Set up space-specific variables.
-  if (isset($data['variable_realm_list_og'])) {
-    // The assigned to settings.
-    if (!in_array('oa_wiki_vocab', $data['variable_realm_list_og']->value)) {
-      $data['variable_realm_list_og']->value[] = 'oa_wiki_vocab';
-    }
-  }
+function oa_wiki_modules_enabled($modules) {
 }
 
 /**
- * Implements hook_modules_implements_alter().
+ * Implements hook_module_implements_alter().
  */
 function oa_wiki_module_implements_alter(&$implementations, $hook) {
-  if ($hook == 'strongarm_alter') {
-    // Move oa_wiki's implementation to the first one any other modules can
-    // override our default easily if they don't want workbenech enabled.
-    $group = $implementations['oa_wiki'];
-    unset($implementations['oa_wiki']);
-    $implementations = array_merge(array('oa_wiki' => $group), $implementations);
-  }
-  elseif (($hook == 'form_alter') && (isset($implementations['oa_wiki']))) {
+  if (($hook == 'form_alter') && (isset($implementations['oa_wiki']))) {
     $group = $implementations['oa_wiki'];
     unset($implementations['oa_wiki']);
     $implementations['oa_wiki'] = $group;
-  }
-}
-
-/**
- * Implements hook_modules_installed().
- */
-function oa_wiki_modules_installed($modules) {
-  // If workbench_moderation gets enabled later, then we set the variable
-  // manually so the user doesn't have to worry about reverting the feature.
-  if (in_array('workbench_moderation', $modules)) {
-    $node_options_name = "node_options_oa_wiki_page";
-    $node_options = variable_get($node_options_name, array());
-    $node_options[] = 'moderation';
-    sort($node_options);
-    variable_set($node_options_name, $node_options);
   }
 }
 
@@ -127,7 +169,7 @@ function oa_wiki_redirect_to_view_submit($form, &$form_state) {
 
     // don't create a session for anonymous users unless session already started
     // needed to allow Varnish to cache anonymous pages
-    if (($user->uid != 0) || drupal_session_started()) {
+    if (($user->uid != 0) || backdrop_session_started()) {
       // Track the original redirect just in case we loose it on multiple calls to oa_wiki_init().
       $_SESSION['oa_wiki']['redirects'][$form_state['nid']] = $form_state['redirect'];
     }
@@ -145,7 +187,7 @@ function oa_wiki_init() {
     elseif ($node->status == 1) {
       if (($path = oa_wiki_node_uri($node)) && $path['path'] != $_GET['q']) {
         node_tag_new($node);
-        drupal_goto($path['path']);
+        backdrop_goto($path['path']);
       }
     }
   }
@@ -153,6 +195,10 @@ function oa_wiki_init() {
 
 /**
  * Implements hook_entity_info_alter().
+ *
+ * Backdrop's entity_uri() calls Node::uri() and ignores 'uri callback', so
+ * this only documents the intent (and feeds the [node:url] token fallback);
+ * the redirect in oa_wiki_init() does the work. See PORTING.md.
  */
 function oa_wiki_entity_info_alter(&$info) {
   if (!empty($info['node']['bundles']['oa_wiki_page']) && module_exists('oa_files')) {
@@ -172,7 +218,7 @@ function oa_wiki_node_uri($node) {
       return array('path' => $url);
     }
   }
-  return node_uri($node);
+  return $node->uri();
 }
 
 /**
