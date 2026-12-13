@@ -1,0 +1,15 @@
+name = Message
+description = "A general message logging utility."
+backdrop = 1.x
+type = module
+package = Message
+configure = admin/config/system/message
+
+dependencies[] = entity_plus
+dependencies[] = entity_compat
+dependencies[] = entity_ui
+dependencies[] = ctools
+
+; Ported from message 7.x-1.12 (as shipped in openatrium 7.x-2.652).
+version = 1.x-1.12
+project = message

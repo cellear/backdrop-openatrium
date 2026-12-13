@@ -1,0 +1,214 @@
+{
+    "_config_name": "views.view.message",
+    "name": "message",
+    "description": "Show all existing messages.",
+    "module": "message",
+    "tag": "Message",
+    "disabled": false,
+    "base_table": "message",
+    "human_name": "Message",
+    "core": "1",
+    "display": {
+        "default": {
+            "display_title": "Defaults",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": {
+                        "query_comment": false
+                    }
+                },
+                "access": {
+                    "type": "perm",
+                    "perm": "administer message types"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "full",
+                    "options": {
+                        "items_per_page": "30",
+                        "offset": "0",
+                        "id": "0",
+                        "expose": {
+                            "items_per_page_options_all": 0
+                        }
+                    }
+                },
+                "style_plugin": "table",
+                "style_options": {
+                    "columns": {
+                        "timestamp": "timestamp",
+                        "message_render": "message_render",
+                        "name": "name"
+                    },
+                    "default": "-1",
+                    "info": {
+                        "timestamp": {
+                            "sortable": 1,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": ""
+                        },
+                        "message_render": {
+                            "align": "",
+                            "separator": ""
+                        },
+                        "name": {
+                            "sortable": 1,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": ""
+                        }
+                    },
+                    "override": 1,
+                    "sticky": 1,
+                    "empty_table": 0
+                },
+                "empty": {
+                    "area": {
+                        "id": "area",
+                        "table": "views",
+                        "field": "area",
+                        "empty": false,
+                        "content": "No messages created yet.",
+                        "format": "filtered_html",
+                        "tokenize": 0
+                    }
+                },
+                "relationships": {
+                    "user": {
+                        "id": "user",
+                        "table": "message",
+                        "field": "user",
+                        "required": 0
+                    }
+                },
+                "fields": {
+                    "timestamp": {
+                        "id": "timestamp",
+                        "table": "message",
+                        "field": "timestamp",
+                        "alter": {
+                            "alter_text": 0,
+                            "make_link": 0,
+                            "absolute": 0,
+                            "external": 0,
+                            "replace_spaces": 0,
+                            "trim_whitespace": 0,
+                            "nl2br": 0,
+                            "word_boundary": 1,
+                            "ellipsis": 1,
+                            "strip_tags": 0,
+                            "trim": 0,
+                            "html": 0
+                        },
+                        "element_label_colon": 1,
+                        "element_default_classes": 1,
+                        "hide_empty": 0,
+                        "empty_zero": 0,
+                        "date_format": "short"
+                    },
+                    "message_render": {
+                        "id": "message_render",
+                        "table": "message",
+                        "field": "message_render",
+                        "label": "Text",
+                        "alter": {
+                            "alter_text": 0,
+                            "make_link": 0,
+                            "absolute": 0,
+                            "external": 0,
+                            "replace_spaces": 0,
+                            "trim_whitespace": 0,
+                            "nl2br": 0,
+                            "word_boundary": 1,
+                            "ellipsis": 1,
+                            "strip_tags": 0,
+                            "trim": 0,
+                            "html": 0
+                        },
+                        "element_label_colon": 0,
+                        "element_default_classes": 1,
+                        "hide_empty": 0,
+                        "empty_zero": 0,
+                        "hide_alter_empty": 0
+                    },
+                    "name": {
+                        "id": "name",
+                        "table": "users",
+                        "field": "name",
+                        "relationship": "user",
+                        "label": "User",
+                        "alter": {
+                            "alter_text": 0,
+                            "make_link": 0,
+                            "absolute": 0,
+                            "external": 0,
+                            "replace_spaces": 0,
+                            "trim_whitespace": 0,
+                            "nl2br": 0,
+                            "word_boundary": 1,
+                            "ellipsis": 1,
+                            "strip_tags": 0,
+                            "trim": 0,
+                            "html": 0
+                        },
+                        "element_label_colon": 1,
+                        "element_default_classes": 1,
+                        "hide_empty": 0,
+                        "empty_zero": 0,
+                        "link_to_user": 1,
+                        "overwrite_anonymous": 0
+                    }
+                },
+                "sorts": {
+                    "timestamp": {
+                        "id": "timestamp",
+                        "table": "message",
+                        "field": "timestamp",
+                        "order": "DESC"
+                    }
+                },
+                "filters": {
+                    "type": {
+                        "id": "type",
+                        "table": "message",
+                        "field": "type",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "type_op",
+                            "label": "Message type",
+                            "operator": "type_op",
+                            "identifier": "type",
+                            "reduce": 0
+                        }
+                    }
+                }
+            }
+        },
+        "page_1": {
+            "display_title": "Page",
+            "display_plugin": "page",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "path": "admin/content/message",
+                "menu": {
+                    "type": "tab",
+                    "title": "Messages",
+                    "description": "A list of all messages.",
+                    "weight": "0",
+                    "name": "management"
+                }
+            }
+        }
+    }
+}

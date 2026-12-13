@@ -1,0 +1,151 @@
+<?php
+
+/**
+ * @file
+ * Provides click-to-create functionality for FullCalendar.
+ */
+
+// The Backdrop FullCalendar port loads option plugins as plain hook
+// implementations (no CTools plugin API), so include ours with the module.
+// D7 registered the directory through hook_fullcalendar_api().
+module_load_include('inc', 'fullcalendar_create', 'includes/fullcalendar_create.fullcalendar');
+
+/**
+ * Implements hook_menu().
+ */
+function fullcalendar_create_menu() {
+  $items = array();
+  $items['fullcalendar_create/%ctools_js/add/%'] = array(
+    'title' => 'Add',
+    'page callback' => 'fullcalendar_create_add_page',
+    'page arguments' => array(1, 3),
+    'access callback' => 'fullcalendar_create_add_access',
+    'access arguments' => array(3),
+    'type' => MENU_CALLBACK,
+  );
+  return $items;
+}
+
+/**
+ * Access callback: the user may create nodes of the given type.
+ */
+function fullcalendar_create_add_access($type) {
+  return node_type_get_type($type) && node_access('create', $type);
+}
+
+/**
+ * Page callback: node add form for the given type, in a modal when $js.
+ *
+ * Backdrop port: D7 wrapped this in a drupal_get_form() form builder that
+ * printed the modal itself; here it is a plain page callback.
+ *
+ * @param bool $js
+ *   TRUE when requested by JavaScript (CTools "ajax" path segment).
+ * @param string $type
+ *   The node type machine name.
+ */
+function fullcalendar_create_add_page($js, $type) {
+  global $user;
+  $node = entity_create('node', array(
+    'uid' => $user->uid,
+    'name' => (isset($user->name) ? $user->name : ''),
+    'type' => $type,
+    'langcode' => LANGUAGE_NONE,
+  ));
+
+  $form_state = array(
+    'ajax' => $js,
+    'build_info' => array('args' => array($node)),
+  );
+  if (!empty($_POST['fullcalendar_create_date_field'])) {
+    $form_state['fullcalendar_create_date_field'] = (array) $_POST['fullcalendar_create_date_field'];
+  }
+  form_load_include($form_state, 'inc', 'node', 'node.pages');
+  ctools_include('modal');
+  $output = ctools_modal_form_wrapper($type . '_node_form', $form_state);
+  if (!$js) {
+    return $output;
+  }
+
+  $commands = $output;
+  if (!empty($form_state['executed'])) {
+    ctools_include('ajax');
+    $commands = array(
+      ctools_modal_command_dismiss(),
+      array(
+        'command' => 'fullcalendar_create_reload',
+      ),
+    );
+  }
+  print ajax_render($commands);
+  backdrop_exit();
+}
+
+/**
+ * Implements hook_module_implements_alter().
+ *
+ * Ensures that the dates are populated before other processing.
+ */
+function fullcalendar_create_module_implements_alter(&$implementations, $hook) {
+  if ($hook == 'date_combo_process_alter' && isset($implementations['fullcalendar_create'])) {
+    $implementations = array('fullcalendar_create' => $implementations['fullcalendar_create']) + $implementations;
+  }
+}
+
+/**
+ * Implements hook_date_combo_process_alter().
+ *
+ * Populates the date fields. FullCalendar passes dates as ISO8601 in UTC.
+ */
+function fullcalendar_create_date_combo_process_alter(&$element, &$form_state, $context) {
+  if (empty($form_state['fullcalendar_create_date_field']) || !in_array($element['#field_name'], $form_state['fullcalendar_create_date_field'])) {
+    return;
+  }
+
+  // Backdrop port: D7 used the UTC value as the form's (local) default, which
+  // shifted the date by the UTC offset. Convert to the element's timezone.
+  $timezone = !empty($element['#date_timezone']) ? $element['#date_timezone'] : date_default_timezone();
+
+  // Check for an end date first.
+  if (isset($_POST['fullcalendar_create_end_date'])) {
+    $end_date = _fullcalendar_create_local_date($_POST['fullcalendar_create_end_date'], $timezone);
+  }
+  // Check for a start date.
+  if (isset($_POST['fullcalendar_create_start_date'])) {
+    $start_date = _fullcalendar_create_local_date($_POST['fullcalendar_create_start_date'], $timezone);
+    if (!$start_date) {
+      return;
+    }
+    // If there was no end date, use the start date.
+    if (empty($end_date)) {
+      $end_date = $start_date;
+    }
+    // Set in all default value locations.
+    $element['#default_value']['value'] = $start_date;
+    $element['#default_value']['value2'] = $end_date;
+    $element['value']['#default_value'] = $start_date;
+    if (isset($element['value2'])) {
+      $element['value2']['#default_value'] = $end_date;
+    }
+  }
+}
+
+/**
+ * Converts an ISO 8601 UTC date string to a local DATETIME string.
+ *
+ * @return string|false
+ *   The date in DATE_FORMAT_DATETIME in $timezone, FALSE if invalid.
+ */
+function _fullcalendar_create_local_date($iso, $timezone) {
+  try {
+    $date = new BackdropDateTime(check_plain($iso), 'UTC');
+  }
+  catch (Exception $e) {
+    return FALSE;
+  }
+  if (!empty($date->errors)) {
+    return FALSE;
+  }
+  $date->setTimezone(timezone_open($timezone));
+  return $date->format(DATE_FORMAT_DATETIME);
+}
