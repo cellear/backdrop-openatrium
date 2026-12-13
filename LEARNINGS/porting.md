@@ -387,3 +387,10 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   Backdrop cache classes have no D7 `clear()`.
 - 2026-12-13: Backdrop's `user_save($account)` takes no `$edit` array; D7
   `user_save($account, array('status' => 0))` silently does nothing.
+- 2026-12-13 (oa_related): `og_get_group_audience_fields()` caches per
+  bundle in a static that nothing resets when an audience field is added.
+  A hook that asks OG about a new node type during `node_type_save()`
+  (before og_group_ref is attached) leaves "no audience fields" cached;
+  Entity Plus then builds property info without
+  `og_group_ref__og_membership` and saving such nodes throws "Unknown data
+  property". Reset that static after the check.

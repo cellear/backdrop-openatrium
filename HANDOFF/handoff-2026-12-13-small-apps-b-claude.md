@@ -25,6 +25,8 @@ Regression results: see the PR description.
 - `modules/contrib/paragraphs/paragraphs.install`: `hook_requirements()`
   fataled in the profile installer (db_query undefined in phase `install`);
   now skips that phase. Verified: without it the profile install fails.
+- oa_related resets OG's audience-field static after checking a node type
+  (it broke OaNotificationsWebTestCase; see LEARNINGS).
 - `oa_core.context.inc` and `og_session_context.module`: guard against
   `menu_get_item()` FALSE on 404 pages (PHP warnings).
 
@@ -59,4 +61,4 @@ modules/oa/{oa_favorites,oa_archive,oa_related,oa_markdown}/,
 modules/contrib/paragraphs/{paragraphs.install,PORTING.md},
 modules/contrib/og_session_context/{og_session_context.module,PORTING.md},
 modules/oa/oa_core/includes/oa_core.context.inc, openatrium.info,
-LEARNINGS/porting.md (7 bullets), this handoff.
+LEARNINGS/porting.md (8 bullets), this handoff.

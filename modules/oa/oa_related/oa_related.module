@@ -141,7 +141,14 @@ function _oa_related_enable_related($type, $value = TRUE) {
     return;
   }
   // If it isn't a group content type then exit
-  if (!og_is_group_content_type('node', $type)) {
+  $is_group_content = og_is_group_content_type('node', $type);
+  // og_get_group_audience_fields() caches per bundle and nothing resets it
+  // when an audience field is added later. node_type_save() runs this hook
+  // before modules add og_group_ref to a new type, so don't leave a stale
+  // "no audience fields" entry behind: Entity Plus would build property
+  // info without og_group_ref__og_membership and saving such nodes fails.
+  backdrop_static_reset('og_get_group_audience_fields');
+  if (!$is_group_content) {
     return;
   }
   if ($value) {
