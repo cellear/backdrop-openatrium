@@ -1,0 +1,15 @@
+{
+    "_config_name": "htmlmail.settings",
+    "debug": 0,
+    "theme": "",
+    "postfilter": "",
+    "html_with_plain": false,
+    "test": {
+        "to": "",
+        "subject": "test",
+        "body": {
+            "value": "test",
+            "format": ""
+        }
+    }
+}
