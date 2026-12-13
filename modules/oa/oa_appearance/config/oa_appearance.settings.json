@@ -1,0 +1,12 @@
+{
+    "_config_name": "oa_appearance.settings",
+    "oa_mainmenu": 1,
+    "oa_menu_banner": 1,
+    "oa_breadcrumb_menu": 0,
+    "oa_site_banner": "",
+    "oa_site_banner_position": 0,
+    "oa_banner_stretch": 0,
+    "oa_banner_default": 1,
+    "oa_banner_sitename": 1,
+    "oa_banner_siteslogan": 0
+}
