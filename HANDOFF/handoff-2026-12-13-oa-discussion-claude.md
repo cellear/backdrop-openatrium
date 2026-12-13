@@ -13,8 +13,8 @@ the openatrium profile (after oa_news). Notes: its PORTING.md.
 ## Fixes outside the module
 
 - oa_sections: entityreference query alter used protected
-  `$query->alterMetaData` (fatal on the discussion form, and on any form with
-  `oa_section_ref`).
+  `$query->alterMetaData` (fatal on the discussion form). Fixed the same way
+  in oa_notifications' PR 24; kept main's version when merging.
 - backdrop-panopoly PR 71: CTools comment form panes need a `Comment`
   entity. modules/panopoly re-synced to it.
 

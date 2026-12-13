@@ -52,9 +52,9 @@ this module is the unmodified D7 code. P3 task 1.
 
 ## Fixes outside this module
 
-- oa_sections `oa_sections_query_entityreference_alter()` read
-  `$query->alterMetaData`, protected on Backdrop: every form with an
-  `oa_section_ref` select fataled. Uses `getMetaData()` now.
+- oa_sections `oa_sections_query_entityreference_alter()` read the
+  protected `$query->alterMetaData` (the discussion form fataled); fixed on
+  main by oa_notifications (PR 24) the same way.
 - CTools `node_comment_form` / `node_comment_wrapper` panes (in
   backdrop-panopoly, PR 71): the reply form needs a `Comment` entity.
 

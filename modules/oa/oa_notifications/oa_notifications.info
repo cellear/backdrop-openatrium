@@ -1,0 +1,16 @@
+name = Open Atrium Notifications
+description = Adds notification functionality to Open Atrium
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.35.0-dev
+
+; D7 deps were ctools, flag (3.x), oa_core, page_manager. realname: the
+; recipient autocomplete queries {realname} (D7 got it from the profile).
+dependencies[] = ctools
+dependencies[] = flag
+dependencies[] = oa_core
+dependencies[] = page_manager
+dependencies[] = panels
+dependencies[] = realname
+stylesheets[all][] = oa_notifications.css
