@@ -163,7 +163,7 @@ class FeedsWebTestCase extends BackdropWebTestCase {
    * to feeds included in this test.
    */
   public function generateOPML() {
-    $path = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/';
+    $path = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/';
 
     $output =
     '<?xml version="1.0" encoding="utf-8"?>
@@ -177,7 +177,7 @@ class FeedsWebTestCase extends BackdropWebTestCase {
   <outline text="Feeds test group" >
     <outline title="Development Seed - Technological Solutions for Progressive Organizations" text="" xmlUrl="' . $path . 'developmentseed.rss2" type="rss" />
     <outline title="Magyar Nemzet Online - H\'rek" text="" xmlUrl="' . $path . 'feed_without_guid.rss2" type="rss" />
-    <outline title="Backdrop planet" text="" type="rss" xmlUrl="' . $path . 'backdropplanet.rss2" />
+    <outline title="Backdrop planet" text="" type="rss" xmlUrl="' . $path . 'drupalplanet.rss2" />
   </outline>
 </body>
 </opml>';
@@ -271,7 +271,7 @@ class FeedsWebTestCase extends BackdropWebTestCase {
    */
   public function createFeedNode($id = 'syndication', $feed_url = NULL, $title = '', $content_type = NULL) {
     if (empty($feed_url)) {
-      $feed_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed.rss2';
+      $feed_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed.rss2';
     }
 
     // If content type not given, retrieve it.
@@ -355,7 +355,7 @@ class FeedsWebTestCase extends BackdropWebTestCase {
    */
   public function importURL($id, $feed_url = NULL) {
     if (empty($feed_url)) {
-      $feed_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed.rss2';
+      $feed_url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed.rss2';
     }
     $edit = array(
       'feeds[FeedsHTTPFetcher][source]' => $feed_url,

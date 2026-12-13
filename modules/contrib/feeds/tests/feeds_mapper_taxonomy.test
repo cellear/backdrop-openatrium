@@ -432,7 +432,7 @@ class FeedsMapperTaxonomyTestCase extends FeedsMapperTestCase {
 
     $this->importFile(
       'node',
-      $this->absolutePath() . '/tests/feeds/taxonomy_multiple_tag_fields.csv');
+      $this->absolutePath() . '/tests/resources/taxonomy_multiple_tag_fields.csv');
 
     $this->assertText('Created 2 nodes');
 
@@ -555,7 +555,7 @@ class FeedsMapperTaxonomyTestCase extends FeedsMapperTestCase {
     ));
 
     // Verify that there are 5 nodes total.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/taxonomy_empty_terms.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/taxonomy_empty_terms.csv');
     $this->assertText('Created 5 nodes');
 
     // Make sure only two terms were added.
@@ -626,7 +626,7 @@ class FeedsMapperTaxonomyTestCase extends FeedsMapperTestCase {
       ),
     ));
 
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Created 2 nodes');
 
     // Check the imported nodes.
@@ -644,7 +644,7 @@ class FeedsMapperTaxonomyTestCase extends FeedsMapperTestCase {
     }
 
     // Import CSV file with empty values.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/content_empty.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/content_empty.csv');
     $this->assertText('Updated 2 nodes');
 
     // Check if the taxonomy reference field was cleared out for node 1.
@@ -663,7 +663,7 @@ class FeedsMapperTaxonomyTestCase extends FeedsMapperTestCase {
     $this->assertText('field_tags');
 
     // Re-import the first file again and check if the values returned.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Updated 2 nodes');
     for ($i = 1; $i <= 2; $i++) {
       $this->backdropGet("node/$i/edit");
@@ -671,7 +671,7 @@ class FeedsMapperTaxonomyTestCase extends FeedsMapperTestCase {
     }
 
     // Import CSV file with non-existent values.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/content_non_existent.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/content_non_existent.csv');
     $this->assertText('Updated 2 nodes');
 
     // Check if the taxonomy reference field was cleared out for node 1.

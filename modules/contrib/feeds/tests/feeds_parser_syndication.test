@@ -60,7 +60,7 @@ class FeedsSyndicationParserTestCase extends FeedsMapperTestCase {
    * Return an array of test feeds.
    */
   protected function feedUrls() {
-    $path = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/';
+    $path = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/';
     return array(
       "{$path}developmentseed.rss2" => array(
         'item_count' => 10,
@@ -108,7 +108,7 @@ class FeedsSyndicationParserTestCase extends FeedsMapperTestCase {
     );
 
     // Import url.
-    $url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/developmentseed.rss2';
+    $url = $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/developmentseed.rss2';
     $this->createFeedNode('syndication', $url);
 
     // Assert that the contents for the source element were imported for the

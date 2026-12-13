@@ -108,7 +108,7 @@ class FeedsMapperFormatConfig extends FeedsMapperTestCase {
     $this->assertNoText('Text format: Plain text');
 
     // Import csv file.
-    $this->importFile('syndication', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('syndication', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Created 2 nodes');
 
     // Assert that fields body, alpha and beta got the expected text format.
@@ -242,7 +242,7 @@ class FeedsMapperFormatConfig extends FeedsMapperTestCase {
     ));
 
     // Import csv file.
-    $this->importFile('syndication', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('syndication', $this->absolutePath() . '/tests/resources/content.csv');
     $this->assertText('Created 2 terms');
 
     // Assert that the term description got the expected text format.

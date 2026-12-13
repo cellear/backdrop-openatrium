@@ -66,7 +66,7 @@ class FeedsAccountSwitcherTest extends FeedsMapperTestCase {
     );
 
     // Create a feed node and change author of node.
-    $nid = $this->createFeedNode('syndication', $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/content.csv', 'Node 1');
+    $nid = $this->createFeedNode('syndication', $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/content.csv', 'Node 1');
     $account = $this->backdropCreateUser(array(
       'access content',
       'create post content',
@@ -114,7 +114,7 @@ class FeedsAccountSwitcherTest extends FeedsMapperTestCase {
     );
 
     // Create a feed node and change author of node.
-    $nid = $this->createFeedNode('syndication', $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/content.csv', 'Node 1');
+    $nid = $this->createFeedNode('syndication', $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/content.csv', 'Node 1');
     $account = $this->backdropCreateUser(array(
       'access content',
       'create post content',
@@ -219,7 +219,7 @@ class FeedsAccountSwitcherTest extends FeedsMapperTestCase {
     // 'feeds_test_field'. Since the import requires that permission, we can
     // ensure another account switch happened if the content gets imported
     // successfully.
-    $nid = $this->createFeedNode('syndication', $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/content_author.csv', 'Node 1');
+    $nid = $this->createFeedNode('syndication', $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/content_author.csv', 'Node 1');
     $account = $this->backdropCreateUser(array(
       'access content',
       'create ' . $typename . ' content',

@@ -58,7 +58,7 @@ class FeedsMapperPathTestCase extends FeedsMapperTestCase {
     $this->setSettings('path_test', 'FeedsNodeProcessor', array('update_existing' => 2));
 
     // Import RSS file.
-    $this->importFile('path_test', $this->absolutePath() . '/tests/feeds/path_alias.csv');
+    $this->importFile('path_test', $this->absolutePath() . '/tests/resources/path_alias.csv');
     $this->assertText('Created 9 nodes');
 
     $aliases = array();
@@ -77,7 +77,7 @@ class FeedsMapperPathTestCase extends FeedsMapperTestCase {
       ),
     ));
     // Import RSS file.
-    $this->importFile('path_test', $this->absolutePath() . '/tests/feeds/path_alias.csv');
+    $this->importFile('path_test', $this->absolutePath() . '/tests/resources/path_alias.csv');
     $this->assertText('Updated 9 nodes');
 
     // Check that duplicate aliases are not created.
@@ -121,7 +121,7 @@ class FeedsMapperPathTestCase extends FeedsMapperTestCase {
     ));
 
     // Import RSS file.
-    $this->importFile('path_test', $this->absolutePath() . '/tests/feeds/path_alias.csv');
+    $this->importFile('path_test', $this->absolutePath() . '/tests/resources/path_alias.csv');
     $this->assertText('Created 9 terms');
 
     $aliases = array();
@@ -140,7 +140,7 @@ class FeedsMapperPathTestCase extends FeedsMapperTestCase {
       ),
     ));
     // Import RSS file.
-    $this->importFile('path_test', $this->absolutePath() . '/tests/feeds/path_alias.csv');
+    $this->importFile('path_test', $this->absolutePath() . '/tests/resources/path_alias.csv');
     $this->assertText('Updated 9 terms');
 
     // Check that duplicate aliases are not created.
@@ -216,7 +216,7 @@ class FeedsMapperPathPathautoTestCase extends FeedsMapperTestCase {
     $this->setSettings('path_test', 'FeedsNodeProcessor', array('update_existing' => 2));
 
     // Import RSS file.
-    $this->importFile('path_test', $this->absolutePath() . '/tests/feeds/path_alias.csv');
+    $this->importFile('path_test', $this->absolutePath() . '/tests/resources/path_alias.csv');
     $this->assertText('Created 9 nodes');
 
     $aliases = array();
@@ -235,7 +235,7 @@ class FeedsMapperPathPathautoTestCase extends FeedsMapperTestCase {
       ),
     ));
     // Import RSS file.
-    $this->importFile('path_test', $this->absolutePath() . '/tests/feeds/path_alias.csv');
+    $this->importFile('path_test', $this->absolutePath() . '/tests/resources/path_alias.csv');
     $this->assertText('Updated 9 nodes');
 
     // Check that duplicate aliases are not created.

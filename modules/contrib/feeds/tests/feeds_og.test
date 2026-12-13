@@ -120,7 +120,7 @@ class FeedsOgTest extends FeedsWebTestCase {
     );
 
     // Create a feed node and change author of node.
-    $nid = $this->createFeedNode('syndication', $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/content.csv', 'Node 1');
+    $nid = $this->createFeedNode('syndication', $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/content.csv', 'Node 1');
     $account = $this->backdropCreateUser(array(
       'access content',
       'create post content',
@@ -229,7 +229,7 @@ class FeedsOgTest extends FeedsWebTestCase {
     $group2 = $this->createGroup('Ut wisi', $fester->uid);
 
     // Create a feed node and change the author of the node.
-    $nid = $this->createFeedNode('syndication', $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/feeds/content_author.csv', 'Node 1');
+    $nid = $this->createFeedNode('syndication', $GLOBALS['base_url'] . '/' . backdrop_get_path('module', 'feeds') . '/tests/resources/content_author.csv', 'Node 1');
     $account = $this->backdropCreateUser(array(
       'access content',
       'create post content',

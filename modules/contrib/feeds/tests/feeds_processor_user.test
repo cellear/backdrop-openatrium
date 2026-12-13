@@ -84,7 +84,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     $this->setSettings('user_import', 'FeedsUserProcessor', $edit);
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users.csv');
 
     // Assert result.
     $this->assertText('Created 3 users');
@@ -101,7 +101,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     $this->assertEqual($count, 0, t('No imported user was assigned the administrator role.'));
 
     // Run import again, verify no new users.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users.csv');
     $this->assertText('Failed importing 2 users.');
 
     // Attempt to log in as one of the imported users.
@@ -124,7 +124,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     );
     $this->removeMappings('user_import', $mappings);
     $this->setSettings('user_import', 'FeedsUserProcessor', array('update_existing' => 2));
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users.csv');
     // Assert result.
     $this->assertText('Updated 3 users');
     $this->assertText('Failed importing 2 user');
@@ -137,12 +137,12 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
 
     // Import modified CSV file, one (valid) user is missing.
     $this->setSettings('user_import', 'FeedsUserProcessor', array('update_existing' => 2, 'update_non_existent' => 'block'));
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users2.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users2.csv');
     $this->assertText('Blocked 1 user');
     $this->assertText('Failed importing 2 user');
 
     // Import the original CSV file again.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users.csv');
     $this->assertText('Updated 1 user');
     $this->assertText('Failed importing 2 user');
   }
@@ -174,7 +174,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users.csv');
     $this->assertText('Created 2 users');
     $this->assertText('Updated 1 user');
 
@@ -248,7 +248,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users.csv');
     $this->assertText('Created 1 user');
     $this->assertText('Updated 1 user');
     $this->assertText('Failed importing 3 users.');
@@ -281,7 +281,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     $manager_rid = $this->backdropCreateRole(array('access content'), 'manager');
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users_roles.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users_roles.csv');
 
     // Assert that Morticia did not get the editor role and has one role in
     // total.
@@ -330,7 +330,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     $manager_rid = $this->backdropCreateRole(array('access content'), 'manager');
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users_roles.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users_roles.csv');
 
     // Assert that Morticia got the editor role and two roles in total.
     $account = user_load_by_name('Morticia');
@@ -383,7 +383,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     $this->assertEqual(5, $tester_rid);
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users_roles.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users_roles.csv');
 
     // Assert that Morticia did not get the editor role and has one role in
     // total.
@@ -439,7 +439,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users_roles.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users_roles.csv');
 
     // Assert that Morticia got the editor role and two roles in total.
     $account = user_load_by_name('Morticia');
@@ -527,7 +527,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users_roles.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users_roles.csv');
 
     // Assert that Morticia kept the manager and editor roles.
     $account = user_load_by_name('Morticia');
@@ -589,7 +589,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users_roles.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users_roles.csv');
 
     // Assert that Pugsley kept all roles.
     $account = user_load_by_name('Pugsley');
@@ -627,7 +627,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users_roles.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users_roles.csv');
 
     // Assert that every imported user has gained the "manager" role.
     $user_names = array(
@@ -695,7 +695,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users_roles.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users_roles.csv');
 
     // Assert that Morticia kept the "manager" role, lost the "tester" role and
     // gained the "editor" role.
@@ -759,7 +759,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users_roles.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users_roles.csv');
 
     // Assert that Morticia has gained the role "manager".
     $account = user_load_by_name('Morticia');
@@ -778,7 +778,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
       "roles[$manager_rid]" => FALSE,
       'skip_hash_check' => TRUE,
     ));
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users_roles.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users_roles.csv');
 
     // Reset loaded users cache.
     entity_get_controller('user')->resetCache();
@@ -822,7 +822,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users.csv');
 
     // Assert result.
     $this->assertText('Created 2 users');
@@ -867,7 +867,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users.csv');
 
     // Assert result.
     $this->assertText('Created 2 users');
@@ -904,7 +904,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     ));
 
     // Import CSV file.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users.csv');
 
     // Assert that Morticia got the UTC timezone.
     $account = user_load_by_name('Morticia');
@@ -939,14 +939,14 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     user_save($account, $edit);
 
     // Import the first file, which contains the mail address of user 1.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users.csv');
     $this->assertText('Updated 1 user');
     // Ensure the username of user 1 was updated.
     $account = user_load(1, TRUE);
     $this->assertEqual('Fester', $account->name);
 
     // Now import the second file, where the mail address of user 1 is missing.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users2.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users2.csv');
     $this->assertNoText('Removed 1 user');
 
     // Ensure that user 1 still exists.
@@ -974,7 +974,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     user_save($account, $edit);
 
     // Import a file that contains the mail address of user 1.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/users.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/users.csv');
     $this->assertText('Updated 1 user');
     // Ensure the username of user 1 was updated.
     $account = user_load(1, TRUE);
@@ -1007,7 +1007,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
    */
   public function testInvalidUsername() {
     // Import a file that contains the mail address of user 1.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/user_validation/invalid-username.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/user_validation/invalid-username.csv');
     $this->assertText('Failed importing 1 user');
     $this->assertText('The username contains an illegal character.');
   }
@@ -1025,7 +1025,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     ));
 
     // Import a file that contains a username that is already taken.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/user_validation/username-already-taken.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/user_validation/username-already-taken.csv');
     $this->assertText('Failed importing 1 user');
     $this->assertText("The name 'Morticia' is already taken.");
   }
@@ -1050,7 +1050,7 @@ class FeedsCSVtoUsersTest extends FeedsWebTestCase {
     ));
 
     // Import a file that contains a mail address that is already taken.
-    $this->importFile('user_import', $this->absolutePath() . '/tests/feeds/user_validation/username-already-taken.csv');
+    $this->importFile('user_import', $this->absolutePath() . '/tests/resources/user_validation/username-already-taken.csv');
     $this->assertText('Failed importing 1 user');
     $this->assertText("The e-mail address 'morticia@example.com' is already taken.");
   }
