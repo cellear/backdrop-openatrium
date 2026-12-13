@@ -7,9 +7,8 @@ Done:
 - og_subgroups' `OgSubgroupsAccessFromDescendanceTestCase` ported with a
   stand-in for D7 entity_feature (`og_subgroups/tests/og_subgroups_entity_test`);
   found and fixed stale hierarchy caches in og_subgroups (LEARNINGS).
-- oa_sections fix: `oa_sections_query_entityreference_alter()` read the
-  protected `alterMetaData`; any entityreference autocomplete save (e.g. the
-  blueprint's "Space to clone") fataled.
+- Hit the same oa_sections `alterMetaData` fatal that oa_notifications fixed
+  on main (blueprint "Space to clone" autocomplete save); main's fix kept.
 - Tests: oa_subspacesSectionAccess 186/0, oa_subspacesPermission 45/0,
   oa_cloneWeb (new, spaces.feature scenario 3 + blueprint/clone) 137/0,
   og_subgroups 2 classes 26/0. Profile installs (`test-site.sh setup`).
