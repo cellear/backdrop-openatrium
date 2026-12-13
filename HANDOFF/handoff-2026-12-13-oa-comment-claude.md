@@ -34,4 +34,12 @@ oa_comment 7.x-2.17 ported to `modules/oa/oa_comment/` and added to
 ## Files
 
 modules/oa/oa_comment/ (module, config/, legacy/, tests/, PORTING.md),
+PANOPOLY_COMMIT + modules/panopoly (synced to backdrop-panopoly d19b464, PR 71),
 openatrium.info, LEARNINGS/porting.md.
+
+## Test run (after merging main with oa_media)
+
+All 22 site-A OA classes: 0 fails. Granting comment permissions surfaced the
+CTools comment pane warnings (stdClass comment) on every panelized page;
+syncing backdrop-panopoly PR 71 removed them. Remaining exceptions
+(OpenAtriumAccess 2/6, oa_users 4) were there before.
