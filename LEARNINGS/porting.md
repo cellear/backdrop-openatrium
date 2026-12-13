@@ -138,6 +138,19 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   the .inc on a bootstrapped Backdrop site, `unset($view->core,
   $view->api_version, $view->disabled)`, set `$view->module`, `$view->save()`,
   and export `config('views.view.<name>')->get()` to the module's config/.
+- 2026-12-13: SimpleTest setUp() on Backdrop runs cron once after installing
+  (`backdrop_cron_run()`, as install.php does). Modules that record a
+  "last run" time in cron (message_digest) look as if they already ran;
+  reset that state in the test before calling the cron hook.
+- 2026-12-13: Backdrop's test reporter strips HTML from assertion messages,
+  so `<p>text</p>` shows as `text`. Rendered output from the `plain_text`
+  format is wrapped in `<p>`; compare with `strip_tags()`.
+- 2026-12-13: Backdrop's flag has no `fid`: `{flagging}` and `{flag_counts}`
+  key on `flag_name`, flags are config, `import_roles`/`show_on_page` in
+  default flags are ignored (use permissions and `show_in_links`).
+- 2026-12-13: PHP 8.2+ flags `$this->foo = ...` in test setUp() as a
+  deprecated dynamic property (counted as a test exception); declare the
+  properties on the test class.
 - 2026-12-13: Backdrop's `_field_write_instance()` keeps only the top-level
   instance keys in `field_defaults_instance()`. D7 modules that add their own
   top-level instance keys (reference_option_limit's `options_limit*`) lose them

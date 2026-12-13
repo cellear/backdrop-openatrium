@@ -1,0 +1,16 @@
+<?php
+
+/**
+ * @file
+ * Install, update, and uninstall functions for the message notify module.
+ *
+ * The D7 7000-7003 updates migrated message_notify 1.x/2.x-beta data. Backdrop
+ * sites come from D7 message_notify 2.5, so they are not ported.
+ */
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function message_notify_update_last_removed() {
+  return 7003;
+}

@@ -1,0 +1,7 @@
+name = Message notify test module
+description = Functionality to assist Message notify testing.
+type = module
+backdrop = 1.x
+package = Testing
+dependencies[] = message_notify
+hidden = TRUE

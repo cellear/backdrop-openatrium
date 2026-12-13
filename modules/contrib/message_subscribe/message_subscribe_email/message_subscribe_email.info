@@ -1,0 +1,10 @@
+name = Message subscribe email
+description = Email subscribers of Message subscribe, with per-subscription email flags.
+package = Message
+type = module
+backdrop = 1.x
+dependencies[] = flag
+dependencies[] = list
+dependencies[] = message_subscribe
+
+version = 1.x-1.0-rc2

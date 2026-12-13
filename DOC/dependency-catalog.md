@@ -51,7 +51,7 @@ Not vendored on purpose: devel, coder (dev tools; oa_devel deferred), googleanal
 | Project | D7 lines | Task |
 |---|---|---|
 | message | 5.3k | P1 message |
-| message_notify, message_subscribe, message_digest | 3.6k | P1 notifications stack |
+| message_notify, message_subscribe, message_digest | 3.6k | P1 notifications stack: ported, `modules/contrib/message_notify`, `modules/contrib/message_subscribe` (+ message_subscribe_email), `modules/contrib/message_digest` (see their PORTING.md) |
 | og_menu_single, og_session_context | 0.9k | P1 OG add-ons: ported, `modules/contrib/og_menu_single`, `modules/contrib/og_session_context` (see their PORTING.md) |
 | og_vocab | 2.5k | P1: ported (modules/contrib/og_vocab, see its PORTING.md) |
 | og_variables | 0.4k | DONE (P1 task 4): shim module in modules/contrib/og_variables (config + {og_variables} table, D7 variable_realm_* wrappers); see its PORTING.md |

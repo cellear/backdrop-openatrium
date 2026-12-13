@@ -1,0 +1,131 @@
+<?php
+
+/**
+ * @file
+ * Daily or weekly digest emails for the Message module.
+ */
+
+/**
+ * Implements hook_autoload_info().
+ */
+function message_digest_autoload_info() {
+  return array(
+    'MessageDigest' => 'plugins/notifier/abstract.inc',
+    'MessageDigestDay' => 'plugins/notifier/digest_day/MessageDigestDay.class.php',
+    'MessageDigestWeek' => 'plugins/notifier/digest_week/MessageDigestWeek.class.php',
+  );
+}
+
+/**
+ * Implements hook_cron().
+ * Aggregate, format and send Digest emails.
+ */
+function message_digest_cron() {
+  foreach (message_notify_get_notifiers() as $plugin_name => $plugin) {
+    if (strpos($plugin_name, 'digest') === FALSE) {
+      // Only load the "Digest" notifiers and skip the rest.
+      continue;
+    }
+
+    $plugin = message_notify_get_notifier($plugin_name);
+    $class = ctools_plugin_load_class('message_notify', 'notifier', $plugin_name, 'class');
+    $notifier = new $class($plugin, new Message());
+    $interval = $notifier->getInterval();
+    $last_run = state_get('message_digest_' . $interval . '_last_run', 0);
+
+    if ($last_run > strtotime("-" . $interval)) {
+      // Not time to run this again yet. Wait until the interval has elapsed.
+      continue;
+    }
+
+    // Gather up all the messages into neat little digests and send 'em out.
+    $digests = $notifier->aggregate();
+    foreach ($digests as $uid => $groups) {
+      foreach ($groups as $gid => $messages) {
+        $context = array(
+          'uid' => $uid, // reference only, cannot change
+          'gid' => $gid,
+          'view_modes' => $plugin['view_modes'],
+          'deliver' => TRUE,  // set to FALSE to prevent delivery
+          'plugin' => $plugin, // reference only
+          'messages' => $messages,
+        );
+        backdrop_alter('message_digest_view_mode', $context);
+        if ($context['deliver']) {
+          $formatted_messages = $notifier->format($context['messages'], $context['view_modes']);
+          $result = $notifier->deliverDigest($uid, $context['gid'], $formatted_messages);
+        }
+      }
+      $notifier->markSent($uid, $plugin_name);
+    }
+    state_set('message_digest_' . $interval . '_last_run', REQUEST_TIME);
+  }
+}
+
+/**
+ * Implements hook_mail().
+ */
+function message_digest_mail($key, &$message, $params) {
+  if ($key == 'digest') {
+    $title = config_get('system.core', 'site_name');
+    if (!empty($params['gid']) && ($group = node_load($params['gid']))) {
+      $title = $group->title;
+    }
+    $message['headers']['Content-Type'] = 'text/html; charset=UTF-8; format=flowed';
+    $message['subject'] = $title . t(' Message Digest');
+    $message['body'][] = $params['body'];
+  }
+}
+
+/**
+ * Implements hook_ctools_plugin_api().
+ */
+function message_digest_ctools_plugin_api($module, $api) {
+  if ($module == 'message_notify' && $api == 'notifier') {
+    return array('version' => 1);
+  }
+}
+
+/**
+ * Implements hook_ctools_plugin_directory().
+ */
+function message_digest_ctools_plugin_directory($module, $plugin) {
+  if ($module == 'message_notify') {
+    return 'plugins/' . $plugin;
+  }
+}
+
+/**
+ * Implements hook_theme().
+ */
+function message_digest_theme() {
+  return array(
+    'message_digest' => array(
+      'variables' => array(
+        'messages' => NULL,
+        'plugin' => NULL,
+      ),
+    ),
+    'message_digest_row' => array(
+      'variables' => array(
+        'rows' => NULL,
+        'plugin' => NULL,
+        'message' => NULL,
+      ),
+    ),
+  );
+}
+
+/**
+ * Returns HTML for a digest: the formatted messages separated by rules.
+ */
+function theme_message_digest($vars) {
+  return implode("\n<hr />", $vars['messages']);
+}
+
+/**
+ * Returns HTML for one message of a digest: its rendered view modes.
+ */
+function theme_message_digest_row($vars) {
+  return implode($vars['rows']);
+}

@@ -1,0 +1,9 @@
+name = Message notify
+description = "Message notify."
+package = Message
+type = module
+backdrop = 1.x
+dependencies[] = message
+dependencies[] = ctools
+
+version = 1.x-2.5

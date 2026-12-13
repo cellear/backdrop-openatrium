@@ -1,0 +1,119 @@
+<?php
+
+/**
+ * @file
+ * Tests for the Message digest module.
+ */
+
+/**
+ * Checks that the digest notifiers are registered.
+ *
+ * Backdrop port: D7 shipped this test commented out of message_digest.info.
+ * It enabled only message_notify and counted the non-digest notifiers, so it
+ * could never pass; it now enables message_digest and counts digest notifiers.
+ */
+class MessageDigestBaseTestCase extends BackdropWebTestCase {
+
+  public function setUp() {
+    parent::setUp(array('message_digest'));
+  }
+
+  public function testDigestNotifierPluginsExist() {
+    $count = 0;
+    foreach (message_notify_get_notifiers() as $plugin_name => $plugin) {
+      if (strpos($plugin_name, 'digest') !== FALSE) {
+        $count++;
+      }
+    }
+    $this->assertTrue($count >= 2, 'There are at least 2 digest notifiers.');
+
+    // The digest view modes are added to the message entity.
+    $entity_info = entity_get_info('message');
+    $this->assertTrue(isset($entity_info['view modes']['message_notify_daily_digest']), 'Daily digest view mode exists.');
+    $this->assertTrue(isset($entity_info['view modes']['message_notify_weekly_digest']), 'Weekly digest view mode exists.');
+  }
+}
+
+/**
+ * Checks that digest messages are stored, then sent by cron.
+ *
+ * Backdrop port: new test; D7 message_digest had no working test.
+ */
+class MessageDigestCronTestCase extends BackdropWebTestCase {
+
+  /**
+   * The user receiving the digests.
+   *
+   * @var User
+   */
+  protected $account;
+
+  public function setUp() {
+    parent::setUp(array('message_digest'));
+
+    $message_type = message_type_create('foo', array(
+      MESSAGE_FIELD_MESSAGE_TEXT => array(
+        LANGUAGE_NONE => array(
+          array('value' => 'Digest text.', 'format' => 'plain_text'),
+        ),
+      ),
+    ));
+    $message_type->save();
+
+    $this->account = $this->backdropCreateUser();
+  }
+
+  public function testDigestCron() {
+    $account = $this->account;
+
+    // Two messages for the daily digest, one for the weekly digest.
+    $mids = array();
+    foreach (array('digest_day', 'digest_day', 'digest_week') as $notifier) {
+      // Save first, as message_subscribe does: the digest notifier records
+      // the message ID at delivery time.
+      $message = message_create('foo', array('uid' => $account->uid));
+      $message->save();
+      $result = message_notify_send_message($message, array(), $notifier);
+      $this->assertTrue($result, format_string('Message queued for the @notifier notifier.', array('@notifier' => $notifier)));
+      $this->assertTrue(!empty($message->mid), 'Message was saved on delivery.');
+      $mids[] = $message->mid;
+    }
+
+    $rows = db_query('SELECT * FROM {message_digest} ORDER BY id')->fetchAll();
+    $this->assertEqual(count($rows), 3, 'Three digest rows were stored.');
+    $this->assertEqual($rows[0]->mid, $mids[0], 'Digest row points to its message.');
+    $this->assertEqual($rows[0]->receiver, $account->uid, 'Digest row has the receiver.');
+    $this->assertEqual($rows[0]->notifier, 'digest_day', 'Digest row has the notifier.');
+    $this->assertEqual($rows[2]->notifier, 'digest_week', 'Weekly digest row has the notifier.');
+    $this->assertEqual(db_query('SELECT COUNT(*) FROM {message_digest} WHERE sent = 0')->fetchField(), 3, 'No digest row is marked as sent.');
+
+    // Nothing has been mailed yet.
+    $this->assertEqual(count($this->backdropGetMails()), 0, 'No email was sent on delivery.');
+
+    // Installing the test site may already have run cron, which records a
+    // last run for each digest interval. Start from "never sent".
+    state_del('message_digest_1 day_last_run');
+    state_del('message_digest_1 week_last_run');
+    message_digest_cron();
+
+    // One email per digest interval for the user.
+    $mails = $this->backdropGetMails(array('key' => 'digest'));
+    $this->assertEqual(count($mails), 2, 'One daily and one weekly digest email were sent.');
+    $this->assertEqual($mails[0]['to'], $account->mail, 'Digest email went to the receiver.');
+    $this->assertTrue(strpos($mails[0]['subject'], 'Message Digest') !== FALSE, 'Digest email has the digest subject.');
+    $this->assertEqual(db_query('SELECT COUNT(*) FROM {message_digest} WHERE sent = 0')->fetchField(), 0, 'All digest rows are marked as sent.');
+    $this->assertTrue(state_get('message_digest_1 day_last_run', 0) > 0, 'Last run of the daily digest is recorded.');
+
+    // A new message is not sent again before the interval has passed.
+    $message = message_create('foo', array('uid' => $account->uid));
+    $message->save();
+    message_notify_send_message($message, array(), 'digest_day');
+    message_digest_cron();
+    $this->assertEqual(count($this->backdropGetMails(array('key' => 'digest'))), 2, 'No digest is sent before the interval has passed.');
+
+    // Once the interval has passed, the new message is sent.
+    state_set('message_digest_1 day_last_run', REQUEST_TIME - 2 * 86400);
+    message_digest_cron();
+    $this->assertEqual(count($this->backdropGetMails(array('key' => 'digest'))), 3, 'The next daily digest is sent after the interval.');
+  }
+}

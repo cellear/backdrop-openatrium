@@ -1,0 +1,5 @@
+[MessageNotifyNotifierTest]
+name = Notifiers
+description = Test message notifier behavior.
+group = Message notify
+file = tests/message_notify.test

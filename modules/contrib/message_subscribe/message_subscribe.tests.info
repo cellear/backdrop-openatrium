@@ -1,0 +1,29 @@
+[MessageSubscribeContextTest]
+name = Get context
+description = Get context from an entity.
+group = Message subscribe
+file = tests/message_subscribe.test
+
+[MessageSubscribeSubscribersTest]
+name = Get subscribers
+description = Get subscribers from content.
+group = Message subscribe
+file = tests/message_subscribe.test
+
+[MessageSubscribeQueueTest]
+name = Queue API
+description = Test integration with queue API.
+group = Message subscribe
+file = tests/message_subscribe.test
+
+[MessageSubscribeEmailSubscribersTest]
+name = Get email subscribers
+description = Get email subscribers from content.
+group = Message subscribe email
+file = message_subscribe_email/message_subscribe_email.test
+
+[MessageSubscribeEmailNotificationsTest]
+name = Check email notifications
+description = Check automatic email notifications for content.
+group = Message subscribe email
+file = message_subscribe_email/message_subscribe_email.test
