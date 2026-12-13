@@ -1,0 +1,11 @@
+name = Session Context
+description = Provides og_context value from session variable.
+package = Open Atrium
+backdrop = 1.x
+type = module
+dependencies[] = og
+dependencies[] = og_context
+
+; Ported from Drupal 7 og_session_context 7.x-1.0 (as shipped in Open
+; Atrium 7.x-2.652). See PORTING.md.
+version = 1.x-1.0

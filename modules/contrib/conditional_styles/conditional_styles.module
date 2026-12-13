@@ -1,0 +1,112 @@
+<?php
+/**
+ * @file
+ * Adds conditional (IE-only) stylesheets declared in theme .info files.
+ *
+ * Themes declare them like this:
+ * @code
+ * stylesheets-conditional[lte IE 8][all][] = css/ie8.css
+ * @endcode
+ *
+ * Backdrop 1.27 stopped rendering conditional comments: backdrop_add_css()
+ * ignores its 'browsers' option and drops IE-only stylesheets. This module
+ * therefore renders the conditional comments itself, appended to the output
+ * of the 'styles' element (after every other stylesheet, like D7's weight
+ * 999). See PORTING.md.
+ */
+
+/**
+ * Implements hook_element_info_alter().
+ */
+function conditional_styles_element_info_alter(&$types) {
+  if (isset($types['styles'])) {
+    $types['styles']['#post_render'][] = 'conditional_styles_post_render_styles';
+  }
+}
+
+/**
+ * Implements hook_preprocess_page().
+ *
+ * Backdrop has no html.tpl.php: page.tpl.php prints the CSS, so this replaces
+ * D7's hook_preprocess_html().
+ */
+function conditional_styles_preprocess_page(&$variables) {
+  conditional_styles_add_css();
+}
+
+/**
+ * Implements hook_preprocess_maintenance_page().
+ */
+function conditional_styles_preprocess_maintenance_page(&$variables) {
+  conditional_styles_add_css();
+}
+
+/**
+ * Collects the conditional stylesheets of the active theme and base themes.
+ *
+ * @return array
+ *   The stylesheets added so far, each an array with keys 'data' (path),
+ *   'media' and 'condition'.
+ */
+function conditional_styles_add_css() {
+  $stylesheets = &backdrop_static(__FUNCTION__);
+  if (isset($stylesheets)) {
+    return $stylesheets;
+  }
+  $stylesheets = array();
+  $themes = isset($GLOBALS['base_theme_info']) ? $GLOBALS['base_theme_info'] : array();
+  if (!empty($GLOBALS['theme_info'])) {
+    $themes[] = $GLOBALS['theme_info'];
+  }
+  foreach ($themes as $theme) {
+    if (empty($theme->info['stylesheets-conditional'])) {
+      continue;
+    }
+    $theme_path = dirname($theme->filename) . '/';
+    foreach ($theme->info['stylesheets-conditional'] as $condition => $media_list) {
+      foreach ($media_list as $media => $files) {
+        foreach ($files as $file) {
+          $stylesheets[] = array(
+            'data' => $theme_path . $file,
+            // The D7 README's examples quote the media key: ['all'].
+            'media' => trim($media, '\'"'),
+            'condition' => $condition,
+          );
+        }
+      }
+    }
+  }
+  return $stylesheets;
+}
+
+/**
+ * Post-render callback for 'styles' elements: appends conditional comments.
+ */
+function conditional_styles_post_render_styles($markup, $element) {
+  $stylesheets = backdrop_static('conditional_styles_add_css');
+  if (empty($stylesheets)) {
+    return $markup;
+  }
+  // Only the page's main stylesheet block; AJAX responses render styles too.
+  $rendered = &backdrop_static(__FUNCTION__, FALSE);
+  if ($rendered) {
+    return $markup;
+  }
+  $rendered = TRUE;
+
+  $query_string = state_get('css_js_query_string', '0');
+  foreach ($stylesheets as $stylesheet) {
+    $url = file_create_url($stylesheet['data']);
+    $url .= (strpos($url, '?') === FALSE ? '?' : '&') . $query_string;
+    $link = '<link rel="stylesheet" href="' . check_plain($url) . '" media="' . check_plain($stylesheet['media']) . '" />';
+    $condition = $stylesheet['condition'];
+    if (strpos($condition, '!IE') !== FALSE) {
+      // Downlevel-revealed: non-IE browsers see the link too.
+      $markup .= "<!--[if $condition]><!-->\n$link\n<!--<![endif]-->\n";
+    }
+    else {
+      $markup .= "<!--[if $condition]>\n$link\n<![endif]-->\n";
+    }
+  }
+  return $markup;
+}

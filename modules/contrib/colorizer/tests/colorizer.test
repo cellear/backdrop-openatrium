@@ -1,0 +1,161 @@
+<?php
+/**
+ * @file
+ * Tests for Colorizer. The D7 module had no tests; these cover its API.
+ */
+
+class ColorizerTestCase extends BackdropWebTestCase {
+  protected $profile = 'testing';
+  protected $theme = 'colorizer_test_theme';
+
+  function setUp() {
+    parent::setUp('colorizer_test');
+    theme_enable(array($this->theme));
+    config_set('system.core', 'theme_default', $this->theme);
+    // The admin form uses the active theme, so render it in the test theme.
+    config_set('system.core', 'admin_theme', $this->theme);
+    colorizer_set_setting('cssfile', 'colorizer.css');
+    colorizer_set_setting('incfile', 'colorizer.inc');
+  }
+
+  /**
+   * Loads an instance, bypassing this process's static cache (the instance
+   * may have been changed by a request to the test site).
+   */
+  protected function load($instance, $field = NULL) {
+    backdrop_static_reset('colorizer_load');
+    return colorizer_load($instance, $field);
+  }
+
+  /**
+   * Returns the CSS of the colorized stylesheet linked from the current page.
+   */
+  protected function getColorizedCss() {
+    if (preg_match('@href="([^"]*/colorizer/[^"]+\.css)[^"]*"@', $this->backdropGetContent(), $matches)) {
+      $this->pass('Colorized stylesheet linked: ' . $matches[1]);
+      return file_get_contents($this->public_files_directory . '/colorizer/' . basename($matches[1]));
+    }
+    $this->fail('Colorized stylesheet linked.');
+    return '';
+  }
+
+  /**
+   * Save, load and delete of instances; color helpers.
+   */
+  function testApi() {
+    $this->assertFalse(colorizer_load('foo'), 'Unknown instance loads nothing.');
+    colorizer_save('foo', array('palette' => array('bg' => '#000000')));
+    $this->assertEqual(colorizer_load('foo', 'palette'), array('bg' => '#000000'), 'Palette saved and loaded.');
+    $this->assertEqual(colorizer_load('foo', 'stylesheet'), '', 'Stylesheet defaults to empty.');
+    colorizer_save('foo', array('stylesheet' => 'public://colorizer/foo.css'));
+    $this->assertEqual(colorizer_load('foo'), array('stylesheet' => 'public://colorizer/foo.css', 'palette' => array('bg' => '#000000')), 'Saving one field keeps the other.');
+    // Cache and static are cleared on save.
+    backdrop_static_reset('colorizer_load');
+    $this->assertEqual(colorizer_load('foo', 'palette'), array('bg' => '#000000'), 'Palette read back from cache.');
+    colorizer_delete('foo');
+    $this->assertFalse(colorizer_load('foo'), 'Instance deleted.');
+
+    $this->assertEqual(_colorizer_unpack('#ff8000'), array(255, 128, 0), 'Hex unpacked.');
+    $this->assertEqual(_colorizer_unpack('#f80'), array(255, 136, 0), 'Short hex unpacked.');
+    $this->assertEqual(_colorizer_pack(array(255, 128, 0)), '#ff8000', 'RGB packed.');
+    $hsl = _colorizer_rgb2hsl(_colorizer_unpack('#d6121f', TRUE));
+    $this->assertEqual(_colorizer_pack(_colorizer_hsl2rgb($hsl), TRUE), '#d6121f', 'RGB to HSL and back.');
+
+    // Missing scheme colors get the default color shifted to the base hue.
+    $info = colorizer_get_info($this->theme, TRUE);
+    $this->assertEqual(count($info['schemes']['firehouse']['colors']), 4, 'Missing colors filled in.');
+    $filled = _colorizer_rgb2hsl(_colorizer_unpack($info['schemes']['firehouse']['colors']['linkhover'], TRUE));
+    $base = _colorizer_rgb2hsl(_colorizer_unpack('#d6121f', TRUE));
+    $this->assertTrue(abs($filled[0] - $base[0]) < 0.01, 'Filled color has the base hue.');
+
+    $this->assertEqual(colorizer_get_palette($this->theme), $info['schemes']['default']['colors'], 'Default palette when nothing saved.');
+    $this->assertEqual(_colorizer_rewrite_stylesheet(array('link' => '#123456', 'linkhover' => '#abcdef'), 'a{color:@link} b{color:@linkhover}'), 'a{color:#123456} b{color:#abcdef}', 'Variables replaced on word boundaries.');
+  }
+
+  /**
+   * The stylesheet is generated from the template and added to pages.
+   */
+  function testStylesheet() {
+    $this->backdropGet('');
+    $css = $this->getColorizedCss();
+    $this->assertTrue(strpos($css, 'background-color: #ffffff') !== FALSE, 'Default background substituted.');
+    $this->assertTrue(strpos($css, 'color: #0071b3') !== FALSE, 'Default link color substituted.');
+    $this->assertTrue(strpos($css, '@') === FALSE, 'No variables left.');
+    $file = colorizer_load($this->theme, 'stylesheet');
+    $this->assertTrue(strpos($file, 'public://colorizer/' . $this->theme . '-') === 0, 'Stylesheet recorded for the theme instance.');
+
+    // A cache flush deletes generated files; they are rebuilt on demand.
+    backdrop_flush_all_caches();
+    $this->assertFalse(file_exists($file), 'Generated stylesheet removed on cache flush.');
+    $this->backdropGet('');
+    $this->assertTrue(strpos($this->getColorizedCss(), '#0071b3') !== FALSE, 'Stylesheet rebuilt.');
+
+    // Without a configured template nothing is added.
+    colorizer_set_setting('cssfile', '');
+    $this->backdropGet('');
+    $this->assertNoPattern('@/colorizer/[^"]+\.css@', 'No colorized stylesheet without a template.');
+  }
+
+  /**
+   * The admin form: schemes, custom colors, validation, reset.
+   */
+  function testAdminForm() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'administer themes'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/appearance/colorizer');
+    $this->assertResponse(200);
+    $this->assertFieldByName('colorizer_cssfile', 'colorizer.css');
+    $this->assertFieldByName('palette[link]', '#0071b3');
+    $this->assertOptionSelected('edit-scheme', 'default');
+
+    // Pick a predefined scheme.
+    $this->backdropPost(NULL, array('scheme' => 'firehouse'), t('Save as default'));
+    $palette = $this->load($this->theme, 'palette');
+    $this->assertEqual($palette['link'], '#d6121f', 'Scheme color saved.');
+    $this->assertEqual($palette['bg'], '#eeeeee', 'Scheme color saved.');
+    $this->backdropGet('');
+    $css = $this->getColorizedCss();
+    $this->assertTrue(strpos($css, 'color: #d6121f') !== FALSE, 'Stylesheet uses the scheme.');
+
+    // Custom colors (the "Custom" scheme has the empty key).
+    $this->backdropGet('admin/appearance/colorizer');
+    $this->assertOptionSelected('edit-scheme', 'firehouse');
+    $this->backdropPost(NULL, array('scheme' => '', 'palette[text]' => '#00ff00'), t('Save as default'));
+    $this->assertEqual($this->load($this->theme, 'palette')['text'], '#00ff00', 'Custom color saved.');
+
+    // Invalid colors are rejected.
+    $this->backdropPost('admin/appearance/colorizer', array('scheme' => '', 'palette[text]' => 'red;}'), t('Save as default'));
+    $this->assertText('must be a valid hexadecimal CSS color value');
+    $this->assertEqual($this->load($this->theme, 'palette')['text'], '#00ff00', 'Invalid color not saved.');
+
+    // Reset.
+    $this->backdropPost('admin/appearance/colorizer', array('colorizer_reset' => TRUE), t('Save as default'));
+    // The next page view regenerates a default stylesheet for the instance,
+    // so check that the custom palette is gone.
+    $this->assertFalse($this->load($this->theme, 'palette'), 'Custom palette deleted on reset.');
+    $this->backdropGet('');
+    $this->assertTrue(strpos($this->getColorizedCss(), 'color: #3b3b3b') !== FALSE, 'Default colors used after reset.');
+
+    // File settings are saved to config.
+    $this->backdropPost('admin/appearance/colorizer', array('colorizer_previewfile' => 'preview.html'), t('Clear Colorizer Cache'));
+    $this->assertEqual(config_get('colorizer.settings', 'previewfile'), 'preview.html', 'Preview file setting saved.');
+  }
+
+  /**
+   * hook_colorizer_instance_alter() switches the instance (OA: per space).
+   */
+  function testInstanceAlter() {
+    $palette = colorizer_get_palette($this->theme, '', TRUE);
+    $palette['link'] = '#abcdef';
+    colorizer_save('space_1', array('palette' => $palette));
+    state_set('colorizer_test_instance', 'space_1');
+    $this->backdropGet('');
+    $this->assertTrue(strpos($this->getColorizedCss(), 'color: #abcdef') !== FALSE, 'Altered instance palette used.');
+    $this->assertTrue(strpos($this->load('space_1', 'stylesheet'), 'public://colorizer/space_1-') === 0, 'Stylesheet stored on the altered instance.');
+
+    state_set('colorizer_test_instance', '');
+    $this->backdropGet('');
+    $this->assertTrue(strpos($this->getColorizedCss(), 'color: #0071b3') !== FALSE, 'Theme instance used again.');
+  }
+
+}

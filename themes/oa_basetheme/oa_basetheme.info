@@ -1,0 +1,27 @@
+name = Open Atrium Basetheme
+description = Open Atrium base theme (Bootstrap 3, Radix origin). Backdrop port of oa_basetheme 7.x-2.9.
+type = theme
+backdrop = 1.x
+version = 1.x-2.9.0-dev
+screenshot = screenshot.png
+
+; Backdrop themes have no regions: page regions come from the layout (Layout
+; module). OA's site chrome is a Panels Everywhere site template (P2,
+; oa_site_layout); without it, header.tpl.php renders the OA navbar.
+
+; Panels: ctools scans these directories for layout/style plugins of enabled
+; themes. Open Atrium's own layouts live in the oa_layouts module.
+plugins[panels][layouts] = panels/layouts
+plugins[panels][styles] = panels/styles
+
+; CSS
+; Import older version of font awesome to support legacy icons in theme.
+stylesheets[all][] = assets/css/fontawesome_3.2.1.css
+stylesheets[all][] = assets/css/oa_basetheme.style.css
+stylesheets[all][] = assets/css/backdrop.css
+stylesheets[print][] = assets/css/print.css
+
+; Javascript
+; OA Basetheme's origin is Radix and still imports the JS file for compatibility.
+scripts[] = assets/js/radix.script.js
+scripts[] = assets/js/oa_basetheme.script.min.js
