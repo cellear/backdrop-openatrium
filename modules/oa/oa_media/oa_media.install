@@ -2,33 +2,189 @@
 /**
  * @file
  * oa_media.install
+ *
+ * Backdrop port: applies what Drupal 7 shipped as Strongarm variables
+ * (Colorbox settings, document view modes) and as a Features override of the
+ * media_default view, since those belong to other modules' config.
  */
 
 /**
  * Implements hook_install().
  */
 function oa_media_install() {
-  // set the colorbox_style variable
-  // using strong arm doesn't work since the path gets hardcoded
+  _oa_media_colorbox_settings_install();
+  // Set the colorbox_style setting. Using strongarm doesn't work since the
+  // path gets hardcoded.
   _oa_media_colorbox_install();
+  _oa_media_document_bundle_settings_install();
+  _oa_media_media_default_view_install();
 }
 
 /**
- * Helper function to set the colorbox style
+ * Implements hook_update_last_removed().
+ */
+function oa_media_update_last_removed() {
+  return 7001;
+}
+
+/**
+ * Helper function to set the colorbox style.
+ *
+ * D7 detected the Colorbox library with Libraries API; the Backdrop Colorbox
+ * module bundles it (the "Example 1" style in its admin form).
  */
 function _oa_media_colorbox_install() {
-  if (($style = variable_get('colorbox_style', 'default')) === 'default') {
-    $library = libraries_detect('colorbox');
-    if (!empty($library)) {
-      variable_set('colorbox_style', $library['library path'] . '/example1');
-    }
+  $config = config('colorbox.settings');
+  $style = $config->get('colorbox_style');
+  if (empty($style) || $style === 'default') {
+    $config->set('colorbox_style', backdrop_get_path('module', 'colorbox') . '/libraries/colorbox/example1');
+    $config->save();
   }
 }
 
 /**
- * Update colorbox style
+ * The Colorbox settings D7 oa_media exported with Strongarm.
  */
-function oa_media_update_7001() {
-  _oa_media_colorbox_install();
+function _oa_media_colorbox_settings() {
+  return array(
+    'colorbox_caption_trim' => '0',
+    'colorbox_caption_trim_length' => '75',
+    'colorbox_compression_type' => 'minified',
+    'colorbox_custom_settings_activate' => '1',
+    'colorbox_fixed' => '1',
+    'colorbox_initialheight' => '250',
+    'colorbox_initialwidth' => '300',
+    'colorbox_inline' => '0',
+    'colorbox_load' => '0',
+    'colorbox_maxheight' => '95%',
+    'colorbox_maxwidth' => '98%',
+    'colorbox_opacity' => '0.85',
+    'colorbox_overlayclose' => '1',
+    'colorbox_pages' => "admin*\nimagebrowser*\nimg_assist*\nimce*\nnode/add/*\nnode/*/edit\nprint/*\nprintpdf/*\nsystem/ajax\nsystem/ajax/*",
+    'colorbox_scrolling' => '1',
+    'colorbox_slideshow' => '0',
+    'colorbox_slideshowauto' => '1',
+    'colorbox_slideshowspeed' => '2500',
+    'colorbox_text_close' => 'Close',
+    'colorbox_text_current' => '{current} of {total}',
+    'colorbox_text_next' => 'Next »',
+    'colorbox_text_previous' => '« Prev',
+    'colorbox_text_start' => 'start slideshow',
+    'colorbox_text_stop' => 'stop slideshow',
+    'colorbox_transition_speed' => '350',
+    'colorbox_transition_type' => 'elastic',
+    'colorbox_visibility' => '0',
+  );
 }
 
+/**
+ * Writes the Strongarm Colorbox settings into colorbox.settings config.
+ */
+function _oa_media_colorbox_settings_install() {
+  $config = config('colorbox.settings');
+  foreach (_oa_media_colorbox_settings() as $key => $value) {
+    $config->set($key, $value);
+  }
+  $config->save();
+}
+
+/**
+ * Applies D7's field_bundle_settings_file__document Strongarm variable.
+ *
+ * Gives the document file type its own teaser, preview, colorbox and link
+ * displays. Merged into what is there, so other modules' settings stay.
+ */
+function _oa_media_document_bundle_settings_install() {
+  $settings = field_bundle_settings('file', 'document');
+  $view_modes = array(
+    'teaser' => TRUE,
+    'preview' => TRUE,
+    'colorbox' => TRUE,
+    'link' => TRUE,
+    'full' => FALSE,
+    'search_index' => FALSE,
+    'search_result' => FALSE,
+    'token' => FALSE,
+  );
+  foreach ($view_modes as $view_mode => $custom) {
+    $settings['view_modes'][$view_mode]['custom_settings'] = $custom;
+  }
+  $settings['extra_fields']['form']['filename'] = array('weight' => '-10');
+  $settings['extra_fields']['form']['preview'] = array('weight' => '-5');
+  $settings['extra_fields']['display']['file'] = array(
+    'colorbox' => array('weight' => '1', 'visible' => TRUE),
+    'preview' => array('weight' => '1', 'visible' => TRUE),
+    'link' => array('weight' => '0', 'visible' => TRUE),
+    'default' => array('weight' => '1', 'visible' => TRUE),
+  );
+  field_bundle_settings('file', 'document', $settings);
+}
+
+/**
+ * Applies D7's Features override of media's media_default view.
+ *
+ * Adds Space and Section exposed filters (through the files' field_oa_media
+ * nodes) to the media browser library and "My files" tabs, and drops the
+ * file name link. The view is media's config, so it is changed in place.
+ */
+function _oa_media_media_default_view_install() {
+  $config = config('views.view.media_default');
+  if ($config->isNew()) {
+    return;
+  }
+  $space_filter = array(
+    'id' => 'og_group_ref_target_id',
+    'table' => 'og_membership',
+    'field' => 'og_group_ref_target_id',
+    'relationship' => 'reverse_field_oa_media_node',
+    'exposed' => TRUE,
+    'expose' => array(
+      'operator_id' => 'og_group_ref_target_id_op',
+      'label' => 'Space',
+      'operator' => 'og_group_ref_target_id_op',
+      'identifier' => 'og_group_ref_target_id',
+      'remember_roles' => array(
+        2 => 2,
+        1 => 0,
+        3 => 0,
+        4 => 0,
+      ),
+    ),
+  );
+  $section_filter = array(
+    'id' => 'oa_section_ref_target_id',
+    'table' => 'field_data_oa_section_ref',
+    'field' => 'oa_section_ref_target_id',
+    'relationship' => 'reverse_field_oa_media_node',
+    'exposed' => TRUE,
+    'expose' => array(
+      'operator_id' => 'oa_section_ref_target_id_op',
+      'label' => 'Section',
+      'operator' => 'oa_section_ref_target_id_op',
+      'identifier' => 'oa_section_ref_target_id',
+    ),
+  );
+  $relationship = array(
+    'id' => 'reverse_field_oa_media_node',
+    'table' => 'file_managed',
+    'field' => 'reverse_field_oa_media_node',
+  );
+
+  $base = 'display.default.display_options.';
+  $config->set($base . 'filters.oa_section_ref_target_id', $section_filter);
+  $config->set($base . 'filters.og_group_ref_target_id', $space_filter);
+  $config->set($base . 'relationships', array('reverse_field_oa_media_node' => $relationship));
+  $config->clear($base . 'fields.filename.link_to_file');
+
+  $display = $config->get('display.media_browser_my_files');
+  if ($display) {
+    $base = 'display.media_browser_my_files.display_options.';
+    $config->set($base . 'filters.oa_section_ref_target_id', $section_filter);
+    $config->set($base . 'filters.og_group_ref_target_id', $space_filter + array('value' => 'All'));
+    $config->set($base . 'relationships.reverse_field_oa_media_node', $relationship + array('label' => 'field_oa_media_1'));
+  }
+  $config->save();
+  if (function_exists('views_invalidate_cache')) {
+    views_invalidate_cache();
+  }
+}

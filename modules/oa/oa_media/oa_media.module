@@ -2,14 +2,16 @@
 /**
  * @file
  * Code for the Open Atrium Media feature.
+ *
+ * Backdrop port: the Features exports are in config/ (field_file_title),
+ * oa_media.install (Colorbox settings, document view modes, the media_default
+ * view filters) and oa_media.file_default_displays.inc (imported into core's
+ * file display config by file_entity). See PORTING.md.
  */
 
-include_once 'oa_media.features.inc';
 /**
- * @file
- */
-
-/**
+ * Implements hook_theme_registry_alter().
+ *
  * Override theme function for Media Colorbox
  * to fix image resizing
  * copied from http://drupal.org/node/1514406
@@ -25,13 +27,13 @@ function oa_media_theme_registry_alter(&$theme_registry) {
  */
 function oa_media_field_formatter_info() {
   return array(
-   'oa_media_formatter' => array(
+    'oa_media_formatter' => array(
       'label' => t('First Image'),
       'field types' => array('file'),
       'settings'  => array(
         'image_style' => 'thumbnail',
       ),
-    )
+    ),
   );
 }
 
@@ -47,11 +49,10 @@ function oa_media_field_formatter_settings_form($field, $instance, $view_mode, $
   $element = array();
 
   if ($display['type'] == 'oa_media_formatter') {
-    // Build options array.
-    $styles = image_styles();
+    // Build options array. Backdrop image styles are keyed by machine name.
     $style_options = array();
-    foreach ($styles as $style) {
-      $style_options[$style['name']] = $style['name'];
+    foreach (image_styles() as $name => $style) {
+      $style_options[$name] = $name;
     }
 
     $element['image_style'] = array(
@@ -67,6 +68,20 @@ function oa_media_field_formatter_settings_form($field, $instance, $view_mode, $
 }
 
 /**
+ * Implements hook_field_formatter_settings_summary().
+ *
+ * Backdrop's Manage display only shows the settings form link when there is a
+ * summary.
+ */
+function oa_media_field_formatter_settings_summary($field, $instance, $view_mode) {
+  $display = $instance['display'][$view_mode];
+  if ($display['type'] == 'oa_media_formatter') {
+    return t('Image style: @style', array('@style' => $display['settings']['image_style']));
+  }
+  return '';
+}
+
+/**
  * Implements hook_field_formatter_view().
  */
 function oa_media_field_formatter_view($entity_type, $entity, $field, $instance, $langcode, $items, $display) {
@@ -74,9 +89,12 @@ function oa_media_field_formatter_view($entity_type, $entity, $field, $instance,
   $element = array();
   if ($display['type'] == 'oa_media_formatter') {
     foreach ($items as $delta => $item) {
-      if ($item['type'] == 'image') {
+      // D7 file items carried the file entity's type; when they don't (a
+      // file that was never classified), go by the MIME type.
+      $type = isset($item['type']) ? $item['type'] : '';
+      if ($type == 'image' || ($type === '' && isset($item['filemime']) && strpos($item['filemime'], 'image/') === 0)) {
         $settings = $display['settings'];
-        $image = theme('image_style', array('style_name' => $settings['image_style'], 'path' => $item['uri']));
+        $image = theme('image_style', array('style_name' => $settings['image_style'], 'uri' => $item['uri']));
 
         $element[0] = array(
           '#markup' => '<div class="oa-media-first-thumbnail">' . $image . "</div>",
@@ -91,8 +109,9 @@ function oa_media_field_formatter_view($entity_type, $entity, $field, $instance,
 }
 
 /**
- * Override for theme_media_colorbox.
- * We need to override the paths to support private file system access
+ * Override for theme_media_colorbox().
+ *
+ * We need to override the paths to support private file system access.
  */
 function oa_media_media_colorbox($variables) {
   $entity_id = $variables['entity_id'];
@@ -101,7 +120,7 @@ function oa_media_media_colorbox($variables) {
   $field_name = isset($field['field_name']) ? $field['field_name'] : '';
   $settings = $variables['display_settings'];
 
-//switch to figure out where caption should come from
+  // Switch to figure out where caption should come from.
   switch ($settings['colorbox_caption']) {
     case 'title':
       $caption = $variables['title'];
@@ -113,11 +132,12 @@ function oa_media_media_colorbox($variables) {
       $caption = '';
   }
 
-  // Shorten the caption for the example styles or when caption shortening is active.
-  $colorbox_style = variable_get('colorbox_style', 'default');
-  $trim_length = variable_get('colorbox_caption_trim_length', 75);
-  if ((variable_get('colorbox_caption_trim', 0)) && (drupal_strlen($caption) > $trim_length)) {
-    $caption = drupal_substr($caption, 0, $trim_length - 5) . '...';
+  // Shorten the caption when caption shortening is active.
+  $colorbox = config('colorbox.settings');
+  $trim_length = $colorbox->get('colorbox_caption_trim_length');
+  $trim_length = $trim_length ? $trim_length : 75;
+  if ($colorbox->get('colorbox_caption_trim') && (backdrop_strlen($caption) > $trim_length)) {
+    $caption = backdrop_substr($caption, 0, $trim_length - 5) . '...';
   }
 
   // Build the gallery id.
@@ -143,30 +163,31 @@ function oa_media_media_colorbox($variables) {
 
   $class = 'media-colorbox ' . $variables['item_class'];
 
-  //load file and render for select view mode
+  // Load file and render for select view mode.
+  $text = '';
   if ($file_id != NULL) {
     $file = file_load($file_id);
     $fview = file_view($file, $settings['file_view_mode'], $variables['langcode']);
-    // override the path with the proper private file access
+    // Override the path with the proper private file access.
     if ($file->type == 'image') {
       $variables['path'] = file_create_url($file->uri);
     }
-    elseif (($file->type == 'document') &&
-      isset($fview['file']['#theme']) && ($fview['file']['#theme'] == 'file_entity_download_link')) {
-      // don't use colorbox popup for document download links
+    elseif (($file->type == 'document') && isset($fview['file']['#theme'])
+      && in_array($fview['file']['#theme'], array('file_download_link', 'file_entity_download_link'))) {
+      // Don't use colorbox popup for document download links. D7's
+      // file_entity_download_link is core's file_download_link on Backdrop.
       $variables['path'] = file_create_url($file->uri);
       $class = '';
     }
-    $text = drupal_render($fview);
+    $text = backdrop_render($fview);
   }
   elseif (isset($variables['item'])) {
-    $text = drupal_render($variables['item']);
+    $text = backdrop_render($variables['item']);
   }
-  //strip anchor tags as rendered output will be wrapped by another anchor tag
-  //fix for issue #1477662
+  // Strip anchor tags as rendered output will be wrapped by another anchor
+  // tag, fix for issue #1477662.
   $stripped_text = media_colorbox_strip_only($text, 'a');
   $output = theme('link', array(
-    //'text' => drupal_render($variables['item']),
     'text' => $stripped_text,
     'path' => $variables['path'],
     'options' => array(
@@ -187,7 +208,10 @@ function oa_media_media_colorbox($variables) {
 }
 
 /**
- * Implementation of hook_file_default_displays_alter()
+ * Implements hook_file_default_displays_alter().
+ *
+ * file_entity runs this when it imports the default displays into core's
+ * file display config.
  */
 function oa_media_file_default_displays_alter(&$default_displays) {
   // Display the 'Generic file' display on video preview.
@@ -195,31 +219,30 @@ function oa_media_file_default_displays_alter(&$default_displays) {
     $default_displays['video__teaser__file_field_file_default']->status = FALSE;
   }
 
-  // Set the default video configuration for videos
+  // Set the default video configuration for videos.
   if (!empty($default_displays['video__teaser__media_vimeo_video'])) {
     $default_displays['video__teaser__media_vimeo_video']->status = FALSE;
   }
 
-  // Set the default video configuration for videos
+  // Set the default video configuration for videos.
   if (!empty($default_displays['video__teaser__media_youtube_video'])) {
     $default_displays['video__teaser__media_youtube_video']->status = FALSE;
   }
 
-  // Set the default image style for videos to be our custom video image style
+  // Set the default image style for videos to be our custom video image style.
   if (!empty($default_displays['video__teaser__media_vimeo_image'])) {
     $default_displays['video__teaser__media_vimeo_image']->settings['image_style'] = 'panopoly_image_quarter';
   }
 
-  // Set the default image style for videos to be our custom video image style
+  // Set the default image style for videos to be our custom video image style.
   if (!empty($default_displays['video__teaser__media_youtube_image'])) {
     $default_displays['video__teaser__media_youtube_image']->settings['image_style'] = 'panopoly_image_quarter';
   }
 
-  // Set the default video configuration for videos
+  // Set the default video configuration for videos.
   if (!empty($default_displays['image__teaser__file_field_image'])) {
     $default_displays['image__teaser__file_field_image']->settings['image_style'] = 'panopoly_image_quarter';
   }
-
 }
 
 /**
@@ -228,18 +251,30 @@ function oa_media_file_default_displays_alter(&$default_displays) {
 function oa_media_views_query_alter(&$view, &$query) {
   $in_wysiwyg = (isset($_GET['id']) && ($_GET['id'] == 'media_wysiwyg'));
   if (($query->base_table == 'file_managed') && (!empty($view->filter['og_group_ref_target_id']->options['exposed']))) {
-    // Modify file views with space filters to handle media attached to nodes and paragraphs
+    // The space filter goes through the reverse_field_oa_media_node
+    // relationship, which Views only offers once field_oa_media has an
+    // instance on a node type (oa_discussion, oa_wiki, ...). Without it there
+    // is no node table to join og_membership to.
+    if (empty($query->relationships['field_oa_media_file_managed'])) {
+      return;
+    }
 
-    // Ensure we have a relationship between og_membership and oa_media file
+    // Modify file views with space filters to handle media attached to nodes
+    // and paragraphs.
+    $og_membership = array();
+
+    // Ensure we have a relationship between og_membership and oa_media file.
     if (!empty($query->table_queue['field_oa_media_file_managed__og_membership'])) {
-      // Table already exists because user is probably filtering on space already
+      // Table already exists because user is probably filtering on space
+      // already.
       $og_membership[] = 'field_oa_media_file_managed__og_membership';
 
-      // This should be a left join or the results will not show for paragraphs.
+      // This should be a left join or the results will not show for
+      // paragraphs.
       $query->table_queue['field_oa_media_file_managed__og_membership']['join']->type = "LEFT";
     }
     else {
-      // If og_membership not present, then add it
+      // If og_membership not present, then add it.
       $join = new views_join();
       $join->construct('og_membership', 'field_oa_media_file_managed', 'nid', 'etid', array(
         array('field' => 'entity_type', 'value' => 'node'),
@@ -247,9 +282,9 @@ function oa_media_views_query_alter(&$view, &$query) {
       $og_membership[] = $query->ensure_table('og_membership', 'field_oa_media_file_managed', $join);
     }
 
-    // PART ONE: Add a relationship to check for media in oa_related fields
+    // PART ONE: Add a relationship to check for media in oa_related fields.
     if (module_exists('oa_related')) {
-      // First, relate files stored in paragraph items
+      // First, relate files stored in paragraph items.
       $join = new views_join();
       $join->construct('field_data_field_oa_media', 'file_managed', 'fid', 'field_oa_media_fid', array(
         array('field' => 'entity_type', 'value' => 'paragraphs_item'),
@@ -257,35 +292,38 @@ function oa_media_views_query_alter(&$view, &$query) {
       ));
       $paragraph = $query->add_relationship('paragraph_media', $join, 'field_data_field_oa_media', 'file_managed');
 
-      // Next, grab the oa_related node field for those paragraphs
+      // Next, grab the oa_related node field for those paragraphs.
       $join = new views_join();
       $join->construct('field_data_field_oa_related', $paragraph, 'entity_id', 'field_oa_related_value', array(
         array('field' => 'entity_type', 'value' => 'node'),
       ));
       $related_node = $query->add_relationship('related_node', $join, 'field_data_field_oa_related', $paragraph);
 
-      // Finally, grab the og_membership of the node associated with the oa_related field
+      // Finally, grab the og_membership of the node associated with the
+      // oa_related field.
       $join = new views_join();
       $join->construct('og_membership', $related_node, 'entity_id', 'etid', array(
         array('field' => 'entity_type', 'value' => 'node'),
       ));
       $og_membership[] = $query->ensure_table('og_membership', $related_node, $join);
 
-      // PART TWO: Add a relationship to check for media in oa_related fields in comments
+      // PART TWO: Add a relationship to check for media in oa_related fields
+      // in comments.
       if (module_exists('oa_comment')) {
-        // First, grab the oa_related comment fields for the above paragraphs
+        // First, grab the oa_related comment fields for the above paragraphs.
         $join = new views_join();
         $join->construct('field_data_field_oa_related', $paragraph, 'entity_id', 'field_oa_related_value', array(
           array('field' => 'entity_type', 'value' => 'comment'),
         ));
         $related_comment = $query->add_relationship('related_comment', $join, 'field_data_field_oa_related', $paragraph);
 
-        // Next, grab the comment associated with the oa_related field
+        // Next, grab the comment associated with the oa_related field.
         $join = new views_join();
         $join->construct('comment', $related_comment, 'entity_id', 'cid');
         $comment_node = $query->add_relationship('comment_node', $join, 'comment', $related_comment);
 
-        // Finally, grab the og_membership of the node associated with the comment
+        // Finally, grab the og_membership of the node associated with the
+        // comment.
         $join = new views_join();
         $join->construct('og_membership', $comment_node, 'nid', 'etid', array(
           array('field' => 'entity_type', 'value' => 'node'),
@@ -294,11 +332,11 @@ function oa_media_views_query_alter(&$view, &$query) {
       }
     }
 
-    // Now update the filters for the various og_membership relationships
+    // Now update the filters for the various og_membership relationships.
     if (!empty($view->exposed_raw_input['og_group_ref_target_id'])
       && is_numeric($view->exposed_raw_input['og_group_ref_target_id'])) {
 
-      // user is filtering on group, so alter the existing where condition
+      // User is filtering on group, so alter the existing where condition.
       $gid = $view->exposed_raw_input['og_group_ref_target_id'];
       $group = $query->set_where_group('AND');
       foreach ($query->where[1]['conditions'] as $key => $condition) {
@@ -307,10 +345,10 @@ function oa_media_views_query_alter(&$view, &$query) {
         if (!empty($condition['field'])
           && is_string($condition['field'])
           && ($condition['field'] === $column
-            || substr($condition['field'], -strlen($column)-2) === "__{$column}")) {
+            || substr($condition['field'], -strlen($column) - 2) === "__{$column}")) {
 
           // Move the condition to our new where group.
-          // Loop through all og_membership relations
+          // Loop through all og_membership relations.
           $new_condition = db_or();
           foreach ($og_membership as $table) {
             $new_condition->condition("{$table}.gid", $gid);
@@ -321,10 +359,10 @@ function oa_media_views_query_alter(&$view, &$query) {
         }
       }
     }
-    else if (!$in_wysiwyg) {
-      // view not filtered, but ensure only media assigned to a group is shown
+    elseif (!$in_wysiwyg) {
+      // View not filtered, but ensure only media assigned to a group is shown.
       $new_condition = db_or();
-      // Loop through all og_membership relations
+      // Loop through all og_membership relations.
       foreach ($og_membership as $table) {
         $new_condition->condition("{$table}.gid", NULL, 'IS NOT NULL');
       }
@@ -333,4 +371,3 @@ function oa_media_views_query_alter(&$view, &$query) {
     }
   }
 }
-
