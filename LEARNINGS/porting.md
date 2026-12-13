@@ -25,3 +25,16 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: Backdrop's test runner runs as user 1 in the test process (like
   D7), so `og_user_access()`/`user_access()` calls made directly in a test
   method pass for any permission unless you swap `$GLOBALS['user']`.
+- 2026-12-13 (theme port): Backdrop SimpleTest only discovers `*.tests.info`
+  in module directories, so theme tests live in a hidden test module
+  (`modules/oa/oa_themes_test`). CTools' `_ctools_list_themes()` caches the
+  enabled themes in a plain `static`, so a test that enables themes in setUp()
+  can't see their Panels plugin dirs via `ctools_plugin_get_directories()`.
+- 2026-12-13 (theme port): D7 themes' gulp-sass-glob imports
+  (`@import "dir/**/*";`) need expanding before Dart Sass;
+  `themes/build/build-css.sh` does it. Bootstrap 3 CSS clashes with Backdrop's
+  admin bar (`a.alert` badge, `ul` margins, Radix hover-dropdown JS on its
+  `.dropdown` lists): fixed in oa_basetheme's backdrop.css / radix.script.js.
+- 2026-12-13 (theme port): with Bartik's replacement, `user/login` renders in
+  the admin theme (Seven) on the openatrium profile, so front-end theme tests
+  must use another page.
