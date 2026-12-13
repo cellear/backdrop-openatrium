@@ -140,6 +140,14 @@ class oa_filesWeb extends oa_coreBaseWebTest {
       'uid' => 1,
       'field_oa_section' => array(LANGUAGE_NONE => array(array('tid' => $term->tid))),
     ));
+    // The section form's JavaScript picks the type's layout; do it here.
+    $section = node_load($section->nid, NULL, TRUE);
+    $handler = panelizer_entity_plugin_get_handler('node');
+    $panelizer = $handler->get_default_panelizer_object('oa_section.page_manager', 'node:oa_section:oa_section_files');
+    $panelizer->did = NULL;
+    $section->panelizer['page_manager'] = $panelizer;
+    node_save($section);
+
     $node = node_load($this->document->nid, NULL, TRUE);
     $node->oa_section_ref[LANGUAGE_NONE][0]['target_id'] = $section->nid;
     node_save($node);
