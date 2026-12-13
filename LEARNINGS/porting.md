@@ -185,3 +185,22 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: Backdrop's equivalent of D7's `hook_page_build()` page override is the menu route handler (`system.core:menu_route_handler`, set to `layout_route_handler` by Layout). Panels Everywhere installs its own handler that falls back to Layout's; to hand Layout content you already built, swap the router item's page callback and `menu_set_item(NULL, $item)` (Layout's main-content block calls the page callback itself). See modules/contrib/panels_everywhere/PORTING.md.
 - 2026-12-13: Backdrop's standard profile front page `home` is a Layout page (`layout_page_callback`), not D7's `node` listing; tests that check the front page need `site_frontpage` = `node`. The default theme is Basis, not Bartik.
 - 2026-12-13: `module_exists('block')` is TRUE on Backdrop (Custom blocks) but there's no `{block}` table; CTools' block pane queried it (fixed in backdrop-panopoly PR 68).
+- 2026-12-13: Vendored backdrop-contrib test suites are often stale against
+  their own Backdrop port. Usual causes: content types created in tests have
+  comments disabled/closed (`settings` comment_enabled / comment_default) and
+  field labels hidden by default; no hook_node_info() (ship
+  `config/node.type.*.json` in the test module); `TaxonomyVocabulary` objects;
+  no field instance IDs; node IDs don't start at 1 on test sites; Field UI
+  pages need `administer fields`; unlimited file widgets use `files[..][]`.
+- 2026-12-13: `og_context('node', $node)` caches the context under that
+  group's ID, so a later bare `og_context()` doesn't see it (D7 OG 2.x too).
+  To force a context in tests, add an OG context provider and enable it with
+  `og_context_negotiation_set()`.
+- 2026-12-13: Panopoly's profile-specific SimpleTests run in this repo under
+  the testing profile; PanopolyThemeWebTestCase now detects the missing
+  panopoly profile and enables what the profile would (backdrop-panopoly
+  PR 70). Other Panopoly classes that set `$profile = 'panopoly'` pass only
+  because their setUp() enables what they need.
+- 2026-12-13: Running backdrop-panopoly's test-site.sh next to this repo's
+  sites: its DB names (backdrop, bdtest) are hard-coded, so a copy with other
+  DB names plus SITE_A/SITE_B/PORT_A/PORT_B overrides is needed.
