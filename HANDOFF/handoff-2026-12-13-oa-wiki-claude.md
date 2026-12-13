@@ -36,3 +36,6 @@ install setup and oa_coreSmoke's Document part. Notes:
 ## Open
 
 - workbench_moderation integration dropped (no Backdrop port).
+- Merged after oa_media (P3 task 5): OaMediaWebTestCase assumed no type has
+  field_oa_media before the test adds it; with oa_wiki's instance the media
+  library is space-filtered from the start. The test now checks either case.
