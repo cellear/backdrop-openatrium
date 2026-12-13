@@ -50,3 +50,11 @@ li.dhtml-folder.collapsed {
   list-style-image: url("images/folder-closed-white.png") !important;
 }
 
+
+/*
+ * Backdrop port: list-style-image is inherited, so keep the folder icons off
+ * the leaves inside an expanded folder.
+ */
+li.dhtml-menu.leaf {
+  list-style-image: none;
+}

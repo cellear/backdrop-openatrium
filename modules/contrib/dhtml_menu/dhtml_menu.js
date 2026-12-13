@@ -8,22 +8,25 @@
 
 
 (function($) {
-Drupal.dhtmlMenu = {};
-Drupal.dhtmlMenu.animation = {show:{}, hide:{}, count:0};
+Backdrop.dhtmlMenu = {};
+Backdrop.dhtmlMenu.animation = {show:{}, hide:{}, count:0};
 
 /**
  * Initialize the module's JS functions
  */
-Drupal.behaviors.dhtmlMenu = {
+Backdrop.behaviors.dhtmlMenu = {
   attach: function() {
-    var settings = Drupal.settings.dhtmlMenu;
+    var settings = Backdrop.settings.dhtmlMenu;
 
     // Initialize the animation effects from the settings.
-    for (i in settings.animation.effects) {
+    // Backdrop port: attach runs again after AJAX requests, so reset the
+    // effects here and bind the item handlers only once (jQuery.once).
+    Backdrop.dhtmlMenu.animation = {show:{}, hide:{}, count:0};
+    for (var i in settings.animation.effects) {
       if (settings.animation.effects[i]) {
-        Drupal.dhtmlMenu.animation.show[i] = 'show';
-        Drupal.dhtmlMenu.animation.hide[i] = 'hide';
-        Drupal.dhtmlMenu.animation.count++;
+        Backdrop.dhtmlMenu.animation.show[i] = 'show';
+        Backdrop.dhtmlMenu.animation.hide[i] = 'hide';
+        Backdrop.dhtmlMenu.animation.count++;
       }
     }
 
@@ -61,7 +64,7 @@ Drupal.behaviors.dhtmlMenu = {
      * Create the markup for the bullet overlay, and the amount to shift it to the right in RTL mode.
      */
     else if (settings.nav == 'bullet') {
-      var bullet = $('<a href="#" class="dhtml-menu-icon"></a>');
+      var bullet = $('<a href="#" class="dhtml-menu-icon" role="button" aria-label="' + Backdrop.t('Expand or collapse') + '"></a>');
       var rtl = $('html').attr('dir') == 'rtl' ? Math.ceil($('.menu li').css('margin-right').replace('px', '')) + 1 : 0;
     }
 
@@ -74,7 +77,7 @@ Drupal.behaviors.dhtmlMenu = {
     }
 
     /* Add jQuery effects and listeners to all menu items. */
-    $('ul.menu li.dhtml-menu:not(.leaf)').each(function() {
+    $('ul.menu li.dhtml-menu:not(.leaf)').once('dhtml-menu').each(function() {
       var li = $(this);
       var link = $(this).find('a:first');
       var ul = $(this).find('ul:first');
@@ -91,7 +94,7 @@ Drupal.behaviors.dhtmlMenu = {
         /* When using double-click:
          * - Add a dblclick event handler that allows the normal link action to complete.
          */
-        else if (settings.nav == 'doubleclick') {
+        else if (settings.nav == 'doubleclick' || settings.nav == 'double-click') {
           link.dblclick(function(e) {
             return true;
           });
@@ -106,9 +109,9 @@ Drupal.behaviors.dhtmlMenu = {
         else if (settings.nav == 'bullet') {
           li.addClass('dhtml-folder');
           var b = bullet.clone().prependTo(link).click(function(e) {
-            Drupal.dhtmlMenu.toggleMenu(li, link, ul);
+            Backdrop.dhtmlMenu.toggleMenu(li, link, ul);
             if (settings.effects.remember) {
-              Drupal.dhtmlMenu.cookieSet();
+              Backdrop.dhtmlMenu.cookieSet();
             }
             return false;
           });
@@ -125,7 +128,7 @@ Drupal.behaviors.dhtmlMenu = {
          */
         else if (settings.nav == 'hover') {
           link.mouseenter(function(e) {
-              Drupal.dhtmlMenu.switchMenu(li, link, ul, true);
+              Backdrop.dhtmlMenu.switchMenu(li, link, ul, true);
           });
           li.mouseleave(function(e) {
             // Only collapse the menu if it was initially collapsed.
@@ -136,7 +139,7 @@ Drupal.behaviors.dhtmlMenu = {
                */
               setTimeout(function() {
                 if (!freeze) {
-                  Drupal.dhtmlMenu.switchMenu(li, link, ul, false);
+                  Backdrop.dhtmlMenu.switchMenu(li, link, ul, false);
                 }
               }, 10);
             }
@@ -152,7 +155,7 @@ Drupal.behaviors.dhtmlMenu = {
             if (li.hasClass('expanded')) {
               return true;
             }
-            Drupal.dhtmlMenu.toggleMenu(li, link, ul);
+            Backdrop.dhtmlMenu.toggleMenu(li, link, ul);
             $('.dhtml-menu-open').removeClass('dhtml-menu-open');
             $('li.dhtml-menu.expanded').addClass('dhtml-menu-open');
             return false;
@@ -160,11 +163,11 @@ Drupal.behaviors.dhtmlMenu = {
         }
 
         // These three options make links simply toggle when clicked.
-        if (settings.nav == 'clone' || settings.nav == 'doubleclick' || settings.nav == 'none') {
+        if (settings.nav == 'clone' || settings.nav == 'doubleclick' || settings.nav == 'double-click' || settings.nav == 'none') {
           link.click(function(e) {
-            Drupal.dhtmlMenu.toggleMenu(li, link, ul);
+            Backdrop.dhtmlMenu.toggleMenu(li, link, ul);
             if (settings.effects.remember) {
-              Drupal.dhtmlMenu.cookieSet();
+              Backdrop.dhtmlMenu.cookieSet();
             }
             return false;
           });
@@ -194,9 +197,9 @@ Drupal.behaviors.dhtmlMenu = {
  * @param ul
  *   Object. The <ul> element containing the sub-items.
  */
-Drupal.dhtmlMenu.toggleMenu = function(li, link, ul) {
+Backdrop.dhtmlMenu.toggleMenu = function(li, link, ul) {
   // Make it open if closed, close if open.
-  Drupal.dhtmlMenu.switchMenu(li, link, ul, !li.hasClass('expanded'));
+  Backdrop.dhtmlMenu.switchMenu(li, link, ul, !li.hasClass('expanded'));
 }
 
 /**
@@ -210,16 +213,16 @@ Drupal.dhtmlMenu.toggleMenu = function(li, link, ul) {
  * @param ul
  *   Object. The <ul> element containing the sub-items.
  */
-Drupal.dhtmlMenu.switchMenu = function(li, link, ul, open) {
+Backdrop.dhtmlMenu.switchMenu = function(li, link, ul, open) {
   // No need for switching. Menu is already in desired state.
   if (open == li.hasClass('expanded')) {
     return;
   }
 
-  var effects = Drupal.settings.dhtmlMenu.effects;
+  var effects = Backdrop.settings.dhtmlMenu.effects;
 
   if (open) {
-    Drupal.dhtmlMenu.animate(ul, 'show');
+    Backdrop.dhtmlMenu.animate(ul, 'show');
     li.removeClass('collapsed').addClass('expanded');
 
     // If the siblings effect is on, close all sibling menus.
@@ -253,12 +256,12 @@ Drupal.dhtmlMenu.switchMenu = function(li, link, ul, open) {
         .removeClass('own-children-temp')
         .removeClass('sibling-children-temp');
 
-      Drupal.dhtmlMenu.animate(siblings.find('ul:first'), 'hide');
+      Backdrop.dhtmlMenu.animate(siblings.find('ul:first'), 'hide');
       siblings.removeClass('expanded').addClass('collapsed');
     }
   }
   else {
-    Drupal.dhtmlMenu.animate(ul, 'hide');
+    Backdrop.dhtmlMenu.animate(ul, 'hide');
     li.removeClass('expanded').addClass('collapsed');
 
     // If children are closed automatically, find and close them now.
@@ -281,9 +284,9 @@ Drupal.dhtmlMenu.switchMenu = function(li, link, ul, open) {
  * @param action
  *   One of either 'show' or 'hide'.
  */
-Drupal.dhtmlMenu.animate = function(element, action) {
-  var effects = Drupal.dhtmlMenu.animation;
-  var speed = Drupal.settings.dhtmlMenu.animation.speed;
+Backdrop.dhtmlMenu.animate = function(element, action) {
+  var effects = Backdrop.dhtmlMenu.animation;
+  var speed = Backdrop.settings.dhtmlMenu.animation.speed;
 
   if (effects.count) {
     element.animate(effects[action], speed * 1);
@@ -296,7 +299,7 @@ Drupal.dhtmlMenu.animate = function(element, action) {
 /**
  * Saves the dhtml_menu cookie.
  */
-Drupal.dhtmlMenu.cookieSet = function() {
+Backdrop.dhtmlMenu.cookieSet = function() {
   var expanded = new Array();
   $('li.expanded').each(function() {
     expanded.push(this.id);

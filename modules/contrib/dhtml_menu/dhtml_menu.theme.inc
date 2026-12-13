@@ -11,25 +11,36 @@
  * Adds the required HTML attributes and loads subtrees if necessary.
  */
 function dhtml_menu_preprocess_menu_link(&$variables) {
-  $cookie = &drupal_static(__FUNCTION__);
-  $settings = variable_get('dhtml_menu_settings');
+  $cookie = &backdrop_static(__FUNCTION__);
+  $settings = &backdrop_static(__FUNCTION__ . ':settings');
+  if (!isset($settings)) {
+    $settings = dhtml_menu_settings();
+  }
 
   // Parse the cookie, if it is enabled.
   if (!isset($cookie)) {
     if ($settings['effects']['remember'] && $settings['nav'] != 'open' && $settings['effects']['siblings'] != 'close-all') {
-      $cookie = explode(',', @$_COOKIE['dhtml_menu']);
+      $cookie = isset($_COOKIE['dhtml_menu']) ? explode(',', $_COOKIE['dhtml_menu']) : array();
     }
     else {
       $cookie = array();
     }
   }
 
+  // Only real menu links (not local tasks or render arrays built by hand).
+  if (empty($variables['element']['#original_link'])) {
+    return;
+  }
+
   // Saves a lot of code.
   $l = &$variables['element']['#original_link'];
 
   // Determine if the menu is blacklisted or not whitelisted.
+  if (empty($l['menu_name']) || empty($l['mlid'])) {
+    return;
+  }
   $disabled = ($settings['filter']['type'] == 'blacklist') == !empty($settings['filter']['list'][$l['menu_name']]);
-  if (empty($l['menu_name']) || empty($l['mlid']) || $disabled) {
+  if ($disabled) {
     return;
   }
 
@@ -44,9 +55,17 @@ function dhtml_menu_preprocess_menu_link(&$variables) {
   }
 
   // If the current item can expand, and is neither saved as open nor in the active trail, close it.
-  if ($l['has_children'] && !$l['in_active_trail'] && !in_array($variables['element']['#attributes']['id'], $cookie)) {
+  if ($l['has_children'] && empty($l['in_active_trail']) && !in_array($variables['element']['#attributes']['id'], $cookie)) {
     $variables['element']['#attributes']['class'][] = 'collapsed';
     $variables['element']['#attributes']['class'][] = 'start-collapsed';
+  }
+  // Backdrop port: an item remembered as open whose subtree was loaded above
+  // still has the "collapsed" class from menu_tree_output(), so the first
+  // click would "open" it again. Mark it expanded instead.
+  elseif ($l['has_children'] && !empty($variables['element']['#below'])) {
+    $classes = array_diff($variables['element']['#attributes']['class'], array('collapsed'));
+    $classes[] = 'expanded';
+    $variables['element']['#attributes']['class'] = array_values(array_unique($classes));
   }
 }
 
