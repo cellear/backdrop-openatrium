@@ -2,19 +2,34 @@
 /**
  * @file
  * Code for the OpenAtrium Discussion feature.
+ *
+ * Backdrop port: the Features exports are config/ (node type, fields, field
+ * group, field bundle settings) and hook_install(); the Panelizer defaults
+ * and the node edit page handler stay CTools exports. See PORTING.md.
  */
-
-include_once 'oa_discussion.features.inc';
 
 /**
- * Implements hook_pre_features_rebuild().
+ * Implements hook_ctools_plugin_api().
  *
- * @see http://drupal.org/node/1549608
+ * Was in oa_discussion.features.inc.
  */
-function oa_discussion_pre_features_rebuild($component) {
-  if ($component == 'user_permission') {
-    drupal_static_reset('panelizer_entity_plugin_get_handler');
+function oa_discussion_ctools_plugin_api($module = NULL, $api = NULL) {
+  if ($module == "page_manager" && $api == "pages_default") {
+    return array("version" => "1");
   }
+  if ($module == "panelizer" && $api == "panelizer") {
+    return array("version" => "1");
+  }
+}
+
+/**
+ * Implements hook_default_message_type().
+ *
+ * Was in oa_discussion.features.inc.
+ */
+function oa_discussion_default_message_type() {
+  module_load_include('inc', 'oa_discussion', 'oa_discussion.message_types');
+  return _oa_discussion_default_message_type();
 }
 
 /**
@@ -27,7 +42,6 @@ function oa_discussion_preprocess_media_thumbnail(&$variables) {
     $variables['element']['#name'] = $variables['element']['#file']->field_file_title[LANGUAGE_NONE][0]['value'];
   }
 }
-
 
 /**
  * Implements hook_form_FORM_ID_alter().

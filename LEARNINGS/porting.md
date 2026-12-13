@@ -321,3 +321,17 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   node types may not reach `hook_node_type_insert()`), and idempotently.
 - 2026-12-13 (command_buttons): core link instances need
   `settings.attributes.configurable_class` or link.module warns on every form.
+- 2026-12-13 (oa_discussion): `SelectQuery::$alterMetaData` is protected on
+  Backdrop; D7 query alters that read it directly fatal. Use
+  `$query->getMetaData('entityreference_selection_handler')` (oa_sections'
+  oa_section_ref alter broke every form with that field).
+- 2026-12-13 (oa_discussion): CTools' comment form / comment wrapper panes
+  passed a stdClass comment; Backdrop's comment form needs a `Comment`
+  entity (fixed in backdrop-panopoly PR 71). Panelizer pages with "New
+  Reply" forms depend on it.
+- 2026-12-13 (oa_discussion): D7 Open Atrium apps got OG permissions
+  ("og permissions" in `*.app.inc`) from the Apps module on enable, and
+  site comment permissions from oa_worktracker's defaultconfig. Neither
+  exists on Backdrop: grant them in the app's hook_install().
+  oa_adminrole only reacts to `hook_node_info()` types, so config-installed
+  types need `oa_adminrole_update_permissions()`/`_og_permissions()` too.

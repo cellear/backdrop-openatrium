@@ -1,0 +1,52 @@
+{
+    "_config_name": "field.instance.node.oa_discussion_post.body",
+    "bundle": "oa_discussion_post",
+    "default_value": null,
+    "deleted": 0,
+    "description": "Enter the Discussion Post Content Here",
+    "display": {
+        "default": {
+            "label": "hidden",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 0
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "hidden",
+            "module": "text",
+            "settings": {
+                "trim_length": 600
+            },
+            "type": "text_summary_or_trimmed",
+            "weight": 1
+        }
+    },
+    "entity_type": "node",
+    "field_name": "body",
+    "label": "Body",
+    "required": 0,
+    "settings": {
+        "display_summary": 1,
+        "text_processing": 1,
+        "user_register_form": false,
+        "allowed_formats": []
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "rows": 20,
+            "summary_rows": 5
+        },
+        "type": "text_textarea_with_summary",
+        "weight": 3
+    },
+    "default_value_function": null
+}

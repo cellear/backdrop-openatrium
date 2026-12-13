@@ -70,3 +70,9 @@ module is the unmodified D7 code.
 - Remaining exceptions are pre-existing: Panelizer "view modes" warnings
   and panels_renderer_ipe `html_entity_decode(NULL)` (both in
   modules/panopoly).
+
+## Later changes
+
+- P3 task 1 (oa_discussion): `oa_sections_query_entityreference_alter()`
+  uses `$query->getMetaData()`; Backdrop's `alterMetaData` is protected, so
+  every form with an `oa_section_ref` select fataled.
