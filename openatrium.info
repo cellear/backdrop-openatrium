@@ -152,6 +152,7 @@ dependencies[] = bootstrap_library
 dependencies[] = chosen
 dependencies[] = views_load_more
 dependencies[] = entity_token
+dependencies[] = diff
 dependencies[] = realname
 
 ; Open Atrium modules (modules/oa/), added as they are ported. oa_core comes
@@ -162,5 +163,11 @@ dependencies[] = oa_config
 dependencies[] = oa_variables
 dependencies[] = oa_update
 dependencies[] = oa_section_context
+dependencies[] = oa_access
+dependencies[] = oa_adminrole
+dependencies[] = oa_permissions
+dependencies[] = oa_date
+dependencies[] = oa_diff
+dependencies[] = oa_wysiwyg
 dependencies[] = oa_users
 dependencies[] = oa_panopoly_users

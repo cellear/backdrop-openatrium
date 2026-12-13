@@ -1,0 +1,5 @@
+[OaWysiwygTestCase]
+name = Open Atrium WYSIWYG
+description = Table button, table tags and list styles on Panopoly's WYSIWYG format.
+group = OA
+file = tests/oa_wysiwyg.test

@@ -1,0 +1,8 @@
+name = Open Atrium Access Test
+description = A test module to help with the unit tests for Open Atrium Access.
+package = Open Atrium
+backdrop = 1.x
+type = module
+hidden = TRUE
+dependencies[] = oa_access
+

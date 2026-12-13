@@ -198,6 +198,7 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: Profiles enabling node access modules (og_access) need
   `node_access_rebuild()` at the end of install, or private group content is
   visible to everyone.
+<<<<<<< HEAD
 - 2026-12-13 (oa_users): Backdrop field tokens use the field machine name
   with underscores (`[user:field_user_display_name]`), not D7's hyphens.
 - 2026-12-13 (oa_users): Backdrop has no user edit categories
@@ -214,3 +215,51 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   `hook_default_page_manager_pages_alter()` (oa_core does both).
 - 2026-12-13 (D7 baseline): Docker Hub can answer 429 for `mariadb:10.6`;
   `docker pull mirror.gcr.io/library/mariadb:10.6` and tag it.
+=======
+- 2026-12-13: Vendored backdrop-contrib test suites are often stale against
+  their own Backdrop port. Usual causes: content types created in tests have
+  comments disabled/closed (`settings` comment_enabled / comment_default) and
+  field labels hidden by default; no hook_node_info() (ship
+  `config/node.type.*.json` in the test module); `TaxonomyVocabulary` objects;
+  no field instance IDs; node IDs don't start at 1 on test sites; Field UI
+  pages need `administer fields`; unlimited file widgets use `files[..][]`.
+- 2026-12-13: `og_context('node', $node)` caches the context under that
+  group's ID, so a later bare `og_context()` doesn't see it (D7 OG 2.x too).
+  To force a context in tests, add an OG context provider and enable it with
+  `og_context_negotiation_set()`.
+- 2026-12-13: Panopoly's profile-specific SimpleTests run in this repo under
+  the testing profile; PanopolyThemeWebTestCase now detects the missing
+  panopoly profile and enables what the profile would (backdrop-panopoly
+  PR 70). Other Panopoly classes that set `$profile = 'panopoly'` pass only
+  because their setUp() enables what they need.
+- 2026-12-13: Running backdrop-panopoly's test-site.sh next to this repo's
+  sites: its DB names (backdrop, bdtest) are hard-coded, so a copy with other
+  DB names plus SITE_A/SITE_B/PORT_A/PORT_B overrides is needed.
+- 2026-12-13: Backdrop OG defaults `og.settings:og_group_manager_full_access`
+  to TRUE; Open Atrium sets it FALSE (oa_permissions strongarm). With TRUE a
+  space's author passes every OG permission check regardless of roles.
+- 2026-12-13: A Features permission export ports cleanly as "apply each
+  exported permission once, the first time it exists" from hook_install() and
+  hook_modules_enabled() (oa_permissions): it handles permissions of modules
+  ported later without dependency cycles.
+- 2026-12-13: Backdrop 1.35 core already contains the D7 node access LEFT
+  JOIN fix (d.o 3176634) that Open Atrium patched into D7 core.
+- 2026-12-13: Creating a space by API needs `group_group = 1` as well as
+  `group_access`; without it og_access writes no grants and a "private"
+  space is public.
+- 2026-12-13: Vendored backdrop-contrib diff 1.x-3.5.1: "plain"/marked-down
+  diff states never work (`diff_extract_state()` returns '' not NULL, so
+  `diff_markdown_state()` skips them; upstream issue #44, patched here), and
+  `raw_plain` is no longer in `diff_available_states()`, so
+  `diff_diffs_show(..., 'raw_plain')` silently renders `raw`. Use
+  `_diff_body_rows($old, $new, 'raw_plain')` directly.
+- 2026-12-13: D7 `hook_date_format_types()`/`hook_date_formats()` have no
+  Backdrop hook: save the format with `system_date_format_save()` in
+  hook_install (set `module` so the UI can't delete it) and clear
+  `formats.<name>` from system.date on uninstall.
+- 2026-12-13: Backdrop's filter_html always strips `style`, and CKEditor 5's
+  GHS follows it, so D7 wysiwyg_filter style whitelists can't be ported as
+  config. For list styles use CKEditor's ListProperties with
+  `styles: {useAttribute: true}` (stores `<ol type="a">`) via
+  hook_ckeditor5_config_alter().
+>>>>>>> origin/main
