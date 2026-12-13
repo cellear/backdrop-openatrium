@@ -1,0 +1,72 @@
+<?php
+/**
+ * @file
+ * Default mini panel for PanelsMiniWebTestCase.
+ */
+
+/**
+ * Implements hook_ctools_plugin_api().
+ */
+function panels_mini_test_ctools_plugin_api($module, $api) {
+  if ($module == 'panels_mini' && $api == 'panels_default') {
+    return array('version' => 1);
+  }
+}
+
+/**
+ * Implements hook_default_panels_mini().
+ */
+function panels_mini_test_default_panels_mini() {
+  $export = array();
+
+  $mini = new stdClass();
+  $mini->disabled = FALSE;
+  $mini->api_version = 1;
+  $mini->name = 'panels_mini_test_footer';
+  $mini->category = 'Testing';
+  $mini->admin_title = 'Test footer';
+  $mini->admin_description = '';
+  $mini->requiredcontexts = array();
+  $mini->contexts = array();
+  $mini->relationships = array();
+  $display = new panels_display();
+  $display->layout = 'onecol';
+  $display->layout_settings = array();
+  $display->panel_settings = array();
+  $display->cache = array();
+  $display->title = 'Mini footer title';
+  $display->uuid = '9c1b0e46-2a4f-4b8a-9d36-6d2c1b8f5a01';
+  $display->storage_type = 'panels_mini';
+  $display->storage_id = 'panels_mini_test_footer';
+  $display->content = array();
+  $display->panels = array();
+  $pane = new stdClass();
+  $pane->pid = 'new-1e7cf0b4-4a5e-4d0e-9bd1-0d6b6f6f0a01';
+  $pane->panel = 'middle';
+  $pane->type = 'custom';
+  $pane->subtype = 'custom';
+  $pane->shown = TRUE;
+  $pane->access = array();
+  $pane->configuration = array(
+    'admin_title' => '',
+    'title' => '',
+    'body' => 'Footer pane body from a default mini panel',
+    'format' => 'plain_text',
+    'substitute' => TRUE,
+  );
+  $pane->cache = array();
+  $pane->style = array('settings' => NULL);
+  $pane->css = array();
+  $pane->extras = array();
+  $pane->position = 0;
+  $pane->locks = array();
+  $pane->uuid = '1e7cf0b4-4a5e-4d0e-9bd1-0d6b6f6f0a01';
+  $display->content['new-1e7cf0b4-4a5e-4d0e-9bd1-0d6b6f6f0a01'] = $pane;
+  $display->panels['middle'][0] = 'new-1e7cf0b4-4a5e-4d0e-9bd1-0d6b6f6f0a01';
+  $display->hide_title = PANELS_TITLE_FIXED;
+  $display->title_pane = '0';
+  $mini->display = $display;
+  $export['panels_mini_test_footer'] = $mini;
+
+  return $export;
+}
