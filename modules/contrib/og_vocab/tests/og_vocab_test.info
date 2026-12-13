@@ -1,0 +1,7 @@
+name = OG vocabulary test module
+description = Functionality to assist OG vocabulary testing.
+dependencies[] = og_vocab
+dependencies[] = og_context
+backdrop = 1.x
+type = module
+hidden = TRUE

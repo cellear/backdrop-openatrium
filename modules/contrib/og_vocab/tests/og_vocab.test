@@ -1,0 +1,729 @@
+<?php
+
+/**
+ * @file
+ * Test organic groups vocabulary module.
+ *
+ * Backdrop port of og_vocab 7.x-1.2's og_vocab.test. Changes from D7:
+ * - Vocabularies are identified by machine name, so the sub-widget field
+ *   names use it (og_vocabulary[und][0][vocabulary_1][]) instead of the D7
+ *   vocabulary ID.
+ * - Backdrop calls the vocabulary "edit" page "configure".
+ * - OgVocabMigrateTestCase (D6 to D7 upgrade) was not ported.
+ * - OgVocabUnbindFromContentType no longer needs advancedqueue.
+ */
+
+/**
+ * Helpers shared by the OG vocabulary tests.
+ */
+abstract class OgVocabTestBase extends BackdropWebTestCase {
+
+  protected $user1;
+  protected $user2;
+  protected $gid;
+  protected $type;
+  protected $vid;
+  protected $groups = array();
+
+  /**
+   * Create and save a vocabulary.
+   */
+  protected function createVocabulary($name, $machine_name) {
+    $vocabulary = new TaxonomyVocabulary(array(
+      'name' => $name,
+      'machine_name' => $machine_name,
+    ));
+    taxonomy_vocabulary_save($vocabulary);
+    return $vocabulary;
+  }
+
+  /**
+   * Create and save a term.
+   */
+  protected function createTerm($name, $vocabulary_name) {
+    $term = entity_create('taxonomy_term', array(
+      'name' => $name,
+      'vocabulary' => $vocabulary_name,
+    ));
+    taxonomy_term_save($term);
+    return $term;
+  }
+
+  /**
+   * Make a node type a group type.
+   */
+  protected function createGroupType($type) {
+    if (!node_type_load($type)) {
+      $this->backdropCreateContentType(array('type' => $type, 'name' => ucfirst($type)));
+    }
+    og_create_field(OG_GROUP_FIELD, 'node', $type);
+  }
+
+}
+
+/**
+ * Test access to the group taxonomy pages.
+ */
+class OgVocabMenuAccessTestCase extends OgVocabTestBase {
+
+  function setUp() {
+    parent::setUp('og_vocab', 'og_ui');
+
+    // Add OG group field to the article node.
+    $this->createGroupType('article');
+  }
+
+  /**
+   * Test access to vocabulary.
+   *
+   * - User not a member of a group.
+   * - User member of group but no permissions
+   * - User member of group with correct permissions.
+   * - User is admin in group.
+   * - User has 'administer organic groups' permissions.
+   */
+  function testAccess() {
+    // Create two users.
+    $user1 = $this->backdropCreateUser();
+    $user2 = $this->backdropCreateUser();
+
+    // Create group owned by user1.
+    $settings = array();
+    $settings['type'] = 'article';
+    $settings[OG_GROUP_FIELD][LANGUAGE_NONE][0]['value'] = 1;
+    $settings['uid'] = $user1->uid;
+    $node = $this->backdropCreateNode($settings);
+
+    // Create a terms vocabulary.
+    $vocabulary = $this->createVocabulary('Terms', 'terms');
+
+    // Create a term in the vocabulary.
+    $term = $this->createTerm('term 1', $vocabulary->machine_name);
+
+    // Relate vocabulary to group.
+    og_vocab_relation_save($vocabulary->machine_name, 'node', $node->nid);
+
+    $this->assertTrue(og_user_access('node', $node->nid, 'administer taxonomy', $user1), 'User1 has access to the vocabulary.');
+    $this->assertFalse(og_user_access('node', $node->nid, 'administer taxonomy', $user2), 'User2 does not have access to the vocabulary.');
+
+    $paths = array(
+      'taxonomy',
+      'taxonomy/add',
+      'taxonomy/terms',
+      'taxonomy/terms/list',
+      'taxonomy/terms/edit',
+      'taxonomy/terms/configure',
+      'taxonomy/terms/add',
+    );
+
+    $this->backdropLogin($user1);
+    foreach ($paths as $path) {
+      $path = "group/node/$node->nid/admin/" . $path;
+      $this->backdropGet($path);
+      $this->assertResponse(200, format_string('User1 can access @path', array('@path' => $path)));
+    }
+
+    $path = "taxonomy/term/$term->tid/edit";
+    $this->backdropGet($path);
+    $this->assertResponse(200, format_string('User1 can access @path', array('@path' => $path)));
+
+    $this->backdropLogin($user2);
+    foreach ($paths as $path) {
+      $path = "group/node/$node->nid/admin/" . $path;
+      $this->backdropGet($path);
+      $this->assertResponse(403, format_string('User2 can not access @path', array('@path' => $path)));
+    }
+
+    $path = "taxonomy/term/$term->tid/edit";
+    $this->backdropGet($path);
+    $this->assertResponse(403, format_string('User2 can not access @path', array('@path' => $path)));
+  }
+
+  /**
+   * Test that a group admin can manage the group's vocabulary and terms
+   * through the group pages, without site-wide taxonomy permissions.
+   */
+  function testGroupAdminPages() {
+    $user1 = $this->backdropCreateUser();
+    $settings = array(
+      'type' => 'article',
+      'uid' => $user1->uid,
+    );
+    $settings[OG_GROUP_FIELD][LANGUAGE_NONE][0]['value'] = 1;
+    $node = $this->backdropCreateNode($settings);
+    $prefix = "group/node/$node->nid/admin/taxonomy";
+
+    // A group content type, which the vocabulary form offers the widget on.
+    $this->backdropCreateContentType(array('type' => 'post_content', 'name' => 'Post content'));
+    og_create_field(OG_AUDIENCE_FIELD, 'node', 'post_content');
+
+    // A vocabulary of another group, to check that it isn't listed and that
+    // the new group vocabulary gets a free machine name.
+    $other = $this->createVocabulary('Other', 'topics');
+    $this->assertFalse(og_vocab_relation_get('topics'), 'Other vocabulary has no group.');
+
+    $this->backdropLogin($user1);
+    $this->backdropGet($prefix);
+    $this->assertText(t('No vocabularies available.'), 'The group has no vocabularies yet.');
+    $this->assertNoText('Other', 'Vocabularies of other groups are not listed.');
+
+    // Add a vocabulary in the group.
+    $edit = array(
+      'name' => 'Topics',
+      'machine_name' => 'topics',
+      'og_vocab[node:post_content][status]' => TRUE,
+      'og_vocab[node:post_content][widget_type]' => 'options_select',
+      'og_vocab[node:post_content][required]' => TRUE,
+      'og_vocab[node:post_content][cardinality]' => 1,
+    );
+    $this->backdropPost("$prefix/add", $edit, t('Save vocabulary'));
+    $this->assertUrl($prefix);
+    $this->assertText('Topics', 'The new vocabulary is listed on the group page.');
+    $this->assertTrue(taxonomy_vocabulary_load('topics1'), 'The vocabulary got a free machine name.');
+    $relations = og_vocab_relation_get('topics1');
+    $this->assertTrue(isset($relations['node_' . $node->nid]), 'The vocabulary is related to the group.');
+    $og_vocab = og_vocab_load_og_vocab('topics1', 'node', 'post_content');
+    $this->assertTrue($og_vocab, 'OG vocab saved from the vocabulary form.');
+    $this->assertTrue($og_vocab->settings['required'] && $og_vocab->settings['cardinality'] == 1, 'OG vocab widget settings saved.');
+    $this->assertTrue(field_info_instance('node', OG_VOCAB_FIELD, 'post_content'), 'OG vocabulary field added to the group content type.');
+
+    // The vocabulary form shows the saved settings.
+    $this->backdropGet("$prefix/topics1/edit");
+    $this->assertFieldChecked('edit-og-vocab-nodepost-content-status', 'OG vocab enabled on the vocabulary form.');
+
+    // Add a term through the group page.
+    $this->backdropGet("$prefix/topics1/add");
+    $this->assertResponse(200);
+    $this->backdropPost(NULL, array('name' => 'First topic'), t('Save'));
+    $terms = taxonomy_term_load_multiple_by_name('First topic', 'topics1');
+    $this->assertEqual(count($terms), 1, 'The term was created.');
+    $term = reset($terms);
+
+    // The term list and the term edit and delete pages are reachable.
+    $this->backdropGet("$prefix/topics1");
+    $this->assertResponse(200);
+    $this->assertText('First topic', 'The term is listed.');
+    $this->backdropGet("taxonomy/term/$term->tid/edit");
+    $this->assertResponse(200);
+    $this->backdropPost(NULL, array('name' => 'Renamed topic'), t('Save'));
+    entity_get_controller('taxonomy_term')->resetCache();
+    $term = taxonomy_term_load($term->tid);
+    $this->assertEqual($term->name, 'Renamed topic', 'The term was renamed by the group admin.');
+    $this->backdropGet("taxonomy/term/$term->tid/delete");
+    $this->assertResponse(200);
+
+    // Deleting the vocabulary removes its group relations.
+    taxonomy_vocabulary_delete('topics1');
+    backdrop_static_reset('og_vocab_relation_get');
+    $this->assertFalse(og_vocab_relation_get('topics1'), 'Relations of a deleted vocabulary are removed.');
+  }
+}
+
+
+/**
+ * Test the complex widget.
+ */
+class OgVocabComplexWidgetTestCase extends OgVocabTestBase {
+
+  function setUp() {
+    parent::setUp('og_vocab');
+
+    // Add OG group field to the article node.
+    $this->createGroupType('article');
+
+    $this->backdropCreateContentType(array('type' => 'post_content', 'name' => 'Post content'));
+    og_create_field(OG_AUDIENCE_FIELD, 'node', 'post_content');
+    og_create_field(OG_VOCAB_FIELD, 'node', 'post_content');
+
+    // Create two users.
+    $user1 = $this->backdropCreateUser(array('access content', 'create post_content content', 'edit own post_content content'));
+    $user2 = $this->backdropCreateUser();
+
+    // Array keyed by the group (to be created) and the user ID as the value.
+    $info = array(
+      // Groups owned by user1.
+      1 => $user1->uid,
+      2 => $user1->uid,
+      // Group owned by user2.
+      3 => $user2->uid,
+    );
+
+    $this->groups = array();
+    $settings = array();
+    $settings['type'] = 'article';
+    $settings[OG_GROUP_FIELD][LANGUAGE_NONE][0]['value'] = 1;
+    foreach ($info as $key => $uid) {
+      $settings['uid'] = $uid;
+      $this->groups[$key] = $this->backdropCreateNode($settings);
+    }
+
+    // Array keyed by a serial ID and the value is array with the group and
+    // the settings to pass to og_vocab_create_og_vocab().
+    $info = array(
+      1 => array('group' => 1, 'settings' => array('required' => TRUE)),
+      2 => array('group' => 1, 'settings' => array('cardinality' => 1)),
+      3 => array('group' => 2, 'settings' => array('widget_type' => 'entityreference_autocomplete')),
+      4 => array('group' => 3, 'settings' => array()),
+    );
+
+    foreach ($info as $id => $value) {
+      // Create a terms vocabulary and relate them to the groups.
+      $vocabulary = $this->createVocabulary("Vocabulary $id", "vocabulary_$id");
+
+      // Relate vocabulary to group.
+      og_vocab_relation_save($vocabulary->machine_name, 'node', $this->groups[$value['group']]->nid);
+
+      // Create OG-vocab entity.
+      $og_vocab = og_vocab_create_og_vocab($vocabulary->machine_name, 'node', 'post_content', OG_VOCAB_FIELD, $value['settings']);
+      $og_vocab->save();
+
+      // Create terms in the vocabulary.
+      for ($i = 1; $i < 3; ++$i) {
+        $this->createTerm("Vocab $vocabulary->machine_name term $i", $vocabulary->machine_name);
+      }
+    }
+    $this->backdropLogin($user1);
+    $this->user1 = $user1;
+  }
+
+  /**
+   * Test widget.
+   */
+  function testWidget() {
+    // Assert user can see widget with 3 vocabularies.
+    $this->backdropGet('node/add/post-content');
+    $names = array(
+      'og_vocabulary[und][0][vocabulary_1][]',
+      'og_vocabulary[und][0][vocabulary_2]',
+      'og_vocabulary[und][0][vocabulary_3][0][target_id]',
+    );
+    foreach ($names as $name) {
+      $this->assertField($name, 'Expected vocabulary sub-widget found.');
+    }
+    $this->assertNoField('og_vocabulary[und][0][vocabulary_4][]', 'Vocabulary of a group the user is not a member of is not shown.');
+
+    // Save a node with terms from two vocabularies: the select lists and
+    // the autocomplete are merged into the single field.
+    $terms1 = taxonomy_term_load_multiple_by_name('Vocab vocabulary_1 term 1', 'vocabulary_1');
+    $term1 = reset($terms1);
+    $terms2 = taxonomy_term_load_multiple_by_name('Vocab vocabulary_2 term 2', 'vocabulary_2');
+    $term2 = reset($terms2);
+    $terms3 = taxonomy_term_load_multiple_by_name('Vocab vocabulary_3 term 1', 'vocabulary_3');
+    $term3 = reset($terms3);
+    $edit = array(
+      'title' => 'Widget post',
+      'og_vocabulary[und][0][vocabulary_1][]' => array($term1->tid),
+      'og_vocabulary[und][0][vocabulary_2]' => $term2->tid,
+      'og_vocabulary[und][0][vocabulary_3][0][target_id]' => "$term3->name ($term3->tid)",
+    );
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $node = $this->backdropGetNodeByTitle('Widget post', TRUE);
+    $this->assertTrue($node, 'Node with OG vocabulary terms was saved.');
+    $tids = array();
+    foreach ($node->{OG_VOCAB_FIELD}[LANGUAGE_NONE] as $item) {
+      $tids[] = $item['target_id'];
+    }
+    sort($tids);
+    $expected = array($term1->tid, $term2->tid, $term3->tid);
+    sort($expected);
+    $this->assertEqual($tids, $expected, 'All sub-widget values were saved in the field.');
+
+    // The formatter lists the terms grouped by vocabulary.
+    $this->backdropGet("node/$node->nid");
+    $this->assertText('Vocabulary 1', 'Vocabulary name shown by the formatter.');
+    $this->assertText($term1->name, 'Term shown by the formatter.');
+
+    // The edit form shows each term in its own vocabulary's sub-widget.
+    $this->backdropGet("node/$node->nid/edit");
+    $this->assertFieldByName('og_vocabulary[und][0][vocabulary_2]', $term2->tid, 'Term selected in its own sub-widget.');
+    $this->assertFieldByName('og_vocabulary[und][0][vocabulary_3][0][target_id]', "$term3->name ($term3->tid)", 'Autocomplete sub-widget holds only its own term.');
+
+    // A required sub-widget must have a value.
+    $edit = array(
+      'title' => 'No terms',
+    );
+    $this->backdropPost('node/add/post-content', $edit, t('Save'));
+    $this->assertText(t('!name field is required.', array('!name' => 'Vocabulary 1')), 'Required sub-widget is validated.');
+  }
+
+  /**
+   * Test the autocomplete (tags) sub-widget: autocomplete path and creating
+   * new terms.
+   */
+  function testAutocompleteTags() {
+    $og_vocab = og_vocab_load_og_vocab('vocabulary_3', 'node', 'post_content');
+    $og_vocab->settings['widget_type'] = 'entityreference_autocomplete_tags';
+    $og_vocab->save();
+
+    $this->backdropGet('node/add/post-content');
+    $this->assertField('og_vocabulary[und][0][vocabulary_3]', 'Tags sub-widget found.');
+    $this->assertRaw('og-vocab/autocomplete/tags/' . $og_vocab->id . '/NULL', 'Tags sub-widget uses the OG vocab autocomplete path.');
+
+    // The autocomplete callback only matches terms of the vocabulary.
+    $result = $this->backdropGetAJAX('og-vocab/autocomplete/tags/' . $og_vocab->id . '/NULL/Vocab');
+    $this->assertEqual(count($result), 2, 'Autocomplete returns the two terms of the vocabulary.');
+    foreach (array_keys($result) as $key) {
+      $this->assertTrue(strpos($key, 'vocabulary_3') !== FALSE, format_string('Autocomplete match @key is from the vocabulary.', array('@key' => $key)));
+    }
+
+    $terms1 = taxonomy_term_load_multiple_by_name('Vocab vocabulary_1 term 1', 'vocabulary_1');
+    $term1 = reset($terms1);
+    $edit = array(
+      'title' => 'Tags post',
+      'og_vocabulary[und][0][vocabulary_1][]' => array($term1->tid),
+      'og_vocabulary[und][0][vocabulary_3]' => 'Vocab vocabulary_3 term 1, Brand new tag',
+    );
+    $this->backdropPost('node/add/post-content', $edit, t('Save'));
+    $node = $this->backdropGetNodeByTitle('Tags post', TRUE);
+    $this->assertTrue($node, 'Node saved.');
+    $new_terms = taxonomy_term_load_multiple_by_name('Brand new tag', 'vocabulary_3');
+    $this->assertEqual(count($new_terms), 1, 'New term created in the vocabulary.');
+    $new_term = reset($new_terms);
+    $existing = taxonomy_term_load_multiple_by_name('Vocab vocabulary_3 term 1', 'vocabulary_3');
+    $this->assertEqual(count($existing), 1, 'Existing term reused, not duplicated.');
+    $tids = array();
+    foreach ($node->{OG_VOCAB_FIELD}[LANGUAGE_NONE] as $item) {
+      $tids[] = $item['target_id'];
+    }
+    $this->assertTrue(in_array($new_term->tid, $tids) && in_array(key($existing), $tids) && in_array($term1->tid, $tids), 'Field references the new, the existing and the select list terms.');
+  }
+
+  /**
+   * Test Showing widget by context.
+   */
+  function testContext() {
+    module_enable(array('og_context', 'og_vocab_test'));
+    $this->resetAll();
+    og_context_negotiation_set(array('og_vocab_test' => array()));
+
+    // Subscribe user to user2's group.
+    og_group('node', $this->groups[3]->nid, array('entity' => $this->user1));
+
+    $field = field_info_field(OG_VOCAB_FIELD);
+    $field['settings']['handler_settings']['behaviors']['og_vocab']['use_context'] = 'force';
+    field_update_field($field);
+
+    $this->backdropGet('node/add/post-content');
+    $names = array(
+      'og_vocabulary[und][0][vocabulary_1][]' => FALSE,
+      'og_vocabulary[und][0][vocabulary_2]' => FALSE,
+      'og_vocabulary[und][0][vocabulary_3][0][target_id]' => FALSE,
+      // Belongs to another group.
+      'og_vocabulary[und][0][vocabulary_4][]' => FALSE,
+    );
+    $this->assertSubWidgets($names);
+
+    // Set og-context, and the test-module will make sure to set the context.
+    state_set('og_vocab_test_context_nid', $this->groups[3]->nid);
+    $this->backdropGet('node/add/post-content');
+    $names = array(
+      'og_vocabulary[und][0][vocabulary_1][]' => FALSE,
+      'og_vocabulary[und][0][vocabulary_2]' => FALSE,
+      'og_vocabulary[und][0][vocabulary_3][0][target_id]' => FALSE,
+      // Belongs to another group.
+      'og_vocabulary[und][0][vocabulary_4][]' => TRUE,
+    );
+    $this->assertSubWidgets($names);
+
+    $field['settings']['handler_settings']['behaviors']['og_vocab']['use_context'] = 'yes';
+    field_update_field($field);
+    state_set('og_vocab_test_context_nid', $this->groups[3]->nid);
+    $this->backdropGet('node/add/post-content');
+    $names = array(
+      'og_vocabulary[und][0][vocabulary_1][]' => FALSE,
+      'og_vocabulary[und][0][vocabulary_2]' => FALSE,
+      'og_vocabulary[und][0][vocabulary_3][0][target_id]' => FALSE,
+      // Belongs to another group.
+      'og_vocabulary[und][0][vocabulary_4][]' => TRUE,
+    );
+    $this->assertSubWidgets($names);
+
+    state_set('og_vocab_test_context_nid', FALSE);
+    $this->backdropGet('node/add/post-content');
+    $names = array(
+      'og_vocabulary[und][0][vocabulary_1][]' => TRUE,
+      'og_vocabulary[und][0][vocabulary_2]' => TRUE,
+      'og_vocabulary[und][0][vocabulary_3][0][target_id]' => TRUE,
+      // Belongs to another group.
+      'og_vocabulary[und][0][vocabulary_4][]' => TRUE,
+    );
+    $this->assertSubWidgets($names);
+
+    $field['settings']['handler_settings']['behaviors']['og_vocab']['use_context'] = 'no';
+    field_update_field($field);
+    state_set('og_vocab_test_context_nid', $this->groups[3]->nid);
+    $this->backdropGet('node/add/post-content');
+
+    $names = array(
+      'og_vocabulary[und][0][vocabulary_1][]' => TRUE,
+      'og_vocabulary[und][0][vocabulary_2]' => TRUE,
+      'og_vocabulary[und][0][vocabulary_3][0][target_id]' => TRUE,
+      // Belongs to another group.
+      'og_vocabulary[und][0][vocabulary_4][]' => TRUE,
+    );
+    $this->assertSubWidgets($names);
+  }
+
+  /**
+   * Helper function to assert sub-widgets appear.
+   */
+  function assertSubWidgets($names) {
+    foreach ($names as $name => $value) {
+      $method = $value ? 'assertField' : 'assertNoField';
+      $message = $value ? 'Expected vocabulary sub-widget found.' : 'Vocabulary sub-widget not found as expected.';
+      $this->{$method}($name, $message);
+    }
+  }
+}
+
+
+/**
+ * Test the API functions.
+ */
+class OgVocabApiTestCase extends OgVocabTestBase {
+
+  function setUp() {
+    parent::setUp('og_vocab');
+
+    // Create a group.
+    $type = $this->backdropCreateContentType();
+    og_create_field(OG_GROUP_FIELD, 'node', $type->type);
+
+    $this->user1 = $this->backdropCreateUser();
+    $this->user2 = $this->backdropCreateUser();
+
+    $settings = array();
+    $settings['type'] = $type->type;
+    $settings['uid'] = $this->user1->uid;
+    $settings[OG_GROUP_FIELD][LANGUAGE_NONE][0]['value'] = 1;
+    $node = $this->backdropCreateNode($settings);
+    $this->gid = $node->nid;
+
+    // Create group-content type.
+    $type = $this->backdropCreateContentType();
+    $this->type = $type;
+
+    // Create a terms vocabulary.
+    $vocabulary = $this->createVocabulary('Terms', 'terms');
+    $this->vid = $vocabulary->machine_name;
+
+    // Relate vocabulary to group.
+    og_vocab_relation_save($vocabulary->machine_name, 'node', $node->nid);
+  }
+
+  /**
+   * Test creating of OG vocabulary field when OG-vocab is saved.
+   */
+  function testAutoCreateField() {
+    $type = $this->type;
+    $this->assertFalse(field_info_instance('node', OG_VOCAB_FIELD, $type->type), 'OG-vocabulary does not exist.');
+
+    // Create a new OG-vocab.
+    $og_vocab = og_vocab_create_og_vocab($this->vid, 'node', $type->type);
+    $og_vocab->save();
+    $this->assertTrue(field_info_instance('node', OG_VOCAB_FIELD, $type->type), 'OG-vocabulary was created.');
+
+    // Load it back.
+    $loaded = og_vocab_load_og_vocab($this->vid, 'node', $type->type);
+    $this->assertEqual($loaded->id, $og_vocab->id, 'OG-vocab loaded by vocabulary and bundle.');
+    $this->assertEqual($loaded->settings['widget_type'], 'options_select', 'Default settings were saved.');
+    $this->assertEqual(og_vocab_get_accessible_vocabs('node', $type->type, OG_VOCAB_FIELD, $this->user1), array($this->vid), 'Group member gets the group vocabulary.');
+    $this->assertFalse(og_vocab_get_accessible_vocabs('node', $type->type, OG_VOCAB_FIELD, $this->user2), 'Non member gets no vocabulary.');
+  }
+
+  /**
+   * Test the relation API: owner, sharing and deletion.
+   */
+  function testRelations() {
+    $relations = og_vocab_relation_get($this->vid);
+    $this->assertEqual(array_keys($relations), array('node_' . $this->gid), 'Relation to the group saved.');
+    $owner = og_vocab_relation_owner_get($this->vid);
+    $this->assertEqual($owner->gid, $this->gid, 'The group owns the vocabulary.');
+
+    // A second group can't use the vocabulary unless sharing is allowed.
+    $settings = array(
+      'type' => node_load($this->gid)->type,
+      'uid' => $this->user2->uid,
+    );
+    $settings[OG_GROUP_FIELD][LANGUAGE_NONE][0]['value'] = 1;
+    $group2 = $this->backdropCreateNode($settings);
+    try {
+      og_vocab_relation_save($this->vid, 'node', $group2->nid);
+      $this->fail('Relating a vocabulary to a second group throws an exception.');
+    }
+    catch (OgVocabException $e) {
+      $this->pass('Relating a vocabulary to a second group throws an exception.');
+    }
+
+    config_set('og_vocab.settings', 'allow_shared_vocabularies', TRUE);
+    og_vocab_relation_save($this->vid, 'node', $group2->nid);
+    $this->assertEqual(count(og_vocab_relation_get($this->vid)), 2, 'Shared vocabulary related to both groups.');
+    $this->assertEqual(og_vocab_relation_owner_get($this->vid)->gid, $this->gid, 'The first group still owns the vocabulary.');
+    $by_group = og_vocab_relation_get_by_group('node', $group2->nid);
+    $this->assertEqual($by_group[0]->vid, $this->vid, 'Vocabularies of a group listed.');
+
+    // Removing the relation of the second group keeps the owner's.
+    og_vocab_realtion_delete('node', $group2->nid, $this->vid);
+    $this->assertEqual(array_keys(og_vocab_relation_get($this->vid)), array('node_' . $this->gid), 'Relation of the second group removed.');
+
+    // Deleting the owner group removes its relations and OG-vocabs.
+    $og_vocab = og_vocab_create_og_vocab($this->vid, 'node', $this->type->type);
+    $og_vocab->save();
+    node_delete($this->gid);
+    $this->assertFalse(og_vocab_relation_get($this->vid), 'Relations of a deleted group removed.');
+    $this->assertFalse(og_vocab_load_og_vocab($this->vid, 'node', $this->type->type), 'OG-vocabs of a vocabulary without groups removed.');
+  }
+
+  /**
+   * Test the entity_label() and entity_uri() callbacks.
+   */
+  function testLabelUrlCallbacks() {
+    global $user;
+    $admin1 = $this->backdropCreateUser(array('administer taxonomy'));
+
+    $type = $this->type;
+    $vocab = taxonomy_vocabulary_load($this->vid);
+    $group = node_load($this->gid);
+
+    $og_vocab = og_vocab_create_og_vocab($this->vid, 'node', $type->type);
+    $og_vocab->save();
+
+    $this->backdropLogin($admin1);
+    // The test runs as user 1, who has all group permissions.
+    $original_user = $user;
+    $label = entity_label('og_vocab', $og_vocab);
+
+    $params = array(
+      '@id' => $og_vocab->id,
+      '@bundle' => $type->name,
+      '@name' => $vocab->name,
+    );
+    $expected_label = t('@bundle bundle in @name vocabulary (OG Vocabulary ID @id)', $params);
+    $this->assertEqual($label, $expected_label, 'Correct label for admin user.');
+
+    $uri = entity_uri('og_vocab', $og_vocab);
+    $this->assertEqual($uri['path'], 'admin/structure/taxonomy/terms/configure', 'Correct URL for admin user.');
+
+    // Assert the fragment.
+    $this->assertEqual($uri['options']['fragment'], 'og-vocab-node-' . str_replace('_', '-', $type->type), 'Correct URL fragment.');
+
+    $this->backdropLogin($this->user2);
+    // This is needed as otherwise og_user_access() fails.
+    $user = $this->user2;
+    backdrop_static_reset('user_access');
+    backdrop_static_reset('og_user_access');
+
+    $label = entity_label('og_vocab', $og_vocab);
+    $expected_label = t('OG Vocabulary ID @id', array('@id' => $og_vocab->id));
+    $this->assertEqual($label, $expected_label, 'Correct label for authenticated user.');
+
+    $uri = entity_uri('og_vocab', $og_vocab);
+    $this->assertTrue(empty($uri['path']), 'User has no access to the URL.');
+
+    // Set group permissions.
+    $roles = array_flip(og_roles('node', $group->type));
+    og_role_change_permissions($roles[OG_AUTHENTICATED_ROLE], array('administer taxonomy' => 1));
+
+    // Add user to group.
+    og_group('node', $this->gid, array('entity' => $this->user2));
+    backdrop_static_reset('og_user_access');
+    $uri = entity_uri('og_vocab', $og_vocab);
+    $this->assertEqual($uri['path'], "group/node/{$this->gid}/admin/taxonomy/{$vocab->machine_name}/edit", 'Correct URL for authenticated user that is a group member.');
+    $user = $original_user;
+  }
+}
+
+/**
+ * Test removing the terms of a vocabulary from group content.
+ */
+class OgVocabUnbindFromContentType extends OgVocabTestBase {
+  private $group;
+  private $first_group_content;
+  private $second_group_content;
+
+  public function setUp() {
+    parent::setUp('og_vocab');
+
+    // Create group.
+    $group_type = $this->backdropCreateContentType();
+    og_create_field(OG_GROUP_FIELD, 'node', $group_type->type);
+
+    $settings = array();
+    $settings['type'] = $group_type->type;
+    $settings[OG_GROUP_FIELD][LANGUAGE_NONE][0]['value'] = 1;
+    $this->group = $this->backdropCreateNode($settings);
+
+    // Create two group content types.
+    $type = $this->backdropCreateContentType();
+    og_create_field(OG_AUDIENCE_FIELD, 'node', $type->type);
+    $this->first_group_content = $this->backdropCreateNode(array(
+      'type' => $type->type,
+      OG_AUDIENCE_FIELD => array(LANGUAGE_NONE => array(array('target_id' => $this->group->nid))),
+    ));
+
+    $type = $this->backdropCreateContentType();
+    og_create_field(OG_AUDIENCE_FIELD, 'node', $type->type);
+    $this->second_group_content = $this->backdropCreateNode(array(
+      'type' => $type->type,
+      OG_AUDIENCE_FIELD => array(LANGUAGE_NONE => array(array('target_id' => $this->group->nid))),
+    ));
+
+    config_set('og.settings', 'og_use_queue', TRUE);
+  }
+
+  /**
+   * When a vocabulary is related to a bundle and it's term are reference to the
+   * group content, un-bind it from the bundle the terms should not be
+   * reference any more to the node.
+   */
+  public function testUnbindContentType() {
+    $groups_contents = array($this->first_group_content, $this->second_group_content);
+
+    // Create a dummy vocabulary.
+    $vocabulary = $this->createVocabulary('Vocabulary ' . $this->group->nid, 'vocabulary_' . $this->group->nid);
+
+    // Relate vocabulary to group.
+    og_vocab_relation_save($vocabulary->machine_name, 'node', $this->group->nid);
+
+    // Create the vocabulary.
+    foreach ($groups_contents as $groups_content) {
+      // Create OG vocabulary entity.
+      $og_vocab = og_vocab_create_og_vocab($vocabulary->machine_name, 'node', $groups_content->type);
+      $og_vocab->save();
+
+      // Create terms in the vocabulary.
+      $items = array();
+      for ($i = 1; $i < 3; ++$i) {
+        $term = $this->createTerm("Vocab $vocabulary->machine_name term $i", $vocabulary->machine_name);
+        $items[] = array('target_id' => $term->tid);
+      }
+
+      // Reference between the taxonomy terms and the nodes.
+      $node = node_load($groups_content->nid, NULL, TRUE);
+      $node->{OG_VOCAB_FIELD}[LANGUAGE_NONE] = $items;
+      $node->save();
+    }
+
+    // Verify the terms are attached to the nodes.
+    foreach ($groups_contents as $groups_content) {
+      $node = node_load($groups_content->nid, NULL, TRUE);
+      $this->assertTrue(!empty($node->{OG_VOCAB_FIELD}), format_string('Terms are attached to the node @title.', array('@title' => $groups_content->title)));
+    }
+
+    // Delete the last vocabulary.
+    $og_vocab->delete();
+
+    // Execute manually the queue worker.
+    $queue = BackdropQueue::get('og_vocab');
+    $item = $queue->claimItem();
+    $this->assertTrue($item, 'Queue item created.');
+    og_vocab_remove_referenced_items_queue_worker($item->data);
+
+    // Verify the terms are attached to the nodes.
+    $node = node_load($this->first_group_content->nid, NULL, TRUE);
+    $this->assertTrue(!empty($node->{OG_VOCAB_FIELD}[LANGUAGE_NONE]), format_string('Terms are attached to the node @title.', array('@title' => $this->first_group_content->title)));
+
+    $node = node_load($this->second_group_content->nid, NULL, TRUE);
+    $this->assertTrue(empty($node->{OG_VOCAB_FIELD}[LANGUAGE_NONE]), format_string('There are no terms attached to the node @title.', array('@title' => $this->second_group_content->title)));
+  }
+}
