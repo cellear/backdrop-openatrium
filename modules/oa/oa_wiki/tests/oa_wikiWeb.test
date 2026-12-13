@@ -128,8 +128,9 @@ class oa_wikiWeb extends oa_coreBaseWebTest {
     $this->assertEqual($settings['filter']['type'], 'whitelist', 'dhtml_menu settings were saved.');
     $this->assertEqual($settings['filter']['list']['og-menu-single'], 'og-menu-single', 'dhtml_menu acts on the space menus only.');
 
-    // The no-redirect checkbox is only for oa_files.
-    $this->assertFalse(field_access('edit', field_info_field('field_oa_wiki_page_no_redirect'), 'node'), 'The "Show page instead of file?" field is hidden without oa_files.');
+    // The no-redirect checkbox is only for oa_files (P3 task 4: the profile
+    // enables it).
+    $this->assertEqual(field_access('edit', field_info_field('field_oa_wiki_page_no_redirect'), 'node'), module_exists('oa_files'), 'The "Show page instead of file?" field is shown only with oa_files.');
 
     // Site-wide default and per-space override of the document vocabulary.
     $this->assertEqual(og_variables_get('oa_wiki_vocab', NULL, $this->space->nid, 'node'), 0, 'oa_wiki_vocab defaults to none.');
