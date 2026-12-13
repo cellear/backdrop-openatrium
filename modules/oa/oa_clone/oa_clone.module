@@ -326,7 +326,8 @@ function oa_clone_form_oa_space_node_form_alter(&$form, &$form_state) {
     if (isset($form[OA_PARENT_SPACE][LANGUAGE_NONE][0]['admin'])) {
       $form[OA_PARENT_SPACE][LANGUAGE_NONE][0]['admin']['#default_value'] = '';
       $form[OA_PARENT_SPACE][LANGUAGE_NONE][0]['admin']['#init'] = array();
-      foreach ($node->{OA_PARENT_SPACE}[LANGUAGE_NONE] as $delta => $target) {
+      $parents = !empty($node->{OA_PARENT_SPACE}[LANGUAGE_NONE]) ? $node->{OA_PARENT_SPACE}[LANGUAGE_NONE] : array();
+      foreach ($parents as $delta => $target) {
         $form[OA_PARENT_SPACE][LANGUAGE_NONE][0]['admin'][$delta]['target_id']['#default_value'] = '';
         $form[OA_PARENT_SPACE][LANGUAGE_NONE][0]['admin'][$delta]['target_id']['#init'] = array();
       }
@@ -586,8 +587,9 @@ function oa_clone_node_presave($node) {
  * Implements hook_node_delete().
  */
 function oa_clone_node_delete($node) {
-  foreach (oa_clone_get_space_type_terms($node) as $term) {
-    taxonomy_term_delete($term->tid);
+  // EntityFieldQuery results are keyed by term ID.
+  foreach (array_keys(oa_clone_get_space_type_terms($node)) as $tid) {
+    taxonomy_term_delete($tid);
   }
 }
 
