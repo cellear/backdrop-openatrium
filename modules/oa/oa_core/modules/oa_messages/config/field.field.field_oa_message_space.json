@@ -1,0 +1,35 @@
+{
+    "_config_name": "field.field.field_oa_message_space",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "field_oa_message_space",
+    "locked": 0,
+    "module": "entityreference",
+    "settings": {
+        "handler": "base",
+        "handler_settings": {
+            "behaviors": {
+                "views-select-list": {
+                    "status": 1
+                }
+            },
+            "sort": {
+                "type": "none"
+            },
+            "target_bundles": {
+                "oa_space": "oa_space"
+            }
+        },
+        "target_type": "node"
+    },
+    "translatable": 0,
+    "type": "entityreference",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

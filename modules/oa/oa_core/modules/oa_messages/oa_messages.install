@@ -1,0 +1,47 @@
+<?php
+/**
+ * @file
+ * Code for install of Open Atrium Messages feature.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_messages_install() {
+  // Backdrop: create the default message types (hook_default_message_type())
+  // now, so the field instances shipped in config/ have their bundles.
+  entity_plus_defaults_rebuild(array('message_type'));
+
+  // Creating the types runs message_notify_field_attach_create_bundle(), which
+  // overwrites the message display settings installed from config/ (which
+  // partial shows in which view mode). Put the shipped settings back; in D7
+  // Features kept the strongarm export in place.
+  $dir = backdrop_get_path('module', 'oa_messages') . '/config';
+  foreach (file_scan_directory($dir, '/^field\.bundle\.message\..+\.json$/') as $file) {
+    $data = json_decode(file_get_contents($file->uri), TRUE);
+    unset($data['_config_name']);
+    $bundle = $data['bundle'];
+    unset($data['bundle'], $data['entity_type']);
+    field_bundle_settings('message', $bundle, $data);
+  }
+
+  // Message entities are only viewable with "create messages" (message's
+  // access callback), so the Recent Activity river is empty without it. In
+  // Drupal 7 oa_permissions (P2 task 2) granted it to anonymous and
+  // authenticated users; grant it here so the river works on its own.
+  user_role_grant_permissions(BACKDROP_ANONYMOUS_ROLE, array('create messages'));
+  user_role_grant_permissions(BACKDROP_AUTHENTICATED_ROLE, array('create messages'));
+
+  // Configure message notify to use mime so can send messages with attachments.
+  mailsystem_set(array(
+    'message_notify' => 'MimeMailSystem',
+  ));
+}
+
+/**
+ * Implements hook_update_last_removed().
+ */
+function oa_messages_update_last_removed() {
+  // 7201 set message_notify's mail class, which hook_install() now does.
+  return 7201;
+}

@@ -1,0 +1,273 @@
+<?php
+
+/**
+ * @file
+ * Tests for oa_messages, oa_river and oa_news (Backdrop port, P2 task 4).
+ *
+ * Drupal 7 had no tests for these modules; oa_core's smoke test only checked
+ * the "X created Y" lines in Recent Activity.
+ */
+
+require_once __DIR__ . '/../../../tests/oa_coreBase.test';
+
+class OaMessagesWebTestCase extends oa_coreBaseWebTest {
+  // Also set in the base class; repeated so scripts/test-site.sh runs this
+  // class on the openatrium test site.
+  protected $profile = 'openatrium';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Messages and recent activity',
+      'description' => 'Messages for content, comments and membership; the Recent Activity river; the OA email notifier; settings.',
+      'group' => 'OA',
+    );
+  }
+
+  protected function setUp() {
+    parent::setUp();
+    // The test runner process may hold entity info from before the profile
+    // installed the message entity type.
+    entity_info_cache_clear();
+    backdrop_static_reset('entity_get_controller');
+    backdrop_flush_all_caches();
+  }
+
+  /**
+   * Loads the newest messages, newest first.
+   */
+  protected function latestMessages($count = 10, $type = NULL) {
+    $query = db_select('message', 'm')->fields('m', array('mid'))
+      ->orderBy('mid', 'DESC')->range(0, $count);
+    if ($type) {
+      $query->condition('type', $type);
+    }
+    $mids = $query->execute()->fetchCol();
+    entity_get_controller('message')->resetCache();
+    return $mids ? array_values(message_load_multiple($mids)) : array();
+  }
+
+  protected function fieldTarget($message, $field) {
+    return isset($message->{$field}[LANGUAGE_NONE][0]['target_id']) ? $message->{$field}[LANGUAGE_NONE][0]['target_id'] : NULL;
+  }
+
+  /**
+   * The module's configuration was installed by the profile.
+   */
+  function testInstall() {
+    foreach (array('oa_comment', 'oa_create', 'oa_delete', 'oa_member', 'oa_update') as $type) {
+      $this->assertTrue(message_type_load($type), "Message type $type exists.");
+    }
+    $this->assertTrue(field_info_instance('message', 'field_oa_node_ref', 'oa_create'), 'oa_create has a node reference.');
+    $this->assertTrue(field_info_instance('message', 'field_deleted_title', 'oa_delete'), 'oa_delete has a deleted title.');
+    $this->assertTrue(filter_format_load('full_html'), 'The Full HTML format the message texts use exists.');
+    $this->assertEqual(config_get('system.mail', 'message_notify'), 'MimeMailSystem', 'message_notify mails through Mime Mail.');
+    $this->assertTrue(views_get_view('oa_recent_activity'), 'Recent activity view exists.');
+    $this->assertTrue(views_get_view('open_atrium_news'), 'News view exists.');
+    $bundle = field_bundle_settings('message', 'oa_create');
+    $this->assertTrue(isset($bundle['extra_fields']['display']['message__message_text__2']['oa_river_header']['visible']), 'Message display settings come from config (not reset by message_notify).');
+    $this->assertFalse($bundle['extra_fields']['display']['message__message_text__0']['oa_river_header']['visible'], 'The plain-text partial is hidden in the river header.');
+    $settings = field_view_mode_settings('message', 'oa_create');
+    $this->assertTrue(!empty($settings['oa_river_body']['custom_settings']), 'River view modes are available on messages.');
+    ctools_include('export');
+    $this->assertTrue(ctools_export_crud_load('panelizer_defaults', 'node:oa_section:oa_section_news'), 'News section layout exists.');
+  }
+
+  /**
+   * Creating, updating and deleting space content creates messages.
+   */
+  function testContentMessages() {
+    extract($this->createOaSpaceAndUsers());
+
+    $section = $this->createNodeInOaSpace($space, array('type' => 'oa_section', 'uid' => $space_admin->uid, 'title' => 'Plans'));
+    oa_messages_shutdown_send_messages();
+    $messages = $this->latestMessages(1, 'oa_create');
+    $this->assertEqual(count($messages), 1, 'An oa_create message was created.');
+    $message = reset($messages);
+    $this->assertEqual($this->fieldTarget($message, 'field_oa_node_ref'), $section->nid, 'It references the new node.');
+    $this->assertEqual($this->fieldTarget($message, 'field_oa_message_space'), $space->nid, 'It references the space.');
+    $this->assertEqual($message->uid, $space_admin->uid, 'It belongs to the node author.');
+    $text = strip_tags($message->getText(LANGUAGE_NONE, array('partials' => TRUE, 'partial delta' => 2)));
+    $this->assertEqual($text, $space_admin->name . ' created Plans', 'River text: "user created title".');
+
+    // A title change creates an update message.
+    $section = node_load($section->nid, NULL, TRUE);
+    $section->title = 'Better plans';
+    $section->save();
+    $messages = $this->latestMessages(1, 'oa_update');
+    $this->assertEqual(count($messages), 1, 'Changing the title created an oa_update message.');
+    $this->assertEqual($this->fieldTarget($messages[0], 'field_oa_node_ref'), $section->nid, 'It references the node.');
+
+    // A field change is found with Diff.
+    $count = count($this->latestMessages(50, 'oa_update'));
+    $section = node_load($section->nid, NULL, TRUE);
+    $section->body[LANGUAGE_NONE][0] = array('value' => 'New body', 'format' => 'plain_text');
+    $section->save();
+    $this->assertEqual(count($this->latestMessages(50, 'oa_update')), $count + 1, 'Changing the body created an oa_update message.');
+
+    // Saving without changes creates none.
+    $section = node_load($section->nid, NULL, TRUE);
+    $section->save();
+    $this->assertEqual(count($this->latestMessages(50, 'oa_update')), $count + 1, 'Saving an unchanged node created no message.');
+
+    // Messages can be skipped for a page load.
+    oa_messages_skip(TRUE);
+    $section = node_load($section->nid, NULL, TRUE);
+    $section->title = 'Skipped';
+    $section->save();
+    oa_messages_skip(FALSE);
+    $this->assertEqual(count($this->latestMessages(50, 'oa_update')), $count + 1, 'oa_messages_skip() suppresses messages.');
+
+    // Deleting keeps the title and summary on the message.
+    $section = node_load($section->nid, NULL, TRUE);
+    $section->title = 'Old plans';
+    $section->save();
+    node_delete($section->nid);
+    $messages = $this->latestMessages(1, 'oa_delete');
+    $this->assertEqual(count($messages), 1, 'Deleting created an oa_delete message.');
+    $this->assertEqual($messages[0]->field_deleted_title[LANGUAGE_NONE][0]['value'], 'Old plans', 'It keeps the deleted title.');
+    $this->assertTrue(strpos($messages[0]->field_deleted_summary[LANGUAGE_NONE][0]['value'], 'New body') !== FALSE, 'It keeps the body summary.');
+    $this->assertEqual($this->fieldTarget($messages[0], 'field_oa_message_space'), $space->nid, 'It references the space.');
+  }
+
+  /**
+   * Comments and memberships create messages.
+   */
+  function testCommentAndMembershipMessages() {
+    extract($this->createOaSpaceAndUsers());
+
+    $messages = $this->latestMessages(1, 'oa_member');
+    $this->assertEqual(count($messages), 1, 'Adding a member created an oa_member message.');
+    $this->assertEqual($this->fieldTarget($messages[0], 'field_oa_message_space'), $space->nid, 'It references the space.');
+    $this->assertTrue(strpos($messages[0]->field_oa_message_text[LANGUAGE_NONE][0]['value'], $space_member->name . '</a> added to Space') !== FALSE, 'Its text says who was added.');
+
+    $membership = og_get_membership('node', $space->nid, 'user', $space_member->uid);
+    $membership->state = OG_STATE_BLOCKED;
+    $membership->save();
+    $messages = $this->latestMessages(1, 'oa_member');
+    $this->assertTrue(strpos($messages[0]->field_oa_message_text[LANGUAGE_NONE][0]['value'], 'blocked') !== FALSE, 'Blocking a member created a message.');
+
+    og_ungroup('node', $space->nid, 'user', $space_member->uid);
+    $messages = $this->latestMessages(1, 'oa_member');
+    $this->assertTrue(strpos($messages[0]->field_oa_message_text[LANGUAGE_NONE][0]['value'], 'removed from Space') !== FALSE, 'Removing a member created a message.');
+
+    // Comments on space content.
+    $section = $this->createNodeInOaSpace($space, array('type' => 'oa_section', 'uid' => $space_admin->uid, 'title' => 'Talk'));
+    $comment = entity_create('comment', array(
+      'nid' => $section->nid,
+      'uid' => $space_admin->uid,
+      'node_type' => 'comment_node_oa_section',
+      'subject' => 'Reply',
+      'comment_body' => array(LANGUAGE_NONE => array(array('value' => 'A reply', 'format' => 'plain_text'))),
+      'status' => COMMENT_PUBLISHED,
+    ));
+    comment_save($comment);
+    $messages = $this->latestMessages(1, 'oa_comment');
+    $this->assertEqual(count($messages), 1, 'Commenting created an oa_comment message.');
+    $this->assertEqual($this->fieldTarget($messages[0], 'field_oa_comment_ref'), $comment->cid, 'It references the comment.');
+    $this->assertEqual($this->fieldTarget($messages[0], 'field_oa_node_ref'), $section->nid, 'It references the node.');
+  }
+
+  /**
+   * The space page and the user activity pane list recent activity.
+   */
+  function testRecentActivity() {
+    extract($this->createOaSpaceAndUsers());
+    $this->backdropLogin($space_admin);
+    $section = $this->createNodeInOaSpace($space, array('type' => 'oa_section', 'uid' => $space_admin->uid, 'title' => 'Roadmap'));
+    oa_messages_shutdown_send_messages();
+
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertResponse(200);
+    $this->assertPattern('/\<h2 class="pane-title">\s*Recent Activity\s*\<\/h2>/', 'Recent Activity pane on the space page.');
+    $this->assertRaw('view-oa-recent-activity', 'The oa_recent_activity view is rendered.');
+    $this->assertText($space_admin->name . ' created Roadmap', 'The space shows "X created Y".');
+    $this->assertTrue($this->xpath('//div[contains(@class, "view-oa-recent-activity")]//a[@href=:href]/strong[text()="Roadmap"]', array(':href' => url('node/' . $section->nid, array('absolute' => TRUE)))), 'The activity links to the new content.');
+    $this->assertNoText('[' . $space->title . '] Roadmap', 'Only the river partial is shown, not the mail subject partial.');
+
+    // The user activity display lists the user's own messages. The view
+    // runs in this process, whose Views data predates the profile's modules.
+    module_implements_reset();
+    views_include_handlers(TRUE);
+    views_invalidate_cache();
+    $view = views_get_view('oa_recent_activity');
+    $output = $view->preview('user_activity', array($space_admin->uid));
+    $this->assertTrue(strpos($output, 'Roadmap') !== FALSE, 'User activity lists the content the user created.');
+    $view = views_get_view('oa_recent_activity');
+    $output = $view->preview('user_activity', array($space_member->uid));
+    $this->assertTrue(strpos($output, 'Roadmap') === FALSE, "Another user's activity doesn't.");
+
+    // Messages about content the visitor can't see are hidden.
+    $private = $this->createOaSpace(array('uid' => $space_admin->uid, 'title' => 'Hidden space', 'group_access' => array(LANGUAGE_NONE => array(array('value' => 1)))));
+    $this->createNodeInOaSpace($private, array('type' => 'oa_section', 'uid' => $space_admin->uid, 'title' => 'Secret section'));
+    oa_messages_shutdown_send_messages();
+    node_access_rebuild();
+    $outsider = $this->backdropCreateUser();
+    // The view runs in this process: act as the outsider here.
+    global $user;
+    $original_user = $user;
+    backdrop_save_session(FALSE);
+    $user = $outsider;
+    backdrop_static_reset('node_access');
+    $view = views_get_view('oa_recent_activity');
+    $output = $view->preview('user_activity', array($space_admin->uid));
+    $user = $original_user;
+    backdrop_save_session(TRUE);
+    $this->assertTrue(strpos($output, 'Roadmap') !== FALSE, 'Outsider sees public activity.');
+    $this->assertTrue(strpos($output, 'Secret section') === FALSE, 'Outsider does not see activity in a private space.');
+  }
+
+  /**
+   * The OA email notifier sends mail with the sender's name in From.
+   */
+  function testOaEmailNotifier() {
+    foreach (array_keys(config_get('system.mail')) as $key) {
+      config_set('system.mail', $key, 'oaTestingMailSystem');
+    }
+    state_set('test_email_collector', array());
+    extract($this->createOaSpaceAndUsers());
+    $section = $this->createNodeInOaSpace($space, array('type' => 'oa_section', 'uid' => $space_admin->uid, 'title' => 'Mail me'));
+    oa_messages_skip(TRUE);
+    $message = message_create('oa_create', array('uid' => $space_admin->uid), $space_admin);
+    $message->field_oa_node_ref[LANGUAGE_NONE][0]['target_id'] = $section->nid;
+    $message->field_oa_message_space[LANGUAGE_NONE][0]['target_id'] = $space->nid;
+    $message->save();
+    oa_messages_skip(FALSE);
+    // message_subscribe sends a copy per recipient with the recipient's uid;
+    // the actor stays in $message->user.
+    $message->uid = $space_member->uid;
+
+    $options = oa_messages_build_notify_options();
+    $result = message_notify_send_message($message, $options['oa_email'], 'oa_email');
+    $this->assertTrue($result, 'The OaEmail notifier delivered the message.');
+    $mails = state_get('test_email_collector', array());
+    $this->assertEqual(count($mails), 1, 'One mail was sent.');
+    $mail = end($mails);
+    $this->assertEqual($mail['to'], $space_member->mail, 'It went to the message owner.');
+    $this->assertEqual(trim($mail['subject']), '[' . $space->title . '] Mail me', 'Its subject is the plain-text message partial.');
+    $this->assertTrue(strpos($mail['from'], '"' . $space_admin->name . ' (Atrium)"') === 0, 'From names the user who acted (D7 behaviour).');
+    $this->assertTrue(strpos($mail['headers']['From'], config_get('system.core', 'site_mail')) !== FALSE, 'From uses the site address.');
+    $this->assertEqual(strip_tags($mail['title']), $space_admin->name . ' created Mail me', 'hook_mail_alter() moves the body heading to the title.');
+    $this->assertTrue(strpos($mail['footer'], 'View original') !== FALSE, 'hook_mail_alter() adds the "View original" footer link.');
+  }
+
+  /**
+   * Notification settings are on the Open Atrium settings form.
+   */
+  function testSettings() {
+    $admin = $this->backdropCreateUser(array('administer site configuration'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/openatrium/setting');
+    $this->assertResponse(200);
+    $this->assertFieldChecked('edit-oa-messages-notifications');
+    $this->assertNoFieldChecked('edit-oa-messages-publish-notifications');
+    $this->backdropPost(NULL, array(
+      'oa_messages_notifications' => FALSE,
+      'oa_messages_publish_notifications' => TRUE,
+    ), t('Save configuration'));
+    $this->assertText(t('The configuration options have been saved.'));
+    // The form saved in another process: drop this process's config cache.
+    backdrop_static_reset('config');
+    $this->assertFalse(config_get('oa_messages.settings', 'oa_messages_notifications'), 'Notifications turned off.');
+    $this->assertTrue(config_get('oa_messages.settings', 'oa_messages_publish_notifications'), 'Publish notifications turned on.');
+  }
+}

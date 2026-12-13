@@ -17,6 +17,9 @@ type = profile
 
 ; Core modules (always-enabled ones left out).
 dependencies[] = node
+; comment: fasttoggle_comment and oa_messages (comment messages) need it; install.sh
+; pulled it in, SimpleTest did not.
+dependencies[] = comment
 dependencies[] = admin_bar
 dependencies[] = block
 dependencies[] = ckeditor5
@@ -186,3 +189,8 @@ dependencies[] = oa_widgets
 dependencies[] = oa_layouts
 dependencies[] = oa_site_layout
 dependencies[] = oa_site_layout_defaults
+
+; P2 task 4: messages and the activity river.
+dependencies[] = oa_messages
+dependencies[] = oa_river
+dependencies[] = oa_news

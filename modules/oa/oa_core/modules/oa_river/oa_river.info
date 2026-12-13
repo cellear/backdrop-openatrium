@@ -1,0 +1,19 @@
+name = Open Atrium Recent Activity
+description = Displays a consolidated list of recent activities across all applications.
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.92.0-dev
+stylesheets[all][] = oa_river.css
+
+; Drupal 7 dependencies; the view is config/views.view.oa_recent_activity.json.
+; oa_messages and realname added: the view lists oa_messages' message fields
+; and uses realname's Views field/filter (D7 got both through the profile).
+dependencies[] = entity_token
+dependencies[] = oa_core
+dependencies[] = oa_messages
+dependencies[] = panels
+dependencies[] = realname
+dependencies[] = views
+dependencies[] = views_content
+dependencies[] = views_load_more

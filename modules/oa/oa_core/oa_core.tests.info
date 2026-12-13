@@ -22,6 +22,7 @@ description = Test the public interface of the oa_core_section_is_public functio
 group = OA
 file = tests/oa_core_section_is_publicUnit.test
 
-; oa_coreSmoke (tests/oa_coreSmoke.test) needs oa_sections, oa_buttons,
-; oa_river and oa_messages (P2 tasks 3, 4 and 6): add it here once they are
-; ported.
+; oa_coreSmoke (tests/oa_coreSmoke.test): checked 2026-12-13 after P2 tasks
+; 3, 4 and 6 merged: its Recent Activity and section checks pass; the
+; "Create Discussion Post / Document Page / Event" buttons need the P3 apps
+; (oa_discussion, oa_wiki, oa_events). List it here once those are ported.

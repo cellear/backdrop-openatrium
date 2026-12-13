@@ -1,0 +1,17 @@
+name = Open Atrium News
+description = News layout for Open Atrium
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.92.0-dev
+
+; Drupal 7 dependencies minus features/strongarm. oa_sections is dropped for
+; now: the oa_section node type and section_type vocabulary this module needs
+; are in oa_core on Backdrop (see oa_core/PORTING.md); the openatrium profile
+; enables oa_sections before oa_news once it is ported.
+dependencies[] = ctools
+dependencies[] = oa_core
+dependencies[] = panelizer
+dependencies[] = views
+dependencies[] = views_content
+dependencies[] = views_load_more

@@ -198,6 +198,34 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: Profiles enabling node access modules (og_access) need
   `node_access_rebuild()` at the end of install, or private group content is
   visible to everyone.
+- 2026-12-13: Backdrop 1.35's Views node access filter
+  (`views_handler_filter_node_access`) leaves `gid`/`realm` unqualified. In a
+  view that also joins `og_membership` (also has `gid`) the SQL is ambiguous;
+  Views swallows the error and the view is empty for every user without
+  "administer nodes", while uid 1 sees everything. oa_core swaps in
+  `oa_core_views_handler_filter_node_access`. Check views as a plain user.
+- 2026-12-13: The openatrium profile lacked `comment` (fasttoggle_comment
+  needs it). install.sh resolved it, SimpleTest didn't, so test sites ran
+  without comment: no Comment class in tests and Panelizer "view modes"
+  warnings in every web test. Diff `module_list()` of an installed site with
+  the profile's dependencies[] to find such gaps.
+- 2026-12-13: D7 `drupal_mail()`'s 6th argument was `$from`; Backdrop
+  `backdrop_mail()`'s is `$reply` (Reply-To). Ported callers that passed a
+  From address must set it in `hook_mail_alter()` instead (OaEmail).
+- 2026-12-13: Creating message types runs
+  `message_notify_field_attach_create_bundle()`, which overwrites the
+  bundle's display settings (`field.bundle.message.*`) installed from
+  config. Modules shipping those settings must re-save them in hook_install()
+  after creating the types (oa_messages).
+- 2026-12-13: Message entities are only viewable with "create messages";
+  Views' "Rendered entity" field checks entity access, so a message view
+  shows empty rows without it (OA granted it via oa_permissions).
+- 2026-12-13: `system_settings_form()` without `$form['#config']` saves
+  nothing on Backdrop (only a "deprecated" watchdog entry and, without the
+  Drupal compatibility layer, an error message). Set `#config` on the form,
+  or per element for other config files.
+- 2026-12-13: SimpleTest: config written by a web request isn't seen by the
+  test process until `backdrop_static_reset('config')`.
 - 2026-12-13 (oa_users): Backdrop field tokens use the field machine name
   with underscores (`[user:field_user_display_name]`), not D7's hyphens.
 - 2026-12-13 (oa_users): Backdrop has no user edit categories

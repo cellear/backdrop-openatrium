@@ -1,0 +1,5 @@
+[OaMessagesWebTestCase]
+name = Messages and recent activity
+description = Messages for content, comments and membership; the Recent Activity river; the OA email notifier; settings.
+group = OA
+file = tests/oa_messages.test

@@ -1,0 +1,10 @@
+{
+    "_config_name": "filter.format.full_html",
+    "format": "full_html",
+    "name": "Full HTML",
+    "weight": 0,
+    "editor": null,
+    "filters": [],
+    "cache": true,
+    "status": 1
+}
