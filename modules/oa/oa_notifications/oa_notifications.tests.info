@@ -1,0 +1,5 @@
+[OaNotificationsWebTestCase]
+name = Notifications
+description = Notification recipients (space, team, user, followers), the node form widget and "Do not send notifications", notifications.feature, the Follow flag, digests and HTML mail.
+group = OA
+file = tests/oa_notifications.test

@@ -1,0 +1,7 @@
+name = Open Atrium Angular
+description = Provides helper functions for using AngularJS in Open Atrium
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.0.0
+dependencies[] = oa_core

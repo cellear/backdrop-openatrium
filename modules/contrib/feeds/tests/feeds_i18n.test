@@ -65,7 +65,7 @@ class Feedsi18nTestCase extends FeedsMapperTestCase {
    */
   public function testImport() {
     // Import content in German.
-    $this->importFile('i18n', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('i18n', $this->absolutePath() . '/tests/resources/content.csv');
 
     // Assert that the entity's language is in German.
     $entities = entity_load_multiple($this->entityType, array(1, 2));
@@ -80,13 +80,13 @@ class Feedsi18nTestCase extends FeedsMapperTestCase {
    */
   public function testChangedLanguageImport() {
     // Import content in German.
-    $this->importFile('i18n', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('i18n', $this->absolutePath() . '/tests/resources/content.csv');
 
     // Change processor's language to Dutch.
     $this->setSettings('i18n', $this->processorName, array('language' => 'nl'));
 
     // Re-import content.
-    $this->importFile('i18n', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('i18n', $this->absolutePath() . '/tests/resources/content.csv');
 
     // Assert that the entity's language is now in Dutch.
     $entities = entity_load_multiple($this->entityType, array(1, 2));
@@ -107,7 +107,7 @@ class Feedsi18nTestCase extends FeedsMapperTestCase {
     $this->backdropPost($path, $edit, t('Save configuration'));
 
     // Import content.
-    $this->importFile('i18n', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('i18n', $this->absolutePath() . '/tests/resources/content.csv');
 
     // Assert that the entities have no language assigned.
     $entities = entity_load_multiple($this->entityType, array(1, 2));
@@ -126,7 +126,7 @@ class Feedsi18nTestCase extends FeedsMapperTestCase {
     $this->backdropPost($path, array(), t('Delete'));
 
     // Import content.
-    $this->importFile('i18n', $this->absolutePath() . '/tests/feeds/content.csv');
+    $this->importFile('i18n', $this->absolutePath() . '/tests/resources/content.csv');
 
     // Assert that the entities have no language assigned.
     $entities = entity_load_multiple($this->entityType, array(1, 2));

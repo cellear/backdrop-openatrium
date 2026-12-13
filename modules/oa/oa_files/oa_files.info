@@ -1,0 +1,20 @@
+name = Open Atrium Files
+description = Allows OA Documents to be viewed in a Files Section
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.21.0
+
+; Drupal 7 dependencies minus strongarm (no strongarm export left: D7 only
+; excluded panelizer_node:oa_section_allowed_layouts). Media is used for the
+; "Add File" upload browser (oa-files/upload is a copy of media/browser).
+dependencies[] = command_buttons
+dependencies[] = ctools
+dependencies[] = media
+dependencies[] = oa_angular
+dependencies[] = oa_core
+dependencies[] = oa_layouts
+dependencies[] = oa_sections
+dependencies[] = oa_wiki
+dependencies[] = og_menu_single
+dependencies[] = panelizer

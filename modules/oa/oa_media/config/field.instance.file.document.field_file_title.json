@@ -1,0 +1,75 @@
+{
+    "_config_name": "field.instance.file.document.field_file_title",
+    "bundle": "document",
+    "default_value": null,
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "colorbox": {
+            "label": "hidden",
+            "module": "text",
+            "settings": [],
+            "type": "text_plain",
+            "weight": 0
+        },
+        "default": {
+            "label": "hidden",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 0
+        },
+        "link": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 2
+        },
+        "preview": {
+            "label": "hidden",
+            "module": "media_colorbox",
+            "settings": {
+                "audio_playlist": false,
+                "colorbox_caption": "title",
+                "colorbox_gallery": "post",
+                "colorbox_gallery_custom": "",
+                "colorbox_view_mode": "default",
+                "fixed_height": "",
+                "fixed_width": "",
+                "image_style": "thumbnail",
+                "text_format": "text_default"
+            },
+            "type": "colorbox_link",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "wysiwyg": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "file",
+    "field_name": "field_file_title",
+    "label": "File Title",
+    "required": 0,
+    "settings": {
+        "text_processing": 0,
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "size": 60
+        },
+        "type": "text_textfield",
+        "weight": -4
+    }
+}

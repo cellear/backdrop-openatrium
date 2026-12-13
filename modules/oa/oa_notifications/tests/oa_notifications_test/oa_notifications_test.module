@@ -1,0 +1,10 @@
+<?php
+/**
+ * @file
+ * Test helper for oa_notifications.
+ */
+
+/**
+ * The stand-in content type (oa_discussion is ported separately).
+ */
+define('OA_NOTIFICATIONS_TEST_TYPE', 'oa_notify_test_post');
