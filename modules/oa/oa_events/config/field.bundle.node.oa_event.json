@@ -1,0 +1,45 @@
+{
+    "_config_name": "field.bundle.node.oa_event",
+    "bundle": "oa_event",
+    "entity_type": "node",
+    "view_modes": {
+        "teaser": {
+            "custom_settings": true
+        },
+        "featured": {
+            "custom_settings": true
+        },
+        "full": {
+            "custom_settings": false
+        },
+        "rss": {
+            "custom_settings": false
+        },
+        "search_index": {
+            "custom_settings": false
+        },
+        "search_result": {
+            "custom_settings": false
+        },
+        "diff_standard": {
+            "custom_settings": false
+        },
+        "token": {
+            "custom_settings": false
+        },
+        "ical": {
+            "custom_settings": true
+        }
+    },
+    "extra_fields": {
+        "form": {
+            "title": {
+                "weight": "0"
+            },
+            "path": {
+                "weight": "1"
+            }
+        },
+        "display": []
+    }
+}

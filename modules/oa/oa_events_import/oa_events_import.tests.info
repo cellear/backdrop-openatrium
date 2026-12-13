@@ -1,0 +1,5 @@
+[oa_events_importWeb]
+name = Event imports
+description = Importing an iCal feed into a space's calendar section.
+group = OA - Events
+file = tests/oa_events_importWeb.test

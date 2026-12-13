@@ -1,0 +1,5 @@
+[oa_eventsWeb]
+name = Events
+description = Creating events in a space, the calendar section and the iCal export (events.feature).
+group = OA - Events
+file = tests/oa_eventsWeb.test

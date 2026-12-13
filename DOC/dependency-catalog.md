@@ -19,7 +19,8 @@ Latest 1.x release tag on 2026-12-13, copied without `.git`. "Used for" is a fir
 | feeds | 1.x-1.2.3 | 7.x-2.0-beta3 | oa_events_import |
 | feeds_comment_processor | 1.x-1.0.0-beta1 | 7.x-1.0 | oa_events_import (deferred mail-in uses it too) |
 | job_scheduler | 1.x-1.1.4 | 7.x-2.0-alpha3 | feeds |
-| fullcalendar | 1.x-2.0.1 | 7.x-2.0+5-dev | oa_events calendar |
+| fullcalendar | 1.x-2.0.1 (library 1.6.4, see its PORTING.md) | 7.x-2.0+5-dev | oa_events calendar |
+| date_repeat | 1.x-2.9.0 (incl. date_repeat_field) | date_repeat in D7 date 7.x-2.x | oa_events repeating dates (added P3 task 6) |
 | date_ical | 1.x-3.12.2 | 7.x-3.9 | oa_events iCal export/import |
 | diff | 1.x-3.5.1 | 7.x-3.4 | oa_diff, document revisions |
 | comment_alter | 1.x-1.0.0 | 7.x-1.0-rc4+17-dev | oa_worktracker (status changes in comments) |

@@ -1,0 +1,19 @@
+<?php
+
+/**
+ * @file
+ * Install and update functionality..
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_events_import_install() {
+  // Drupal 7 disabled comments with variable_set(); on Backdrop that is
+  // config/node.type.oa_ical_importer.json (comment_enabled). Node type,
+  // fields, field group, view and the Feeds importer come from config/.
+  node_type_cache_reset();
+  field_info_cache_clear();
+  entity_property_info_cache_clear();
+}
+

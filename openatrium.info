@@ -220,3 +220,19 @@ dependencies[] = oa_brand
 dependencies[] = oa_appearance
 dependencies[] = oa_home
 dependencies[] = oa_admin
+
+; P3 task 6: events and iCal import. Contrib (modules/contrib/) first.
+dependencies[] = date_repeat
+dependencies[] = date_repeat_field
+dependencies[] = date_ical
+dependencies[] = fullcalendar_colors
+dependencies[] = fullcalendar_legend
+dependencies[] = fullcalendar_options
+dependencies[] = geophp
+dependencies[] = geofield
+dependencies[] = geofield_map
+dependencies[] = geocoder
+dependencies[] = job_scheduler
+dependencies[] = feeds
+dependencies[] = oa_events
+dependencies[] = oa_events_import

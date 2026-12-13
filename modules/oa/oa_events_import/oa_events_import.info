@@ -1,0 +1,26 @@
+name = Open Atrium Event Imports
+description = Provides iCal import functionality for Open Atrium events
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.28.0-dev
+
+; Drupal 7 oa_events_import 7.x-2.28 dependencies minus features/strongarm
+; (config/).
+dependencies[] = ctools
+dependencies[] = date_ical
+dependencies[] = entityreference
+dependencies[] = feeds
+dependencies[] = field_group
+dependencies[] = file
+dependencies[] = oa_core
+dependencies[] = oa_events
+dependencies[] = og
+dependencies[] = og_context
+dependencies[] = options
+dependencies[] = page_manager
+dependencies[] = select2widget
+dependencies[] = text
+dependencies[] = views
+dependencies[] = views_content
+dependencies[] = views_load_more

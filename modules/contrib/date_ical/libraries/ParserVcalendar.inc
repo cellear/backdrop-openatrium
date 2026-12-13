@@ -5,6 +5,7 @@
  * Feeds-compatible data arrays.
  */
 
+#[\AllowDynamicProperties]
 class ParserVcalendar {
   /**
    * Variables used for parsing.

@@ -1,0 +1,121 @@
+<?php
+/**
+ * @file
+ * oa_events.install
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_events_install() {
+  // Node type, fields, field groups and views come from config/.
+  node_type_cache_reset();
+  field_info_cache_clear();
+  // OG adds og_group_ref__og_membership properties per bundle; instances
+  // installed from config don't clear Entity Plus's property info cache.
+  entity_property_info_cache_clear();
+
+  // The oa_event_notification message type (oa_events.message_types.inc).
+  if (function_exists('entity_plus_defaults_rebuild')) {
+    entity_plus_defaults_rebuild(array('message_type'));
+  }
+
+  oa_events_install_section_type();
+  oa_events_install_og_permissions();
+
+  // Drupal 7 strongarm (legacy/oa_events.strongarm.inc). Node type options
+  // are in config/node.type.oa_event.json and field bundle settings in
+  // config/field.bundle.node.oa_event.json. The Panelizer port keeps its
+  // settings in variables.
+  require_once BACKDROP_ROOT . '/' . backdrop_get_path('module', 'oa_events') . '/legacy/oa_events.strongarm.inc';
+  $export = oa_events_strongarm();
+  foreach (array('panelizer_defaults_node_oa_event', 'panelizer_node:oa_event_allowed_layouts_default', 'panelizer_node:oa_event_allowed_types_default', 'panelizer_node:oa_event_default') as $name) {
+    variable_set($name, $export[$name]->value);
+  }
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function oa_events_uninstall() {
+  foreach (array('panelizer_defaults_node_oa_event', 'panelizer_node:oa_event_allowed_layouts_default', 'panelizer_node:oa_event_allowed_types_default', 'panelizer_node:oa_event_default') as $name) {
+    variable_del($name);
+  }
+}
+
+/**
+ * Gives space and group members the OG permission to create events.
+ *
+ * Backdrop: Drupal 7 shipped these in hook_apps_app_info() ('og
+ * permissions', legacy/oa_events.app.inc) and the Apps module applied them
+ * when the app was enabled. Backdrop has no Apps module.
+ */
+function oa_events_install_og_permissions() {
+  foreach (array('oa_space', 'oa_group') as $bundle) {
+    if (!og_is_group_type('node', $bundle)) {
+      continue;
+    }
+    foreach (og_roles('node', $bundle) as $rid => $role_name) {
+      if (in_array($role_name, array(OG_ADMINISTRATOR_ROLE, OG_AUTHENTICATED_ROLE))) {
+        og_role_grant_permissions($rid, array('create oa_event content'));
+      }
+    }
+  }
+}
+
+/**
+ * Create the Calendar Section taxonomy term.
+ */
+function oa_events_install_section_type() {
+  $params = array(
+    'description' => 'Allows users to create <em>Events</em> and view them on a calendar.',
+    'node_options' => array(
+      'oa_event',
+    ),
+    'layout' => 'node:oa_section:calendar_section',
+    'icon' => 'icon-calendar',
+  );
+  oa_core_create_term('section_type', 'Calendar Section', $params);
+}
+
+/**
+ * Implements hook_schema().
+ */
+function oa_events_schema() {
+  $schema = array();
+
+  $schema['oa_events_notifications_log'] = array(
+    'description' => 'The database table for OA Notifications',
+    'fields' => array(
+      'entity_id' => array(
+        'type' => 'int',
+        'not null' => TRUE,
+      ),
+      'entity_type' => array(
+        'type' => 'varchar',
+        'length' => '128',
+        'not null' => TRUE,
+        'default' => '',
+      ),
+      'timestamp' => array(
+        'type' => 'int',
+        'not null' => TRUE,
+      ),
+    ),
+    'indexes' => array(
+      'timestamp' => array('timestamp')
+    ),
+  );
+
+  return $schema;
+}
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * Drupal 7 updates 7001-7004 were for sites upgrading between Open Atrium
+ * 7.x-2.x releases.
+ */
+function oa_events_update_last_removed() {
+  return 7004;
+}
