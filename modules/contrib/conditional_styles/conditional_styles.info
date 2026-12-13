@@ -1,0 +1,9 @@
+name = Conditional Stylesheets
+description = Allows themes to add conditional stylesheets.
+type = module
+backdrop = 1.x
+package = Theme helpers
+
+; Ported from Drupal 7 conditional_styles 7.x-2.2 (as shipped in Open Atrium
+; 7.x-2.652). See PORTING.md.
+version = 1.x-2.2.0

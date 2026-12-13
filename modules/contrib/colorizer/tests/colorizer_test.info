@@ -1,0 +1,7 @@
+name = Colorizer test
+description = Registers the Colorizer test theme and alters the instance name.
+type = module
+backdrop = 1.x
+package = Testing
+hidden = TRUE
+dependencies[] = colorizer
