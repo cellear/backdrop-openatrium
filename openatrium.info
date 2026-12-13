@@ -152,6 +152,7 @@ dependencies[] = bootstrap_library
 dependencies[] = chosen
 dependencies[] = views_load_more
 dependencies[] = entity_token
+dependencies[] = diff
 
 ; Open Atrium modules (modules/oa/), added as they are ported. oa_core comes
 ; first: in Drupal 7 it and oa_sections/oa_teams/oa_buttons/oa_section_context
@@ -166,3 +167,6 @@ dependencies[] = oa_sections
 dependencies[] = oa_access
 dependencies[] = oa_adminrole
 dependencies[] = oa_permissions
+dependencies[] = oa_date
+dependencies[] = oa_diff
+dependencies[] = oa_wysiwyg

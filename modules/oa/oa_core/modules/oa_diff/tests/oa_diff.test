@@ -1,0 +1,98 @@
+<?php
+/**
+ * @file
+ * Tests for oa_diff.
+ */
+
+/**
+ * Tests the oa-diff node token.
+ */
+class OaDiffTestCase extends BackdropWebTestCase {
+  protected $profile = 'openatrium';
+
+  /**
+   * Creates a node with three revisions; returns it with the vids in order.
+   */
+  protected function createRevisedNode() {
+    $node = $this->backdropCreateNode(array(
+      'type' => 'oa_space',
+      'title' => 'Diff space',
+      'body' => array(LANGUAGE_NONE => array(array('value' => '<p>First version text.</p>', 'format' => 'panopoly_wysiwyg_text'))),
+    ));
+    $vids = array($node->vid);
+    foreach (array('Second version text.', 'Third version <strong>bold</strong> text.') as $text) {
+      $node = node_load($node->nid, NULL, TRUE);
+      $node->revision = TRUE;
+      $node->log = 'Changed';
+      $node->body[LANGUAGE_NONE][0]['value'] = '<p>' . $text . '</p>';
+      node_save($node);
+      $vids[] = $node->vid;
+    }
+    return array(node_load($node->nid, NULL, TRUE), $vids);
+  }
+
+  /**
+   * Token info, single revision, previous-revision and explicit-vid diffs.
+   */
+  public function testTokens() {
+    $info = token_get_info('node', 'oa-diff');
+    $this->assertEqual($info['name'], 'Revision difference', 'oa-diff token is declared.');
+
+    // A single revision gives an empty string.
+    $single = $this->backdropCreateNode(array('type' => 'oa_space', 'title' => 'Single'));
+    $this->assertIdentical(token_replace('[node:oa-diff]', array('node' => $single)), '', 'No diff for one revision.');
+
+    list($node, $vids) = $this->createRevisedNode();
+
+    // Default: current revision against the previous one.
+    $output = token_replace('[node:oa-diff]', array('node' => $node), array('sanitize' => FALSE));
+    $this->assertTrue(strpos($output, '<table') !== FALSE, 'Diff is an HTML table.');
+    $this->verbose($output);
+    // Header, log and navigation rows are removed.
+    $this->assertTrue(strpos($output, '<thead') === FALSE, 'No table header.');
+    $this->assertTrue(strpos($output, 'Changed') === FALSE, 'No revision log row.');
+    $this->assertTrue(strpos($output, 'difference') === FALSE, 'No navigation links.');
+    // Word-level diff markup splits sentences: compare the text only.
+    $output = strip_tags($output);
+    $this->assertTrue(strpos($output, 'Second version text.') !== FALSE, 'Old text shown.');
+    $this->assertTrue(strpos($output, 'Third version') !== FALSE, 'New text shown.');
+    $this->assertTrue(strpos($output, 'First version') === FALSE, 'First revision not in the default diff.');
+    // Body goes through oa_html_to_text(): <strong> becomes *...*.
+    $this->assertTrue(strpos($output, '*bold*') !== FALSE, 'Body markdown uses oa_html_to_text().');
+    // [node:oa-diff:VID]: that revision against the next one.
+    $output = strip_tags(token_replace('[node:oa-diff:' . $vids[0] . ']', array('node' => $node), array('sanitize' => FALSE)));
+    $this->assertTrue(strpos($output, 'First version text.') !== FALSE && strpos($output, 'Second version text.') !== FALSE, 'oa-diff:VID compares VID with the next revision.');
+    $this->assertTrue(strpos($output, 'Third version') === FALSE, 'Later revision not included.');
+
+    // [node:oa-diff:VID:VID]: two given revisions.
+    $output = strip_tags(token_replace('[node:oa-diff:' . $vids[0] . ':' . $vids[2] . ']', array('node' => $node), array('sanitize' => FALSE)));
+    $this->assertTrue(strpos($output, 'First version text.') !== FALSE && strpos($output, 'Third version') !== FALSE, 'oa-diff:VID:VID compares the two revisions.');
+
+    // The latest revision has no next revision: empty.
+    $output = token_replace('[node:oa-diff:' . $vids[2] . ']', array('node' => $node), array('sanitize' => FALSE));
+    $this->assertIdentical($output, '', 'No next revision gives an empty string.');
+
+    // Size limit from config.
+    config_set('oa_diff.settings', 'oa_diff_limit', 10);
+    $output = token_replace('[node:oa-diff]', array('node' => $node), array('sanitize' => FALSE));
+    $this->assertEqual($output, t('Too many differences to list.  See Revisions for details.'), 'Over the limit shows a message.');
+  }
+
+  /**
+   * oa_html_to_text() and the diff field settings alter.
+   */
+  public function testHtmlToText() {
+    $text = oa_html_to_text('<p>One <em>two</em> <strong>three</strong></p><p>Four <a href="http://example.com/x">link</a></p><ul><li>a</li><li>b</li></ul>');
+    $this->assertTrue(strpos($text, 'One /two/ *three*') !== FALSE, 'Inline styles converted.');
+    $this->assertTrue(strpos($text, 'Four link [1]') !== FALSE, 'Links become footnotes.');
+    $this->assertTrue(strpos($text, '[1] http://example.com/x') !== FALSE, 'Footnote URL listed.');
+    $this->assertTrue(preg_match('/^a\r?\nb\r?\n/m', $text), 'List items on their own lines (D7: no indent or bullets, since wrapping was removed).');
+
+    module_load_include('inc', 'diff', 'diff.diff');
+    $field = field_info_field('body');
+    $instance = field_info_instance('node', 'body', 'oa_space');
+    $settings = diff_get_field_settings(array('field' => $field, 'instance' => $instance, 'entity_type' => 'node', 'bundle' => 'oa_space', 'view_mode' => FALSE));
+    $this->assertEqual($settings['markdown'], 'oa_html_to_text', 'Body diffs use oa_html_to_text.');
+  }
+
+}
