@@ -218,7 +218,8 @@ class OaRelatedTestCase extends oa_coreBaseWebTest {
     // Paragraphs' AJAX response has HTML5 tags (details, svg) that the test
     // browser's DOMDocument warns about; those warnings aren't failures.
     $use_errors = libxml_use_internal_errors(TRUE);
-    $this->backdropPostAJAX(NULL, array(), $name);
+    // The toolbar's search form comes first on the page: name the node form.
+    $this->backdropPostAJAX(NULL, array(), $name, NULL, array(), array(), 'oa-space-node-form');
     libxml_clear_errors();
     libxml_use_internal_errors($use_errors);
     $this->assertFieldByName('field_oa_related[und][0][field_paragraph_text][und][0][value]', '', 'A Text paragraph was added to the form.');

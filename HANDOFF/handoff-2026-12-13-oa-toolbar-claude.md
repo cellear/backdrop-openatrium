@@ -23,7 +23,8 @@
   toolbar slice), oa_usersWebTest (badge has the viewer's own Dashboard link),
   OaWidgetsWebTestCase (visibility toolbar button vs panel), OaAppearanceTestCase
   ("no banner by default" now checks the space banner pane only; the toolbar's
-  navigation pane shows the default menu banner, as on D7).
+  navigation pane shows the default menu banner, as on D7), OaRelatedTestCase
+  (its AJAX post names the node form: the toolbar search form comes first).
 - Fixes outside these modules: `oa_core_get_banner_default()` uses
   `backdrop_get_logo()`; `oa_core_visibility_data()` handles nodes outside a
   space; oa_buttons' add_space_content cache key includes the pane settings

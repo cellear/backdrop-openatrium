@@ -57,7 +57,8 @@ class OaToolbarWebTestCase extends oa_coreBaseWebTest {
    */
   protected function recentSpaces() {
     $titles = array();
-    foreach ($this->xpath('//ul[contains(@class, "oa-recent")]//ul[@id="oa-space-menu"]//a') as $link) {
+    // The first column; oa_favorites adds a Favorite Spaces column.
+    foreach ($this->xpath('//ul[contains(@class, "oa-recent")]//ul[@id="oa-space-menu"]//div[contains(@class, "oa-column")][1]//a') as $link) {
       $titles[] = trim((string) $link);
     }
     // oa_sitemap adds a "Site map" link at the end; leave it out here.
