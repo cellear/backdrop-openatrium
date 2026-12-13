@@ -1,0 +1,10 @@
+name = DHTML Menu
+description = Opens menus dynamically to reduce page reloads.
+type = module
+backdrop = 1.x
+package = User interface
+configure = admin/config/user-interface/dhtml_menu
+
+; Ported to Backdrop from dhtml_menu 7.x-1.x master-dev (2011-11-09) with
+; the 1985486 theme include patch, as shipped in Open Atrium 7.x-2.652.
+version = 1.x-1.0.0
