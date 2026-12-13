@@ -25,6 +25,17 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: Backdrop's test runner runs as user 1 in the test process (like
   D7), so `og_user_access()`/`user_access()` calls made directly in a test
   method pass for any permission unless you swap `$GLOBALS['user']`.
+- 2026-12-13: Backdrop's `_menu_parents_recurse()` ignores the `$indent`
+  passed for deeper levels (always appends `· `); D7 code that passes its own
+  indent and checks option titles needs a local copy (og_menu_single did).
+- 2026-12-13: Backdrop saves extra node type form values only if the key
+  exists in `$type->settings`: declare them in `hook_node_type_load()` (default
+  NULL works) instead of D7's `variable_set($key . '_' . $type)`.
+- 2026-12-13: OG group admin overview is `node/<nid>/group`, not
+  `group/node/<nid>/admin` (that prefix is only for sub-pages).
+- 2026-12-13: PHP 8: D7 `$x = FALSE; $x['a'][] = ...` raises "Automatic
+  conversion of false to array is deprecated", which SimpleTest reports as an
+  exception. Build the array explicitly.
 - 2026-12-13 (theme port): Backdrop SimpleTest only discovers `*.tests.info`
   in module directories, so theme tests live in a hidden test module
   (`modules/oa/oa_themes_test`). CTools' `_ctools_list_themes()` caches the

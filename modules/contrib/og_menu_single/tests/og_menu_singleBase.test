@@ -1,0 +1,287 @@
+<?php
+
+/**
+ * @file
+ * Provides a base unit test class.
+ *
+ * Ported from og_menu_single 7.x-1.0-beta2 tests/og_menu_singleBase.test.
+ * Backdrop changes: Backdrop* test API names; content type menu options live
+ * in $type->settings; Backdrop has no "navigation" menu.
+ */
+
+abstract class og_menu_singleBase extends BackdropWebTestCase {
+  /**
+   * Enables the module and creates group and group content types.
+   */
+  public function setUp() {
+    $modules = func_get_args();
+    if (isset($modules[0]) && is_array($modules[0])) {
+      $modules = $modules[0];
+    }
+    $modules = array_merge(array('og_menu_single', 'og_context'), $modules);
+    parent::setUp($modules);
+    // Add OG group field to a the node's "group" bundle.
+    $this->backdropCreateContentType(array('type' => 'group'));
+    og_create_field(OG_GROUP_FIELD, 'node', 'group');
+
+    // Add OG audience field to the node's "post" bundle.
+    $this->backdropCreateContentType(array('type' => 'post', 'settings' => array('menu_options' => array('main-menu'))));
+    $og_field = og_fields_info(OG_AUDIENCE_FIELD);
+    $og_field['instance']['required'] = TRUE;
+    og_create_field(OG_AUDIENCE_FIELD, 'node', 'post', $og_field);
+    $this->backdropCreateContentType(array('type' => 'post_no_menu'));
+    og_create_field(OG_AUDIENCE_FIELD, 'node', 'post_no_menu', $og_field);
+  }
+}
+
+class og_menu_singleMenuItemNodeCreateTest extends og_menu_singleBase {
+
+  /**
+   * Test skipping OgBehaviorHandler.
+   */
+  function testMenuLinkCreated() {
+    $user1 = $this->backdropCreateUser(array('administer group', 'access content', 'create post content', 'administer menu'));
+    // Create group nodes.
+    $settings = array(
+      'type' => 'group',
+      'uid' => $user1->uid,
+    );
+    $posts = array();
+    $group1 = $this->backdropCreateNode($settings);
+    $this->backdropLogin($user1);
+    $group1_mlid = og_menu_single_get_link_mlid('node', $group1->nid);
+
+    $posts[0] = $this->createPostInGroup($group1, $user1, 'post');
+    $this->backdropGet("node/" . $posts[0]->nid . "/edit");
+    $this->assertOption('edit-menu-parent', OG_MENU_SINGLE_MENU_NAME . ':' . $group1_mlid, t('Option to add to group menu exists'));
+
+    $posts[1] = $this->createPostInGroup($group1, $user1, 'post_no_menu');
+    $this->backdropGet("node/" . $posts[1]->nid . "/edit");
+    $this->assertOption('edit-menu-parent', OG_MENU_SINGLE_MENU_NAME . ':' . $group1_mlid, t('Option to add to group menu exists when no regular menus enabled'));
+
+    // Add both posts to menu.
+    foreach ($posts as $key => $post) {
+      $this->addPostToMenu($post, $group1_mlid);
+      $posts[$key]->mlid = og_menu_single_get_link_mlid('node', $posts[$key]->nid);
+    }
+
+    // Check that a new post in group has both menu links.
+    $posts[2] = $this->createPostInGroup($group1, $user1, 'post');
+    $this->backdropGet("node/" . $posts[2]->nid . "/edit");
+    $this->assertOption('edit-menu-parent', OG_MENU_SINGLE_MENU_NAME . ':' . $posts[0]->mlid, t('Menu link appears for post'));
+    $this->assertOption('edit-menu-parent', OG_MENU_SINGLE_MENU_NAME . ':' . $posts[1]->mlid, t('Menu link appears for post'));
+
+    // Add posts below each menu
+    for ($i = 0; $i < 2; $i++) {
+      $posts[$i]->children_posts = array();
+      for ($j = 0; $j < 2; $j++) {
+        $posts[$i]->children_posts[$j] = $this->createPostInGroup($group1, $user1, 'post');
+        $this->addPostToMenu($posts[$i]->children_posts[$j], $posts[$i]->mlid);
+      }
+      $this->backdropGet("node/" . $posts[2]->nid . "/edit");
+      $options = $this->gatherMenuOptions();
+      foreach ($posts[$i]->children_posts as $child_post) {
+        $child_mlid = og_menu_single_get_link_mlid('node', $child_post->nid);
+        $this->assertOption('edit-menu-parent', OG_MENU_SINGLE_MENU_NAME . ':' . $child_mlid, t('Menu link appears for post as child'), '---- ' . check_plain($child_post->title));
+        $this->assertTrue(!empty($options[$posts[$i]->mlid][$child_mlid]), t('Child option has correct parent'));
+      }
+    }
+    $settings = array(
+      'type' => 'group',
+      'uid' => $user1->uid,
+    );
+    $group2 = $this->backdropCreateNode($settings);
+    $group2_posts = array();
+    $group2_mlid = og_menu_single_get_link_mlid('node', $group2->nid);
+    $group2_posts[0] = $this->createPostInGroup($group2, $user1, 'post');
+    $this->backdropGet("node/" . $group2_posts[0]->nid . "/edit");
+    $this->assertOption('edit-menu-parent', OG_MENU_SINGLE_MENU_NAME . ':' . $group2_mlid, t('Option to add to group menu exists'));
+    $this->assertNoOption('edit-menu-parent', OG_MENU_SINGLE_MENU_NAME . ':' . $group1_mlid, t('Option to add to a different group does not exist'));
+  }
+
+  protected function gatherMenuOptions() {
+    $options = array();
+    $parent = 0;
+    foreach ($this->xpath('//select[@id="edit-menu-parent"]//option') as $option) {
+      list($menu_name, $mlid) = explode(':', (string) $option['value']);
+      if ($menu_name == OG_MENU_SINGLE_MENU_NAME) {
+        $title = (string) $option[0];
+        if (strpos($title, '<Group Menu>') === 0) {
+          continue;
+        }
+        elseif (strpos($title, '-- ') === 0) {
+          $parent = $mlid;
+        }
+        else {
+          $options[$parent][$mlid] = $title;
+        }
+      }
+    }
+    return $options;
+  }
+
+  protected function addPostToMenu($post, $mlid) {
+    $edit = array(
+      'menu[enabled]' => TRUE,
+      'menu[link_title]' => $post->title,
+      'menu[parent]' => OG_MENU_SINGLE_MENU_NAME . ':' . $mlid,
+    );
+    $this->backdropPost('node/' . $post->nid . '/edit', $edit, t('Save'));
+  }
+
+  protected function createPostInGroup($group, $account, $type = 'post') {
+    // Upstream always creates "post" nodes here (it ignores $type); kept.
+    $settings = array(
+      'type' => 'post',
+      'uid' => $account->uid,
+    );
+    $node = $this->backdropCreateNode($settings);
+    og_group('node', $group->nid, array('entity_type' => 'node', 'entity' => $node));
+    return $node;
+  }
+
+  /**
+   * Asserts that a select option in the current page exists.
+   */
+  protected function assertOption($id, $option, $message = '', $title = NULL) {
+    $options = $this->xpath('//select[@id=:id]//option[@value=:option]', array(':id' => $id, ':option' => $option));
+    $return = $this->assertTrue(!empty($options[0]), $message ? $message : t('Option @option for field @id does exist.', array('@option' => $option, '@id' => $id)), t('Browser'));
+    if ($return && $title) {
+      $return = $return && $this->assertTrue((string) $options[0][0] === $title, t('Option @option for field @id has the title !title.', array('@option' => $option, '@id' => $id, '!title' => $title)), t('Browser'));
+    }
+    return $return;
+  }
+
+  /**
+   * Asserts that a select option in the current page does not exist.
+   */
+  protected function assertNoOption($id, $option, $message = '') {
+    $selects = $this->xpath('//select[@id=:id]', array(':id' => $id));
+    $options = $this->xpath('//select[@id=:id]//option[@value=:option]', array(':id' => $id, ':option' => $option));
+    return $this->assertTrue(isset($selects[0]) && empty($options[0]), $message ? $message : t('Option @option for field @id does not exist.', array('@option' => $option, '@id' => $id)), t('Browser'));
+  }
+}
+
+/**
+ * Tests the API, group menu admin pages, block and Panels pane.
+ *
+ * Not in upstream (which has one test); added for the Backdrop port.
+ */
+class og_menu_singleApiTest extends og_menu_singleBase {
+
+  public function setUp() {
+    parent::setUp(array('og_ui', 'ctools', 'layout'));
+  }
+
+  function testApi() {
+    // hook_install() created the menu.
+    $menu = menu_load(OG_MENU_SINGLE_MENU_NAME);
+    $this->assertTrue(!empty($menu), 'The OG menu exists.');
+
+    // Defaults: groups get a group menu, group content may be placed in it.
+    $this->assertTrue(og_menu_single_is_enabled_group('node', 'group'), 'Group type has a group menu by default.');
+    $this->assertFalse(og_menu_single_is_enabled_group_content('node', 'group'), 'Group type is not group content.');
+    $this->assertTrue(og_menu_single_is_enabled_group_content('node', 'post'), 'Group content type may be placed in group menus by default.');
+    $this->assertFalse(og_menu_single_is_enabled_group('node', 'post'), 'Group content type has no group menu.');
+
+    $admin = $this->backdropCreateUser(array('administer group', 'access content', 'administer menu', 'administer content types', 'create post content', 'edit any post content'));
+    $group = $this->backdropCreateNode(array('type' => 'group', 'uid' => $admin->uid));
+    $mlid = og_menu_single_get_link_mlid('node', $group->nid);
+    $this->assertTrue($mlid, 'Creating a group created its link in the OG menu.');
+    $link = menu_link_load($mlid);
+    $this->assertEqual($link['link_title'], $group->title, 'Group link has the group title.');
+
+    // Renaming the group renames its link.
+    $group->title = $this->randomName();
+    $group->save();
+    $link = menu_link_load($mlid);
+    $this->assertEqual($link['link_title'], $group->title, 'Group link follows the group title.');
+    $this->assertEqual(og_menu_single_get_link_mlid('node', $group->nid, TRUE), $mlid, 'Updating did not add a second link.');
+
+    // A deleted link is recreated on demand.
+    menu_link_delete($mlid);
+    backdrop_static_reset('og_menu_single_get_link_mlid');
+    $new_mlid = og_menu_single_get_link_mlid_or_create('node', $group->nid);
+    $this->assertTrue($new_mlid && $new_mlid != $mlid, 'Missing group link is recreated.');
+    $mlid = $new_mlid;
+
+    // Settings on the content type form.
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/structure/types/manage/post');
+    $this->assertFieldChecked('edit-og-menu-single-group-content', 'Group content setting defaults to on.');
+    $this->backdropPost(NULL, array('og_menu_single_group_content' => FALSE), t('Save content type'));
+    backdrop_static_reset();
+    node_type_cache_reset();
+    $this->assertFalse(og_menu_single_is_enabled_group_content('node', 'post'), 'Group content setting saved from the content type form.');
+    $this->backdropPost('admin/structure/types/manage/post', array('og_menu_single_group_content' => TRUE), t('Save content type'));
+    node_type_cache_reset();
+    $this->assertTrue(og_menu_single_is_enabled_group_content('node', 'post'), 'Group content setting turned back on.');
+
+    // Group menu admin pages.
+    $base = 'group/node/' . $group->nid . '/admin/menu';
+    $this->backdropGet($base);
+    $this->assertResponse(200);
+    $this->assertText(t('There are no menu links yet.'));
+    $this->backdropGet('node/' . $group->nid . '/group');
+    $this->assertLinkByHref(url($base), 0, 'Group admin page links to the group menu.');
+
+    $this->backdropGet($base . '/add');
+    $this->assertResponse(200);
+    $this->assertOption('edit-parent', OG_MENU_SINGLE_MENU_NAME . ':' . $mlid);
+    $this->assertNoFieldById('edit-parent-menu', NULL, 'Site menu select is hidden.');
+    $title = $this->randomName();
+    $this->backdropPost(NULL, array('link_title' => $title, 'link_path' => '<front>'), t('Save'));
+    $this->assertUrl($base, array(), 'Adding a link returns to the group menu.');
+    $this->assertText($title);
+    $child = db_query("SELECT * FROM {menu_links} WHERE link_title = :t", array(':t' => $title))->fetchAssoc();
+    $this->assertEqual($child['plid'], $mlid, 'New link is below the group link.');
+    $this->assertEqual($child['menu_name'], OG_MENU_SINGLE_MENU_NAME, 'New link is in the OG menu.');
+    $this->assertLinkByHref(url($base . '/item/' . $child['mlid'] . '/edit'), 0, 'Edit operation points to the group menu path.');
+
+    $this->backdropGet($base . '/item/' . $child['mlid'] . '/edit');
+    $this->assertResponse(200);
+    $new_title = $this->randomName();
+    $this->backdropPost(NULL, array('link_title' => $new_title), t('Save'));
+    $this->assertUrl($base);
+    $this->assertText($new_title);
+
+    // Block and pane, on the group's page (og_context from the URL).
+    $layout = layout_load('default');
+    $layout->addBlock('og_menu_single', 'menu', 'sidebar');
+    $layout->save();
+    $this->backdropGet('node/' . $group->nid);
+    $this->assertLink($new_title, 0, 'Group menu block shows the group menu.');
+
+    ctools_include('content');
+    $pane = ctools_content_render('og_menu_single_menu', 'og_menu_single_menu', array('og_menu_single_parent' => $mlid, 'og_menu_single_depth' => 0));
+    $this->assertTrue(is_object($pane) && strpos(backdrop_render($pane->content), $new_title) !== FALSE, 'Group Menu pane renders the group links.');
+    $this->assertTrue(strpos($pane->title, $group->title) !== FALSE, 'Group Menu pane title links to the group.');
+
+    // A different group's page shows nothing of this group's menu.
+    $group2 = $this->backdropCreateNode(array('type' => 'group', 'uid' => $admin->uid));
+    $this->backdropGet('node/' . $group2->nid);
+    $this->assertNoLink($new_title, 'Other group does not show this menu.');
+
+    // Delete.
+    $this->backdropGet($base . '/item/' . $child['mlid'] . '/delete');
+    $this->assertResponse(200);
+    $this->assertLinkByHref(url($base), 0, 'Cancel returns to the group menu.');
+    $this->backdropPost(NULL, array(), t('Confirm'));
+    $this->assertUrl($base);
+    $this->assertFalse(menu_link_load($child['mlid']), 'Link deleted.');
+
+    // Access: a non-member can't manage the group menu.
+    $other = $this->backdropCreateUser(array('access content'));
+    $this->backdropLogin($other);
+    $this->backdropGet($base);
+    $this->assertResponse(403);
+  }
+
+  /**
+   * Asserts that a select option in the current page exists.
+   */
+  protected function assertOption($id, $option, $message = '') {
+    $options = $this->xpath('//select[@id=:id]//option[@value=:option]', array(':id' => $id, ':option' => $option));
+    return $this->assertTrue(!empty($options[0]), $message ? $message : t('Option @option for field @id does exist.', array('@option' => $option, '@id' => $id)));
+  }
+}
