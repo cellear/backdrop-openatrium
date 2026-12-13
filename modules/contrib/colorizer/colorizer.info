@@ -1,0 +1,10 @@
+name = Colorizer
+description = Colorize your theme: per-theme (or per-instance) color palettes substituted into a CSS template.
+type = module
+backdrop = 1.x
+package = Theme helpers
+configure = admin/appearance/colorizer
+
+; Ported from Drupal 7 colorizer 7.x-1.10 (as shipped in Open Atrium
+; 7.x-2.652). See PORTING.md.
+version = 1.x-1.10.0

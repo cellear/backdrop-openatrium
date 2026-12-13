@@ -1,0 +1,11 @@
+[ColorsTestCase]
+name = Colors
+description = Tests the Colors API, the generated CSS, the admin forms and the node, user and taxonomy integrations.
+group = Colors
+file = colors.test
+
+[ColorsOgTestCase]
+name = Colors: Organic groups
+description = Tests per-group colors.
+group = Colors
+file = colors.test

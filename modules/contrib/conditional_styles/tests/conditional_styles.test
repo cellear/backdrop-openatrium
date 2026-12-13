@@ -1,0 +1,40 @@
+<?php
+/**
+ * @file
+ * Tests for conditional stylesheets.
+ */
+
+/**
+ * Test the Conditional Stylesheets module.
+ */
+class ConditionalStylesheetsTestCase extends BackdropWebTestCase {
+
+  function setUp() {
+    parent::setUp('conditional_styles_test');
+    theme_enable(array('conditional_styles_subtheme'));
+    config_set('system.core', 'theme_default', 'conditional_styles_subtheme');
+  }
+
+  /**
+   * Test that stylesheets in theme .info files are loaded.
+   */
+  function testThemeInfo() {
+    $this->backdropGet('');
+
+    // Verify sub-style.css is in an IE conditional comment.
+    $pattern = '/<!--\[if\ gte\ IE\ 1\]>.*sub\-style\.css.*<!\[endif\]-->/simx';
+    $this->assertPattern($pattern, t('Conditional stylesheet added via theme .info file was found.'));
+  }
+
+  /**
+   * Test that stylesheets in base theme .info files are loaded.
+   */
+  function testBaseThemeInfo() {
+    $this->backdropGet('');
+
+    // Verify base-style.css is in an IE conditional comment.
+    $pattern = '/<!--\[if\ gte\ IE\ 1\]>.*base\-style\.css.*<!\[endif\]-->/simx';
+    $this->assertPattern($pattern, t('Conditional stylesheet added via base theme .info file was found.'));
+  }
+
+}

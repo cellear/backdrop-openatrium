@@ -1,0 +1,7 @@
+name = Colors test
+description = Colors API consumer for tests (selector prefix, automatic rebuild).
+type = module
+backdrop = 1.x
+package = Testing
+hidden = TRUE
+dependencies[] = colors
