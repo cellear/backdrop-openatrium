@@ -1,0 +1,21 @@
+{
+    "_config_name": "field.field.field_paragraph_text",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "field_paragraph_text",
+    "locked": 0,
+    "module": "text",
+    "settings": {
+        "profile2_private": false
+    },
+    "translatable": 0,
+    "type": "text_long",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

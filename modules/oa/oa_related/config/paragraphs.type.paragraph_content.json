@@ -1,0 +1,9 @@
+{
+    "_config_name": "paragraphs.type.paragraph_content",
+    "bundle": "paragraph_content",
+    "name": "Related Content",
+    "label": "Related Content",
+    "description": "",
+    "locked": 1,
+    "allow_unpublish": 0
+}

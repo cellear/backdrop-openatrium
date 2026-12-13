@@ -1,0 +1,44 @@
+{
+    "_config_name": "field.instance.paragraphs_item.paragraph_snippet.field_snippet_viewmode",
+    "bundle": "paragraph_snippet",
+    "default_value": [
+        {
+            "value": "normal"
+        }
+    ],
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "list",
+            "settings": [],
+            "type": "list_default",
+            "weight": 5
+        },
+        "paragraphs_editor_preview": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "paragraphs_item",
+    "field_name": "field_snippet_viewmode",
+    "label": "View Mode",
+    "required": 1,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "options",
+        "settings": {
+            "apply_chosen": 0,
+            "use_select2": false
+        },
+        "type": "options_select",
+        "weight": 1
+    },
+    "default_value_function": null
+}

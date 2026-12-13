@@ -1,0 +1,9 @@
+{
+    "_config_name": "paragraphs.type.paragraph_text",
+    "bundle": "paragraph_text",
+    "name": "Text",
+    "label": "Text",
+    "description": "",
+    "locked": 1,
+    "allow_unpublish": 0
+}

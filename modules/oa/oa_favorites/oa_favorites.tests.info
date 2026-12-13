@@ -1,0 +1,5 @@
+[OaFavoritesTestCase]
+name = Open Atrium Favorites
+description = The Favorite Space flag, the favorite spaces list and the toolbar Favorites pane.
+group = OA - Apps
+file = tests/oa_favorites.test

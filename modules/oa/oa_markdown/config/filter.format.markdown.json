@@ -1,0 +1,17 @@
+{
+    "_config_name": "filter.format.markdown",
+    "format": "markdown",
+    "name": "Markdown",
+    "weight": 0,
+    "editor": null,
+    "cache": true,
+    "status": 1,
+    "filters": {
+        "filter_markdown": {
+            "status": 1,
+            "weight": -46,
+            "module": "markdown",
+            "settings": []
+        }
+    }
+}
