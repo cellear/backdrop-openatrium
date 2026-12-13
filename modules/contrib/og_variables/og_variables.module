@@ -1,0 +1,521 @@
+<?php
+/**
+ * @file
+ * Per-group overrides of configuration values.
+ *
+ * Backdrop replacement for Drupal 7's og_variables (which sat on the Variable
+ * module's realm system). Variables keep their D7 names (site_name,
+ * oa_layouts_minipanel_header, ...) so existing callers keep working. Each
+ * variable may be mapped to a Backdrop config file/key, which then holds its
+ * site-wide value; per-group values live in the {og_variables} table.
+ *
+ * Lookup order for a group: the group's own override, then each ancestor
+ * group's override (og_subgroups, nearest first), then the site-wide value
+ * (mapped config), then the caller's default, then the declared default.
+ *
+ * When a page has an OG context, the overrides of the variables listed in
+ * og_variables.settings:variables are also applied as config overrides, so
+ * plain config_get() calls (e.g. system.core site_name) see the group value,
+ * as D7 variable_get() did under variable_realm.
+ *
+ * @see og_variables.api.php
+ */
+
+module_load_include('inc', 'og_variables', 'og_variables.compat');
+
+/**
+ * Implements hook_permission().
+ */
+function og_variables_permission() {
+  return array(
+    'administer og variables' => array(
+      'title' => t('Administer OG variables'),
+      'description' => t('Choose which variables can be overridden per group.'),
+      'restrict access' => TRUE,
+    ),
+  );
+}
+
+/**
+ * Implements hook_og_permission().
+ */
+function og_variables_og_permission() {
+  return array(
+    'manage variables' => array(
+      'title' => t('Manage variables'),
+      'description' => t('Manage variable overrides for this group.'),
+      'default role' => array(OG_ADMINISTRATOR_ROLE),
+      'restrict access' => TRUE,
+    ),
+  );
+}
+
+/**
+ * Implements hook_config_info().
+ */
+function og_variables_config_info() {
+  $prefixes['og_variables.settings'] = array(
+    'label' => t('OG variables settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Implements hook_menu().
+ */
+function og_variables_menu() {
+  $items['admin/config/group/variables'] = array(
+    'title' => 'OG variables',
+    'description' => 'Choose which variables can be overridden per group.',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('og_variables_admin_settings_form'),
+    'access arguments' => array('administer og variables'),
+    'file' => 'og_variables.admin.inc',
+  );
+  $items['group/%/%/admin/variables'] = array(
+    'title callback' => 'og_ui_menu_title_callback',
+    'title arguments' => array('Variables for group @group', 1, 2),
+    'description' => 'Override variables for a group.',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('og_variables_group_form', 1, 2),
+    'access callback' => 'og_variables_group_access',
+    'access arguments' => array(1, 2),
+    'weight' => -8,
+    'file' => 'og_variables.admin.inc',
+  );
+  return $items;
+}
+
+/**
+ * Access callback for the per-group variables form.
+ */
+function og_variables_group_access($group_type, $gid) {
+  if (!module_exists('og_ui') || !og_is_group($group_type, $gid)) {
+    return FALSE;
+  }
+  return og_ui_user_access_group('manage variables', $group_type, $gid);
+}
+
+/**
+ * Implements hook_og_ui_get_group_admin().
+ */
+function og_variables_og_ui_get_group_admin($group_type, $gid) {
+  $items = array();
+  if (og_user_access($group_type, $gid, 'manage variables')) {
+    $items['manage_variables'] = array(
+      'title' => t('Variables'),
+      'description' => t('Manage variable overrides'),
+      'href' => 'admin/variables',
+    );
+  }
+  return $items;
+}
+
+/**
+ * Implements hook_og_variables_info().
+ *
+ * Open Atrium lets spaces override the site name and e-mail address.
+ */
+function og_variables_og_variables_info() {
+  $info['site_name'] = array(
+    'title' => t('Site name'),
+    'type' => 'string',
+    'config' => 'system.core',
+    'key' => 'site_name',
+  );
+  $info['site_mail'] = array(
+    'title' => t('Site e-mail address'),
+    'type' => 'string',
+    'config' => 'system.core',
+    'key' => 'site_mail',
+  );
+  return $info;
+}
+
+/**
+ * Returns info about the variables that can be overridden per group.
+ *
+ * @param string $name
+ *   (optional) A variable name.
+ *
+ * @return array
+ *   All declared variables keyed by name, or the info array of one variable
+ *   (an empty array if it isn't declared). Keys: title, description, type
+ *   (string, text, boolean, number, select, array), options (select), config
+ *   and key (site-wide value location), default, module.
+ */
+function og_variables_get_info($name = NULL) {
+  $info = &backdrop_static(__FUNCTION__);
+  if (!isset($info)) {
+    $info = array();
+    foreach (module_implements('og_variables_info') as $module) {
+      foreach ((array) module_invoke($module, 'og_variables_info') as $var => $item) {
+        $item += array(
+          'title' => $var,
+          'description' => '',
+          'type' => 'string',
+          'default' => NULL,
+          'module' => $module,
+        );
+        if (!empty($item['config']) && !isset($item['key'])) {
+          $item['key'] = $var;
+        }
+        $info[$var] = $item;
+      }
+    }
+    backdrop_alter('og_variables_info', $info);
+  }
+  if (isset($name)) {
+    return isset($info[$name]) ? $info[$name] : array();
+  }
+  return $info;
+}
+
+/**
+ * Returns the names of the variables that groups may override.
+ *
+ * This is the Backdrop version of D7's variable_realm_list_og variable. It
+ * controls the per-group form and which overrides are applied to config when
+ * a group context is active. The API functions work for any name.
+ */
+function og_variables_allowed() {
+  return (array) config_get('og_variables.settings', 'variables');
+}
+
+/**
+ * Adds variables to the list that groups may override.
+ *
+ * Call from hook_install() / hook_enable() (replaces D7 strongarm_alter of
+ * variable_realm_list_og).
+ *
+ * @param array $names
+ *   Variable names.
+ */
+function og_variables_allow(array $names) {
+  $config = config('og_variables.settings');
+  $list = (array) $config->get('variables');
+  $list = array_values(array_unique(array_merge($list, $names)));
+  $config->set('variables', $list);
+  $config->save();
+}
+
+/**
+ * Removes variables from the list that groups may override.
+ *
+ * Stored overrides are kept.
+ */
+function og_variables_disallow(array $names) {
+  $config = config('og_variables.settings');
+  $list = array_values(array_diff((array) $config->get('variables'), $names));
+  $config->set('variables', $list);
+  $config->save();
+}
+
+/**
+ * Returns the current group context.
+ *
+ * @return array|null
+ *   An array(group_type, gid), or NULL if there is no group context.
+ */
+function og_variables_context() {
+  if (module_exists('og_context') && ($context = og_context())) {
+    return array($context['group_type'], $context['gid']);
+  }
+  return NULL;
+}
+
+/**
+ * Gets a variable for a group, with inheritance and fallback.
+ *
+ * @param string $name
+ *   The variable name.
+ * @param mixed $default
+ *   Returned when neither the group, its ancestors nor the site define a
+ *   value. When NULL, the declared default (hook_og_variables_info()) is used.
+ * @param int $gid
+ *   (optional) The group ID. Defaults to the current group context; with no
+ *   context the site-wide value is returned.
+ * @param string $group_type
+ *   (optional) The group entity type. Defaults to 'node'.
+ *
+ * @return mixed
+ *   The value.
+ */
+function og_variables_get($name, $default = NULL, $gid = NULL, $group_type = 'node') {
+  if (!isset($gid) && ($context = og_variables_context())) {
+    list($group_type, $gid) = $context;
+  }
+  if (isset($gid)) {
+    foreach (og_variables_lineage($group_type, $gid) as $group) {
+      $values = og_variables_load($group[0], $group[1]);
+      if (array_key_exists($name, $values)) {
+        return $values[$name];
+      }
+    }
+  }
+  return og_variables_get_global($name, $default);
+}
+
+/**
+ * Gets the site-wide value of a variable, ignoring group overrides.
+ *
+ * @param string $name
+ *   The variable name.
+ * @param mixed $default
+ *   Returned when the site has no value; when NULL, the declared default.
+ */
+function og_variables_get_global($name, $default = NULL) {
+  $info = og_variables_get_info($name);
+  $value = NULL;
+  if (!empty($info['config'])) {
+    $applied = &backdrop_static('og_variables_applied', array());
+    if (isset($applied[$info['config']]) && array_key_exists($info['key'], $applied[$info['config']])) {
+      // This key is currently overridden by a group context: report what was
+      // there before (a settings.php override, or the stored value).
+      $value = $applied[$info['config']][$info['key']];
+      if (!isset($value)) {
+        $value = config($info['config'])->getOriginal($info['key']);
+      }
+    }
+    else {
+      $value = config_get($info['config'], $info['key']);
+    }
+  }
+  if (isset($value)) {
+    return $value;
+  }
+  if (isset($default)) {
+    return $default;
+  }
+  return isset($info['default']) ? $info['default'] : NULL;
+}
+
+/**
+ * Sets a group's override of a variable.
+ *
+ * @param string $name
+ *   The variable name.
+ * @param mixed $value
+ *   The value (any serializable value).
+ * @param int $gid
+ *   (optional) The group ID. Defaults to the current group context.
+ * @param string $group_type
+ *   (optional) The group entity type. Defaults to 'node'.
+ *
+ * @return bool
+ *   TRUE if stored, FALSE if there was no group.
+ */
+function og_variables_set($name, $value, $gid = NULL, $group_type = 'node') {
+  if (!isset($gid)) {
+    if (!($context = og_variables_context())) {
+      return FALSE;
+    }
+    list($group_type, $gid) = $context;
+  }
+  db_merge('og_variables')
+    ->key(array('group_type' => $group_type, 'gid' => $gid, 'name' => $name))
+    ->fields(array('value' => serialize($value)))
+    ->execute();
+  og_variables_reset();
+  module_invoke_all('og_variables_update', $name, $value, $group_type, $gid);
+  return TRUE;
+}
+
+/**
+ * Deletes a group's override of a variable (the group then inherits).
+ *
+ * @param string $name
+ *   The variable name, or NULL to delete all of the group's overrides.
+ * @param int $gid
+ *   (optional) The group ID. Defaults to the current group context.
+ * @param string $group_type
+ *   (optional) The group entity type. Defaults to 'node'.
+ */
+function og_variables_del($name, $gid = NULL, $group_type = 'node') {
+  if (!isset($gid)) {
+    if (!($context = og_variables_context())) {
+      return;
+    }
+    list($group_type, $gid) = $context;
+  }
+  $query = db_delete('og_variables')
+    ->condition('group_type', $group_type)
+    ->condition('gid', $gid);
+  if (isset($name)) {
+    $query->condition('name', $name);
+  }
+  $query->execute();
+  og_variables_reset();
+  module_invoke_all('og_variables_update', $name, NULL, $group_type, $gid);
+}
+
+/**
+ * Loads a group's own overrides (not inherited ones).
+ *
+ * @return array
+ *   Values keyed by variable name.
+ */
+function og_variables_load($group_type, $gid) {
+  $cache = &backdrop_static(__FUNCTION__, array());
+  if (!isset($cache[$group_type][$gid])) {
+    $cache[$group_type][$gid] = array();
+    $result = db_query('SELECT name, value FROM {og_variables} WHERE group_type = :type AND gid = :gid', array(
+      ':type' => $group_type,
+      ':gid' => $gid,
+    ));
+    foreach ($result as $row) {
+      $cache[$group_type][$gid][$row->name] = unserialize($row->value);
+    }
+  }
+  return $cache[$group_type][$gid];
+}
+
+/**
+ * Lists a group's own overrides, or the effective group values.
+ *
+ * @param bool $inherited
+ *   TRUE to include values inherited from ancestor groups.
+ *
+ * @return array
+ *   Values keyed by variable name.
+ */
+function og_variables_list($gid = NULL, $group_type = 'node', $inherited = FALSE) {
+  if (!isset($gid)) {
+    if (!($context = og_variables_context())) {
+      return array();
+    }
+    list($group_type, $gid) = $context;
+  }
+  if (!$inherited) {
+    return og_variables_load($group_type, $gid);
+  }
+  $values = array();
+  foreach (og_variables_lineage($group_type, $gid) as $group) {
+    $values += og_variables_load($group[0], $group[1]);
+  }
+  return $values;
+}
+
+/**
+ * Returns a group followed by its ancestors, nearest first.
+ *
+ * Follows og_subgroups' first inheriting parent one level at a time, as D7
+ * og_variables did.
+ *
+ * @return array
+ *   A list of array(group_type, gid).
+ */
+function og_variables_lineage($group_type, $gid) {
+  $groups = array(array($group_type, $gid));
+  if (!module_exists('og_subgroups')) {
+    return $groups;
+  }
+  $seen = array($group_type . ':' . $gid => TRUE);
+  $type = $group_type;
+  $id = $gid;
+  while (TRUE) {
+    $parents = og_subgroups_parents_load($type, $id, TRUE, FALSE);
+    $parents = array_filter((array) $parents);
+    if (empty($parents)) {
+      break;
+    }
+    // Prefer a parent of the same entity type, as D7 did ('node').
+    $type = isset($parents[$type]) ? $type : key($parents);
+    $id = reset($parents[$type]);
+    if (isset($seen[$type . ':' . $id])) {
+      break;
+    }
+    $seen[$type . ':' . $id] = TRUE;
+    $groups[] = array($type, $id);
+  }
+  return $groups;
+}
+
+/**
+ * Resets the static caches and re-applies the group context overrides.
+ */
+function og_variables_reset() {
+  backdrop_static_reset('og_variables_load');
+  $context = &backdrop_static('og_variables_applied_context');
+  if (isset($context)) {
+    og_variables_apply_context($context[0], $context[1]);
+  }
+}
+
+/**
+ * Implements hook_init().
+ */
+function og_variables_init() {
+  if (og_variables_allowed() && ($context = og_variables_context())) {
+    og_variables_apply_context($context[0], $context[1]);
+  }
+}
+
+/**
+ * Applies a group's values of the enabled variables as config overrides.
+ *
+ * After this, config_get() on a mapped key returns the group value. Passing
+ * NULL removes the overrides again.
+ */
+function og_variables_apply_context($group_type = NULL, $gid = NULL) {
+  global $config;
+  $applied = &backdrop_static('og_variables_applied', array());
+  $context = &backdrop_static('og_variables_applied_context');
+
+  // Restore whatever was there before (settings.php overrides).
+  foreach ($applied as $file => $keys) {
+    foreach ($keys as $key => $previous) {
+      if (isset($previous)) {
+        $config[$file][$key] = $previous;
+      }
+      else {
+        unset($config[$file][$key]);
+      }
+    }
+    if (empty($config[$file])) {
+      unset($config[$file]);
+    }
+  }
+  $touched = array_keys($applied);
+  $applied = array();
+  $context = NULL;
+
+  if (isset($gid)) {
+    $context = array($group_type, $gid);
+    $values = og_variables_list($gid, $group_type, TRUE);
+    foreach (og_variables_allowed() as $name) {
+      $info = og_variables_get_info($name);
+      if (empty($info['config']) || !array_key_exists($name, $values)) {
+        continue;
+      }
+      $file = $info['config'];
+      $key = $info['key'];
+      $applied[$file][$key] = isset($config[$file][$key]) ? $config[$file][$key] : NULL;
+      $config[$file][$key] = $values[$name];
+      $touched[] = $file;
+    }
+  }
+
+  if ($touched) {
+    // Config objects read $config when constructed; drop the loaded ones.
+    backdrop_static_reset('config');
+  }
+}
+
+/**
+ * Implements hook_entity_delete().
+ */
+function og_variables_entity_delete($entity, $type) {
+  list($id) = entity_extract_ids($type, $entity);
+  if (!isset($id) || strlen($type) > 32) {
+    return;
+  }
+  $deleted = db_delete('og_variables')
+    ->condition('group_type', $type)
+    ->condition('gid', $id)
+    ->execute();
+  if ($deleted) {
+    og_variables_reset();
+  }
+}

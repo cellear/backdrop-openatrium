@@ -159,3 +159,13 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13: The full `scripts/test-site.sh test` run on this repo includes
   vendored projects whose tests already fail (comment_alter, conditional_fields,
   feeds, entityreference_prepopulate); pass class names to run what you touch.
+- 2026-12-13: Name API functions so they can't be read as hooks: a shim's
+  `og_variables_enable(array $names)` was called by Backdrop as
+  hook_enable() at module install and fataled ("Too few arguments"). Same
+  risk for `_disable`, `_install`, `_info`, `_init`, `_load` suffixes.
+- 2026-12-13: Per-context config overrides (replacement for D7 variable
+  realms): write values into the global `$config[$file][$key]` array (the
+  settings.php override mechanism) and `backdrop_static_reset('config')`;
+  `config_get()` then returns them, `Config::getOriginal()` still gives the
+  stored value, and `Config::set()` ignores writes equal to the override.
+  See modules/contrib/og_variables.

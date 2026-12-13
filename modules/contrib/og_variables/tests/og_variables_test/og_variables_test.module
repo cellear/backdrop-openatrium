@@ -1,0 +1,57 @@
+<?php
+/**
+ * @file
+ * Test helper for og_variables.
+ */
+
+/**
+ * Implements hook_config_info().
+ */
+function og_variables_test_config_info() {
+  $prefixes['og_variables_test.settings'] = array(
+    'label' => t('OG variables test settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Implements hook_og_variables_info().
+ */
+function og_variables_test_og_variables_info() {
+  $info['og_variables_test_color'] = array(
+    'title' => t('Color'),
+    'type' => 'string',
+    'config' => 'og_variables_test.settings',
+    'key' => 'color',
+    'default' => 'black',
+  );
+  $info['og_variables_test_unmapped'] = array(
+    'title' => t('Unmapped'),
+    'type' => 'string',
+    'default' => 'fallback',
+  );
+  return $info;
+}
+
+/**
+ * Implements hook_menu().
+ */
+function og_variables_test_menu() {
+  $items['node/%node/og-variables-test'] = array(
+    'page callback' => 'og_variables_test_page',
+    'page arguments' => array(1),
+    'access arguments' => array('access content'),
+    'type' => MENU_CALLBACK,
+  );
+  return $items;
+}
+
+/**
+ * Page callback: prints what plain config_get() and the API return.
+ */
+function og_variables_test_page($node) {
+  return 'color=[' . config_get('og_variables_test.settings', 'color') . '] '
+    . 'site_name=[' . config_get('system.core', 'site_name') . '] '
+    . 'value=[' . variable_get_value('og_variables_test_color') . ']';
+}
