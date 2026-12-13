@@ -1,0 +1,32 @@
+{
+    "_config_name": "field.field.field_oa_team_ref",
+    "active": 1,
+    "cardinality": -1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "field_oa_team_ref",
+    "locked": 0,
+    "module": "entityreference",
+    "settings": {
+        "handler": "oa_teams",
+        "handler_settings": {
+            "behaviors": {
+                "views-autocomplete": {
+                    "status": 0
+                },
+                "views-select-list": {
+                    "status": 0
+                }
+            }
+        },
+        "target_type": "node"
+    },
+    "translatable": 0,
+    "type": "entityreference",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

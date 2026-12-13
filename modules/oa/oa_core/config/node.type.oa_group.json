@@ -43,7 +43,9 @@
         "node_user_picture": false,
         "hidden_path": false,
         "language": 0,
-        "node_permissions": true
+        "node_permissions": true,
+        "draft_enabled": 1,
+        "skip_required": 0
     },
     "orig_type": "oa_group"
 }

@@ -1,0 +1,22 @@
+{
+    "_config_name": "field.field.field_oa_section_type_menu",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "entity_types": [],
+    "field_name": "field_oa_section_type_menu",
+    "locked": 0,
+    "module": "list",
+    "settings": {
+        "allowed_values": [],
+        "allowed_values_function": "oa_sections_field_oa_section_type_menu_allowed_values"
+    },
+    "translatable": 0,
+    "type": "list_integer",
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}

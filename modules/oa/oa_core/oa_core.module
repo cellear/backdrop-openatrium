@@ -1651,7 +1651,8 @@ function oa_core_oa_core_space_type_options($term, $vocab_name) {
   $layout = field_get_items('taxonomy_term', $term, 'field_oa_section_layout', LANGUAGE_NONE);
 
   return array(
-    'layout' => $layout[0]['value'],
+    // A term created without a layout has none (PHP 8 warns on FALSE[0]).
+    'layout' => !empty($layout[0]['value']) ? $layout[0]['value'] : NULL,
   );
 }
 

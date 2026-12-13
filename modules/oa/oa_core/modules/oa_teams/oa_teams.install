@@ -1,0 +1,41 @@
+<?php
+
+/**
+ * @file
+ * Install and update functionality.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_teams_install() {
+  // Drupal 7 disabled comments on Teams with variable_set(); on Backdrop that
+  // is config/node.type.oa_team.json (comment_enabled).
+  node_type_cache_reset();
+  field_info_cache_clear();
+  // OG adds per-bundle "<field>__og_membership" metadata properties for group
+  // audience fields. Instances installed from config don't clear Entity
+  // Plus's property info cache, so og_group_ref on this bundle would be an
+  // "Unknown data property" when the first node is saved.
+  entity_property_info_cache_clear();
+
+  // Drupal 7 strongarm (legacy/oa_teams.strongarm.inc). Node type options,
+  // menu options and field bundle settings are in config/; the Panelizer port
+  // keeps its per-bundle settings in variables.
+  variable_set('panelizer_defaults_node_oa_team', array(
+    'status' => 1,
+    'view modes' => array(
+      'page_manager' => array('status' => 1, 'default' => 1, 'choice' => 0),
+      'default' => array('status' => 0, 'default' => 0, 'choice' => 0),
+      'teaser' => array('status' => 0, 'default' => 0, 'choice' => 0),
+      'featured' => array('status' => 0, 'default' => 0, 'choice' => 0),
+    ),
+  ));
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function oa_teams_uninstall() {
+  variable_del('panelizer_defaults_node_oa_team');
+}
