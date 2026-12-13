@@ -207,7 +207,7 @@ class FeedsMapperFormatConfig extends FeedsMapperTestCase {
       'name' => 'Tags',
       'machine_name' => 'tags',
     );
-    $this->backdropPost('admin/structure/taxonomy/add', $edit, 'Save');
+    $this->backdropPost('admin/structure/taxonomy/add', $edit, 'Save vocabulary');
 
     // Create a new filter format.
     $format = backdrop_strtolower($this->randomName());

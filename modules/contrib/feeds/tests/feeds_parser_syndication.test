@@ -78,7 +78,7 @@ class FeedsSyndicationParserTestCase extends FeedsMapperTestCase {
    */
   public function testRSSSourceElement() {
     // Do not use curl as that will result into HTTP requests returning a 404.
-    variable_set('feeds_never_use_curl', TRUE);
+    config_set('feeds.settings', 'feeds_never_use_curl', TRUE);
 
     // Create content type with two text fields.
     $typename = $this->createContentType(array(), array(

@@ -19,7 +19,7 @@ class FeedsAccountSwitcherTest extends FeedsMapperTestCase {
     parent::setUp();
 
     // Do not use curl as that will result into HTTP requests returning a 404.
-    variable_set('feeds_never_use_curl', TRUE);
+    config_set('feeds.settings', 'feeds_never_use_curl', TRUE);
 
     // Create an importer. Do not import on create.
     $this->createImporterConfiguration('Syndication', 'syndication');
@@ -164,7 +164,7 @@ class FeedsAccountSwitcherTest extends FeedsMapperTestCase {
 
     // Create one account that may create content and an other
     // who may not.
-    $morticia = user_save(backdrop_anonymous_user(), array(
+    $morticia = $this->feedsUserSave(entity_create('user', array()), array(
       'name' => 'Morticia',
       'mail' => 'morticia@example.com',
       'pass' => 'mort',
@@ -174,7 +174,7 @@ class FeedsAccountSwitcherTest extends FeedsMapperTestCase {
       ),
     ));
     // Fester may not edit feeds_test_field fields.
-    $fester = user_save(backdrop_anonymous_user(), array(
+    $fester = $this->feedsUserSave(entity_create('user', array()), array(
       'name' => 'Fester',
       'mail' => 'fester@example.com',
       'pass' => 'fester',

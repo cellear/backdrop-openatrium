@@ -29,6 +29,10 @@ class FeedsPushTest extends FeedsWebTestCase {
    */
   public function test() {
     $this->createImporterConfiguration('Push', 'push');
+    // PuSHSubscription lives in the HTTP fetcher plugin file, which needs
+    // Feeds' classes loaded first.
+    feeds_include_library('PuSHSubscriber.inc', 'PuSHSubscriber');
+    module_load_include('inc', 'feeds', 'plugins/FeedsHTTPFetcher');
 
     $subscription = new PuSHSubscription('push', 0, 'http://example.com', 'http://example.com/feed', 'secret', 'unsubscribe', array());
     $subscription->save();

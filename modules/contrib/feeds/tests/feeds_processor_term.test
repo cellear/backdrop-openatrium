@@ -42,7 +42,7 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
       'name' => 'Addams vocabulary',
       'machine_name' => 'addams',
     );
-    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save'));
+    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save vocabulary'));
 
     $this->setSettings('term_import', 'FeedsTermProcessor', array('bundle' => 'addams'));
 
@@ -134,7 +134,7 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
       'name' => $this->randomString(),
       'machine_name' => $vocabulary2,
     );
-    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save'));
+    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save vocabulary'));
 
     // Add mappings for the first importer.
     $this->addMappings('term_import',
@@ -248,7 +248,7 @@ class FeedsCSVtoTermsTest extends FeedsWebTestCase {
       'name' => $this->randomString(),
       'machine_name' => $vocabulary2,
     );
-    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save'));
+    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save vocabulary'));
 
     // Add mappings for the first importer.
     $this->addMappings('term_import',

@@ -223,7 +223,7 @@ class FeedsMapperTaxonomyTestCase extends FeedsMapperTestCase {
     foreach (range(2, 10) as $i) {
       $term = new TaxonomyTerm(array(
         'name' => 'term' . $i,
-        'vid' => 1,
+        'vocabulary' => 'tags',
       ));
       taxonomy_term_save($term);
       $terms[] = $term->tid;
@@ -257,7 +257,7 @@ class FeedsMapperTaxonomyTestCase extends FeedsMapperTestCase {
     foreach (range(2, 10) as $i) {
       $term = new TaxonomyTerm(array(
         'name' => 'term' . $i,
-        'vid' => 1,
+        'vocabulary' => 'tags',
       ));
       taxonomy_term_save($term);
       $tids[] = $term->tid;
@@ -310,21 +310,22 @@ class FeedsMapperTaxonomyTestCase extends FeedsMapperTestCase {
    */
   public function testAllowedVocabularies() {
     // Create a second vocabulary.
-    $vocabulary = new TaxonomyTerm();
-    $vocabulary->name = 'Foo';
-    $vocabulary->machine_name = 'foo';
+    $vocabulary = new TaxonomyVocabulary(array(
+      'name' => 'Foo',
+      'machine_name' => 'foo',
+    ));
     taxonomy_vocabulary_save($vocabulary);
 
     // Add a term to this vocabulary.
     $term1 = new TaxonomyTerm();
     $term1->name = 'Foo1';
-    $term1->vid = $vocabulary->vid;
+    $term1->vocabulary = $vocabulary->machine_name;
     taxonomy_term_save($term1);
 
     // Add a term to the tags vocabulary.
     $term2 = new TaxonomyTerm();
     $term2->name = 'Bar1';
-    $term2->vid = 1;
+    $term2->vocabulary = 'tags';
     taxonomy_term_save($term2);
 
     FeedsPlugin::loadMappers();
@@ -496,11 +497,11 @@ class FeedsMapperTaxonomyTestCase extends FeedsMapperTestCase {
     // Create a few terms used in developmentseed.rss2.
     $term1 = new TaxonomyTerm();
     $term1->name = 'Backdrop';
-    $term1->vid = 1;
+    $term1->vocabulary = 'tags';
     taxonomy_term_save($term1);
     $term2 = new TaxonomyTerm();
     $term2->name = 'translation';
-    $term2->vid = 1;
+    $term2->vocabulary = 'tags';
     taxonomy_term_save($term2);
 
     // Create feed node and initiate import.

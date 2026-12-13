@@ -5,6 +5,8 @@
  * Tests for Feeds Admin UI module.
  */
 
+include_once __DIR__ . '/../../tests/feeds.test';
+
 /**
  * Test basic Feeds UI functionality.
  */

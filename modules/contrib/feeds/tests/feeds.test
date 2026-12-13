@@ -140,6 +140,31 @@ class FeedsWebTestCase extends BackdropWebTestCase {
       $this->assertText("The content type " . $type['name'] . " has been added.");
 
     }
+    // The types were created by the test browser: let this process (which
+    // runs programmatic imports) see them. Backdrop's node_object_prepare()
+    // needs the type's settings.
+    node_type_cache_reset();
+  }
+
+  /**
+   * Saves a user account with the given values (D7's user_save($account,
+   * $edit); Backdrop's user_save() takes no values and the anonymous user
+   * can't be saved).
+   *
+   * @param User $account
+   *   The account, e.g. entity_create('user', array()) for a new one.
+   * @param array $edit
+   *   Property values to set.
+   *
+   * @return User
+   *   The saved account.
+   */
+  protected function feedsUserSave(User $account, array $edit) {
+    foreach ($edit as $key => $value) {
+      $account->$key = $value;
+    }
+    $account->save();
+    return $account;
   }
 
   /**

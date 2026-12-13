@@ -99,7 +99,7 @@ class FeedsMapperPathTestCase extends FeedsMapperTestCase {
       'name' => 'Addams vocabulary',
       'machine_name' => 'addams',
     );
-    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save'));
+    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save vocabulary'));
 
     $this->setSettings('path_test', 'FeedsTermProcessor', array('bundle' => 'addams', 'update_existing' => 2));
 

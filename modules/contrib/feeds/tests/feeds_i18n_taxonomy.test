@@ -51,7 +51,7 @@ class Feedsi18nTaxonomyTestCase extends Feedsi18nTestCase {
       'name' => $this->vocabulary,
       'machine_name' => $this->vocabulary,
     );
-    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save'));
+    $this->backdropPost('admin/structure/taxonomy/add', $edit, t('Save vocabulary'));
 
     // Configure importer.
     $this->setSettings('i18n', $this->processorName, array(

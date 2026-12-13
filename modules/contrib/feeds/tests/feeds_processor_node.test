@@ -469,7 +469,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
       'status' => 1,
     );
 
-    $account = user_save(backdrop_anonymous_user(), $edit);
+    $account = $this->feedsUserSave(entity_create('user', array()), $edit);
 
     // Adding a mapping to the user_name will invoke authorization.
     $this->addMappings('syndication',
@@ -494,7 +494,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
     $edit = array(
       'roles' => $this->admin_user->roles,
     );
-    $account = user_save($account, $edit);
+    $account = $this->feedsUserSave($account, $edit);
 
     $this->backdropPost("node/$nid/import", array(), 'Import');
     $this->assertText('Created 10 nodes.');
@@ -803,7 +803,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
     ));
 
     // Create account with uid 201.
-    user_save(backdrop_anonymous_user(), array(
+    $this->feedsUserSave(entity_create('user', array()), array(
       'uid' => 201,
       'name' => 'Morticia',
       'mail' => 'morticia@example.com',
@@ -815,7 +815,7 @@ class FeedsRSStoNodesTest extends FeedsWebTestCase {
     ));
 
     // Create account with uid 202.
-    user_save(backdrop_anonymous_user(), array(
+    $this->feedsUserSave(entity_create('user', array()), array(
       'uid' => 202,
       'name' => 'Joe',
       'mail' => 'joe@example.com',

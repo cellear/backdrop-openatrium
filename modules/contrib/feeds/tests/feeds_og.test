@@ -39,7 +39,7 @@ class FeedsOgTest extends FeedsWebTestCase {
     og_create_field(OG_AUDIENCE_FIELD, 'node', 'post', $og_field);
 
     // Do not use curl as that will result into HTTP requests returning a 404.
-    variable_set('feeds_never_use_curl', TRUE);
+    config_set('feeds.settings', 'feeds_never_use_curl', TRUE);
 
     // Create an importer. Do not import on create.
     $this->createImporterConfiguration('Syndication', 'syndication');
@@ -205,7 +205,7 @@ class FeedsOgTest extends FeedsWebTestCase {
     ));
 
     // Create two accounts.
-    $morticia = user_save(backdrop_anonymous_user(), array(
+    $morticia = $this->feedsUserSave(entity_create('user', array()), array(
       'name' => 'Morticia',
       'mail' => 'morticia@example.com',
       'pass' => 'mort',
@@ -214,7 +214,7 @@ class FeedsOgTest extends FeedsWebTestCase {
         $role_name => $role_name,
       ),
     ));
-    $fester = user_save(backdrop_anonymous_user(), array(
+    $fester = $this->feedsUserSave(entity_create('user', array()), array(
       'name' => 'Fester',
       'mail' => 'fester@example.com',
       'pass' => 'fester',
