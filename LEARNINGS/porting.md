@@ -321,3 +321,25 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   node types may not reach `hook_node_type_insert()`), and idempotently.
 - 2026-12-13 (command_buttons): core link instances need
   `settings.attributes.configurable_class` or link.module warns on every form.
+- 2026-12-13 (oa_subspaces): og_subgroups caches parents/children per group
+  (static + cache table) and cleared them on membership changes only for the
+  configured `og_subgroups_default_fields_<type>` fields; with none
+  configured, lookups follow every audience field but caches went stale. Now
+  cleared for any group-in-group membership.
+- 2026-12-13 (og_subgroups test): Drupal 7 SimpleTest's default profile was
+  `standard` (with an `article` type); Backdrop's is `testing`, and its
+  standard profile has `post`, not `article`. D7 tests that use article need
+  `backdropCreateContentType(array('type' => 'article'))`. D7 Entity API's
+  `entity_feature` test entity (`entity_test`, keys pid/name, bundle main) is
+  stood in by `og_subgroups/tests/og_subgroups_entity_test`.
+- 2026-12-13 (oa_clone): Backdrop's SelectQuery keeps `alterMetaData`
+  protected; D7 query alters that read `$query->alterMetaData[...]` fatal.
+  Use `$query->getMetaData('key')` (fixed in oa_sections).
+- 2026-12-13 (oa_clone): `backdropCreateNode()` creates nodes with comments
+  open whatever the type says; on Panels node pages ctools'
+  node_comment_wrapper then builds the comment form with a stdClass comment
+  and Backdrop's comment_form() warns. Pass `'comment' => COMMENT_NODE_HIDDEN`
+  for space/section nodes in tests.
+- 2026-12-13 (oa_clone): OA activity messages are created in a shutdown
+  function; tests (and Behat steps that create content in code) must call
+  `oa_messages_shutdown_send_messages()` before checking the river.
