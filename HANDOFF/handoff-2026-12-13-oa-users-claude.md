@@ -27,3 +27,9 @@ For other tasks:
 
 D7 baseline note: Docker Hub rate-limited (429) the mariadb pull; pulling
 `mirror.gcr.io/library/mariadb:10.6` and tagging it `mariadb:10.6` worked.
+
+After merging main (tasks 2 and 7): all the above plus OaDate, OaDiff,
+OaWysiwyg, OpenAtriumAccess(All) green. oa_coreSpacesWeb now also logs 4
+PHP 8 deprecations from panels_renderer_ipe.class.php:219 (an IPE placeholder
+for a pane with no admin title); not from oa_users panes (none on space
+pages), not investigated further.
