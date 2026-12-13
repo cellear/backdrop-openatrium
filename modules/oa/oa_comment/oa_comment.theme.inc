@@ -8,7 +8,7 @@
  * Implements hook_theme().
  */
 function oa_comment_theme($existing, $type, $theme, $path) {
-  $path = drupal_get_path('module', 'oa_comment') . '/templates';
+  $path = backdrop_get_path('module', 'oa_comment') . '/templates';
   $views = array(
     'oa_comment_topics' => array(
       'comment_topics',
@@ -33,7 +33,7 @@ function oa_comment_theme($existing, $type, $theme, $path) {
           'template_preprocess_views_view_fields',
           'oa_core_preprocess_views_view_fields',
         ),
-        'arguments' => array(
+        'variables' => array(
           'view' => NULL,
           'options' => NULL,
           'row' => NULL
@@ -55,7 +55,7 @@ function oa_comment_theme($existing, $type, $theme, $path) {
               'template_preprocess_views_view_fields',
               'oa_core_preprocess_views_view_fields',
             ),
-            'arguments' => array(
+            'variables' => array(
               'view' => NULL,
               'options' => NULL,
               'row' => NULL
@@ -99,15 +99,15 @@ function oa_comment_theme($existing, $type, $theme, $path) {
  */
 function oa_comment_filter_body($text) {
   // Remove signatures
-  $strip_body_pattern = variable_get('oa_comment_strip_sig', '-- ');
+  $strip_body_pattern = config_get('oa_comment.settings', 'oa_comment_strip_sig');
   if (!empty($strip_body_pattern)) {
     $sig_index = strpos($text, $strip_body_pattern . "\n");
     if ($sig_index !== FALSE) {
-      $text = drupal_substr($text, 0, $sig_index);
+      $text = backdrop_substr($text, 0, $sig_index);
     }
     $sig_index = strpos($text, $strip_body_pattern . "<br>");
     if ($sig_index !== FALSE) {
-      $text = drupal_substr($text, 0, $sig_index);
+      $text = backdrop_substr($text, 0, $sig_index);
     }
   }
 
@@ -153,17 +153,7 @@ function oa_comment_preprocess_comment(&$vars) {
   $vars['show_links'] = TRUE;
 
   // Convert thread to a human comment number
-  // First, remove trailing slash.
-  $thread = substr($comment->thread, 0, -1);
-  $parts = explode('.', $thread);
-  foreach ($parts as $key => &$part) {
-    $parts[$key] = vancode2int($part);
-    // First id starts at 1, but rest start at zero.
-    if ($key > 0) {
-      $parts[$key]++;
-    }
-  }
-  $vars['thread'] = implode('.', $parts);
+  $vars['thread'] = oa_comment_thread_number($comment->thread);
 
   // Add our template for individual comments.
   $vars['theme_hook_suggestions'][] = 'oa_comment__comment';
@@ -176,8 +166,13 @@ function oa_comment_preprocess_comment(&$vars) {
     $vars['paragraphs'] = render($vars['elements']['field_oa_related']);
   }
   // Get the user picture.
-  $user_details = oa_users_build_user_details(user_load($comment->uid), 'oa_medium_thumbnail');
-  $vars['user_picture'] = $user_details['picture'];
+  // Backdrop port: oa_users_build_user_details() (oa_users) is optional, as
+  // in oa_messages; anonymous comments have no account to load.
+  $account = $comment->uid ? user_load($comment->uid) : NULL;
+  if ($account && function_exists('oa_users_build_user_details')) {
+    $user_details = oa_users_build_user_details($account, 'oa_medium_thumbnail');
+    $vars['user_picture'] = $user_details['picture'];
+  }
   $vars['body'] = (!empty($comment->comment_body[LANGUAGE_NONE][0]['safe_value']))
     ? oa_comment_filter_body($comment->comment_body[LANGUAGE_NONE][0]['safe_value'])
     : NULL;
@@ -192,7 +187,9 @@ function oa_comment_preprocess_comment(&$vars) {
   );
 
   // Remove Reply link if comments are not threaded
-  $threaded = variable_get('comment_default_mode_' . $vars['node']->type, COMMENT_MODE_THREADED);
+  // Backdrop port: the mode is a node type setting.
+  $node_type = node_type_get_type($vars['node']->type);
+  $threaded = $node_type ? $node_type->settings['comment_mode'] : COMMENT_MODE_THREADED;
   if (!$threaded) {
     unset($vars['content']['links']['comment']['#links']['comment-reply']);
   }
@@ -200,7 +197,8 @@ function oa_comment_preprocess_comment(&$vars) {
   // Action links for each comment.
   // @todo Figure out how do add delete confirm_form in modal.
   $links = array();
-  foreach ($vars['content']['links']['comment']['#links'] as $key => $link) {
+  $comment_links = isset($vars['content']['links']['comment']['#links']) ? $vars['content']['links']['comment']['#links'] : array();
+  foreach ($comment_links as $key => $link) {
     if (in_array($key, array('comment-edit', 'comment-reply'))) {
       // Convert these comment links to ajax callbacks
       $links[$key] = ctools_modal_text_button($link['title'], 'oa/nojs/' . $link['href'], $link['title']);
@@ -229,21 +227,22 @@ function oa_comment_preprocess_comment_wrapper(&$vars) {
 function oa_comment_preprocess_comment_form(&$vars) {
   $form = $vars['form'];
   // Make sure this is a modal.
-  if (strpos($form['#action'], 'ajax') !== FALSE) {
+  if (!empty($form['#action']) && strpos($form['#action'], 'ajax') !== FALSE) {
     // Only show the parent comment in the modal if there is one.
     if (!empty($form['#entity']->pid)) {
       $cid = $form['#entity']->pid;
       $comment = comment_load($cid);
-      $comment = comment_view($comment, $vars['form']['#node']);
-
-      if (isset($comment)) {
+      if ($comment) {
+        $comment = comment_view($comment, $vars['form']['#node']);
         // Remove comment links in modal.
-        $vars['comment_parent'] = drupal_render($comment);
+        $vars['comment_parent'] = backdrop_render($comment);
       }
     }
   }
-  $vars['paragraph_buttons'] = drupal_render($form['field_oa_related']);
-  $vars['action_links'] = drupal_render($form['actions']);
+  // Backdrop port: render from $vars['form'] so the parts printed here are
+  // not printed again by backdrop_render_children().
+  $vars['paragraph_buttons'] = isset($vars['form']['field_oa_related']) ? backdrop_render($vars['form']['field_oa_related']) : '';
+  $vars['action_links'] = backdrop_render($vars['form']['actions']);
   // Render the rest of the comment form.
-  $vars['comment_form'] = drupal_render_children($form);
+  $vars['comment_form'] = backdrop_render_children($vars['form']);
 }

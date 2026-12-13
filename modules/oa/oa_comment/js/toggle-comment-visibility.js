@@ -76,7 +76,7 @@
           // This is targeting '.oa-list-header'
           $(this).parents('.oa-list-header').eq(0).toggleClass('oa-comment-hide');
           // This is targeting '.oa-list-header'
-          if ($(this).parents('.oa-list-header').eq(0).hasClass('oa-comment-is-new') && !$(this.parents('.oa-list-header').eq(0).hasClass('oa-comment-new-processed'))) {
+          if ($(this).parents('.oa-list-header').eq(0).hasClass('oa-comment-is-new') && !$(this).parents('.oa-list-header').eq(0).hasClass('oa-comment-new-processed')) {
             // This is targeting '.oa-list-header'
             $(this).parents('.oa-list-header').eq(0).addClass('oa-comment-new-processed');
             // This is targeting '.accordion'

@@ -4,8 +4,38 @@
  * Code for the Open Atrium Comments feature.
  */
 
-include_once 'oa_comment.features.inc';
 include_once 'oa_comment.theme.inc';
+
+/**
+ * Implements hook_autoload_info().
+ */
+function oa_comment_autoload_info() {
+  return array(
+    'views_handler_field_oa_comment_timestamp_new_comments' => 'views/views_handler_field_oa_comment_timestamp_new_comments.inc',
+    'views_handler_field_oa_comment_timestamp_updated_comments' => 'views/views_handler_field_oa_comment_timestamp_updated_comments.inc',
+    'views_handler_field_oa_comment_last_date' => 'views/views_handler_field_oa_comment_last_date.inc',
+    'views_handler_argument_oa_comment_paragraph_and_current_ids' => 'views/views_handler_argument_oa_comment_paragraph_and_current_ids.inc',
+    'views_handler_sort_oa_comment_last_date' => 'views/views_handler_sort_oa_comment_last_date.inc',
+  );
+}
+
+/**
+ * Implements hook_views_api().
+ */
+function oa_comment_views_api($module = NULL, $api = NULL) {
+  return array("api" => "3.0");
+}
+
+/**
+ * Implements hook_config_info().
+ */
+function oa_comment_config_info() {
+  $prefixes['oa_comment.settings'] = array(
+    'label' => t('Open Atrium Comments settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
 
 /**
  * Implements hook_menu().
@@ -21,12 +51,23 @@ function oa_comment_menu() {
     'file' => 'oa_comment.ajax.inc',
     'type' => MENU_CALLBACK,
   );
+  // Backdrop port: core's reply link has no parent comment when replying to
+  // the node itself (comment/reply/NID).
+  $items['oa/%ctools_js/comment/reply/%node'] = array(
+    'title' => '',
+    'page callback' => 'oa_comment_comment_actions',
+    'page arguments' => array(4, 3, 1),
+    'access callback' => 'node_access',
+    'access arguments' => array('view', 4),
+    'file' => 'oa_comment.ajax.inc',
+    'type' => MENU_CALLBACK,
+  );
   $items['oa/%ctools_js/comment/%comment/edit'] = array(
     'title' => '',
     'page callback' => 'oa_comment_comment_actions',
     'page arguments' => array(3, 4, 1),
     'access callback' => 'comment_access',
-    'access arguments' => array(4, 3),
+    'access arguments' => array('update', 3),
     'file' => 'oa_comment.ajax.inc',
     'type' => MENU_CALLBACK,
   );
@@ -35,12 +76,20 @@ function oa_comment_menu() {
 }
 
 /**
- * Implements hook_form_FORM_ID_alter().
+ * Implements hook_form_BASE_FORM_ID_alter() for comment_form.
+ *
+ * Backdrop port: D7 used hook_form_FORM_ID_alter() with the base form ID
+ * comment_form, which D7 also invoked as a base form; Backdrop does the same,
+ * so the function name is unchanged.
  */
-function oa_comment_form_comment_form_alter(&$form, $form_state) {
-  drupal_add_css(drupal_get_path('module', 'oa_comment') . '/oa_comment.css');
-  drupal_add_js(drupal_get_path('module', 'oa_comment') . '/js/toggle-comment-visibility.js');
+function oa_comment_form_comment_form_alter(&$form, &$form_state) {
+  $path = backdrop_get_path('module', 'oa_comment');
+  $form['#attached']['css'][] = $path . '/oa_comment.css';
+  $form['#attached']['js'][] = $path . '/js/toggle-comment-visibility.js';
   // Adding a custom validate function to the comment form.
+  if (!isset($form['#validate'])) {
+    $form['#validate'] = array();
+  }
   array_unshift($form['#validate'], 'oa_comment_form_validate');
   // Using 'input' here as the value doesn't store for multiple paragraph
   // attachments being added.
@@ -48,15 +97,21 @@ function oa_comment_form_comment_form_alter(&$form, $form_state) {
   // We want to require either the body field or a paragraph field be added. We
   // require the body field by default but if we see they have added a paragraph
   // to the comment then we can safely remove the required body.
-  if ($has_related) {
+  if ($has_related && isset($form['comment_body'][LANGUAGE_NONE])) {
     $form['comment_body'][LANGUAGE_NONE]['#required'] = $form['comment_body'][LANGUAGE_NONE][0]['#required'] = FALSE;
   }
   // Hide the author and subject from comments.
   $form['author']['#access'] = FALSE;
   $form['subject']['#access'] = FALSE;
   // Remove the title and required from comments.
-  $form['comment_body'][LANGUAGE_NONE][0]['#title'] = '';
-  $form['comment_body'][LANGUAGE_NONE][0]['#required'] = FALSE;
+  if (isset($form['comment_body'][LANGUAGE_NONE][0])) {
+    $form['comment_body'][LANGUAGE_NONE][0]['#title'] = '';
+    $form['comment_body'][LANGUAGE_NONE][0]['#required'] = FALSE;
+    // Backdrop port: the text format element has its own (now empty) label.
+    if (isset($form['comment_body'][LANGUAGE_NONE][0]['value'])) {
+      $form['comment_body'][LANGUAGE_NONE][0]['value']['#required'] = FALSE;
+    }
+  }
   // Remove the preview button.
   $form['actions']['preview']['#access'] = FALSE;
 }
@@ -69,7 +124,7 @@ function oa_comment_ctools_render_alter(&$info, &$page, &$context) {
   // isn't guaranteed to be called (based on if panes that trigger node_view()
   // are added.
   // If the page handler is the node_view handler.
-  if ($context['handler']->name == 'node_view_panelizer') {
+  if (!empty($context['handler']->name) && $context['handler']->name == 'node_view_panelizer') {
     // If we have the node object.
     if (isset($context['contexts']['argument_entity_id:node_1']->data)) {
       if (!empty($context['contexts']['argument_entity_id:node_1']->data->comment_count)) {
@@ -83,7 +138,7 @@ function oa_comment_ctools_render_alter(&$info, &$page, &$context) {
 /**
  * Implements hook_node_view().
  */
-function oa_comment_node_view($node, $view_mode) {
+function oa_comment_node_view($node, $view_mode, $langcode) {
   if (!empty($node->content['comments'])) {
     ctools_include('modal');
     ctools_modal_add_js();
@@ -107,10 +162,14 @@ function oa_comment_comment_presave($comment) {
   if ($comment->subject == '(No subject)' || (empty($comment->comment_body[LANGUAGE_NONE]) && !empty($comment->field_oa_related[LANGUAGE_NONE]))) {
     // Clear the subject value.
     $comment->subject = '';
+    if (empty($comment->field_oa_related[LANGUAGE_NONE][0]['value']) || !module_exists('paragraphs')) {
+      return;
+    }
     // Get information about the type of paragraph we are adding.
     $paragraph_item = paragraphs_item_load_multiple(array($comment->field_oa_related[LANGUAGE_NONE][0]['value']));
     // Get all available paragraph bundles.
     $bundles = paragraphs_bundle_load();
+    $name = '';
     foreach ($paragraph_item as $id => $item) {
       $bundle = $item->bundle;
       // Set the name to that of the paragraph bundle.
@@ -118,23 +177,24 @@ function oa_comment_comment_presave($comment) {
     }
     // Build a custom body so it's not blank when adding a paragraph attachment
     // with no comment body.
-    $comment->comment_body[$comment->language][0]['value'] = '<p><i class="fa fa-paperclip"></i>' . ' ' . t('!name', array('!name' => $name)) . '</p>';
-    $comment->comment_body[$comment->language][0]['format'] = 'panopoly_wysiwyg_text';
+    $langcode = !empty($comment->langcode) ? $comment->langcode : LANGUAGE_NONE;
+    $comment->comment_body[$langcode][0]['value'] = '<p><i class="fa fa-paperclip"></i>' . ' ' . check_plain($name) . '</p>';
+    $comment->comment_body[$langcode][0]['format'] = 'panopoly_wysiwyg_text';
   }
-  return $comment;
 }
 
 /**
- * Implements hook_form_validate().
+ * Form validation handler for comment_form().
  */
 function oa_comment_form_validate(&$form, &$form_state) {
   // If the comment body is empty and a user tries to save the form they will
   // get redirected to "comment/reply/%node". We want to keep then on the page
   // they are on so we redirect them back to the node.
   // @todo: Is there a better way?
-  if ($form_state['values']['comment_body'][LANGUAGE_NONE][0]['value'] == '' && empty($form_state['values']['field_oa_related'][LANGUAGE_NONE][0])) {
+  $body = isset($form_state['values']['comment_body'][LANGUAGE_NONE][0]['value']) ? $form_state['values']['comment_body'][LANGUAGE_NONE][0]['value'] : '';
+  if (trim($body) == '' && empty($form_state['values']['field_oa_related'][LANGUAGE_NONE][0])) {
     $form_state['redirect'] = 'node/' . $form['#node']->nid;
-    drupal_redirect_form($form_state);
+    backdrop_redirect_form($form_state);
   }
 }
 
@@ -150,27 +210,30 @@ function oa_comment_oa_settings_form(&$form_state) {
     '#type' => 'textfield',
     '#title' => t('Strip signatures from comments'),
     '#description' => t('After the first line matching this string, any further text will be hidden. A typical value is <strong>"-- "</strong> that is two dashes followed by a blank in an otherwise empty line. Leave blank to include signature text in nodes.'),
-    '#default_value' => variable_get('oa_comment_strip_sig', '-- '),
+    '#default_value' => config_get('oa_comment.settings', 'oa_comment_strip_sig'),
+    '#config' => 'oa_comment.settings',
   );
 
   $form_state['comments_enabled'] = oa_comment_content_types_enabled();
+  $form_state['comments_oa_related_enabled'] = array();
   foreach (node_type_get_names() as $machine_name => $name) {
-    $default = variable_get('comment_' . $machine_name, COMMENT_NODE_OPEN);
-    $form[$machine_name] = array(
+    $default = oa_comment_type_comment_default($machine_name);
+    $form['oa_comment_' . $machine_name] = array(
       '#type' => 'fieldset',
       '#title' => check_plain($name),
     );
-    $form[$machine_name]['comment_' . $machine_name] = array(
+    // Backdrop port: these values are node type settings and
+    // oa_comment.settings keys, saved by oa_comment_oa_settings_form_submit().
+    $form['oa_comment_' . $machine_name]['comment_' . $machine_name] = array(
       '#type' => 'checkbox',
       '#title' => t('Comments'),
-      // _HIDDEN is 0 so can be used as false, but may be set to _CLOSED (1).
-      '#default_value' => in_array($default, array(COMMENT_NODE_OPEN, COMMENT_NODE_HIDDEN)) ? $default : COMMENT_NODE_HIDDEN,
+      '#default_value' => $default == COMMENT_NODE_OPEN,
       '#return_value' => COMMENT_NODE_OPEN,
     );
-    if (module_exists('oa_related')) {
+    if (module_exists('oa_related') && function_exists('oa_related_get_content_types')) {
       $enabled_related = oa_related_get_content_types();
-      $paragraphs_enabled = variable_get('oa_related_comment_' . $machine_name, in_array($machine_name, $enabled_related));
-      $form[$machine_name]['oa_related_comment_' . $machine_name] = array(
+      $paragraphs_enabled = oa_comment_related_enabled($machine_name, $enabled_related);
+      $form['oa_comment_' . $machine_name]['oa_related_comment_' . $machine_name] = array(
         '#type' => 'checkbox',
         '#title' => t('Paragraphs field'),
         '#description' => t('Disabling this will remove the field from the comments for this type and loose any data in those fields.'),
@@ -180,26 +243,26 @@ function oa_comment_oa_settings_form(&$form_state) {
             ':input[name="comment_' . $machine_name . '"]' => array('checked' => TRUE),
           ),
         ),
-      );
+        );
       if ($paragraphs_enabled) {
         $form_state['comments_oa_related_enabled'][$machine_name] = $machine_name;
       }
     }
   }
 
-  if (module_exists('oa_related')) {
-    $enabled_related = oa_related_get_content_types();
+  if (module_exists('oa_related') && module_exists('paragraphs')) {
     // Add enabling of oa_related.
-    $_bundles = paragraphs_bundle_load();
-    foreach ($_bundles as $machine_name => $bundle) {
+    $bundles = array();
+    foreach (paragraphs_bundle_load() as $machine_name => $bundle) {
       $bundles[$machine_name] = $bundle->name;
     }
+    $default = config_get('oa_comment.settings', 'comment_paragraph_bundles');
     $form['comment_paragraph_bundles'] = array(
       '#title' => t('Enabled paragraph bundles'),
       '#description' => t('Select which bundles comments with paragraphs field should have.'),
       '#type' => 'checkboxes',
       '#required' => TRUE,
-      '#default_value' => array_filter(variable_get('comment_paragraph_bundles', array_keys($bundles))),
+      '#default_value' => array_filter(isset($default) ? $default : array_keys($bundles)),
       '#options' => $bundles,
     );
     $form_state['comment_paragraph_bundles'] = $form['comment_paragraph_bundles']['#default_value'];
@@ -218,16 +281,17 @@ function oa_comment_oa_settings_form(&$form_state) {
  * Submit handler for oa_comment_oa_settings_form.
  */
 function oa_comment_oa_settings_form_submit($form, &$form_state) {
-  drupal_static_reset('oa_comment_content_types_enabled');
+  backdrop_static_reset('oa_comment_content_types_enabled');
   $update = FALSE;
+  $config = config('oa_comment.settings');
   foreach (node_type_get_names() as $machine_name => $name) {
     if (isset($form_state['values']['comment_' . $machine_name])) {
-      variable_set('comment_' . $machine_name, $form_state['values']['comment_' . $machine_name]);
-      $is_enabled = $form_state['values']['comment_' . $machine_name] == COMMENT_NODE_OPEN;
+      $open = $form_state['values']['comment_' . $machine_name] == COMMENT_NODE_OPEN;
+      oa_comment_type_set_open($machine_name, $open);
       $was_enabled = in_array($machine_name, $form_state['comments_enabled']);
-      $update = $update || $is_enabled != $was_enabled;
+      $update = $update || $open != $was_enabled;
       if (isset($form_state['values']['oa_related_comment_' . $machine_name])) {
-        variable_set('oa_related_comment_' . $machine_name, $form_state['values']['oa_related_comment_' . $machine_name]);
+        $config->set('oa_related_comment_' . $machine_name, (int) $form_state['values']['oa_related_comment_' . $machine_name]);
         $is_enabled = !empty($form_state['values']['oa_related_comment_' . $machine_name]);
         $was_enabled = in_array($machine_name, $form_state['comments_oa_related_enabled']);
         $update = $update || $is_enabled != $was_enabled;
@@ -236,24 +300,70 @@ function oa_comment_oa_settings_form_submit($form, &$form_state) {
   }
   if (isset($form_state['values']['comment_paragraph_bundles'])) {
     $filtered = array_filter($form_state['values']['comment_paragraph_bundles']);
-    variable_set('comment_paragraph_bundles', $filtered);
+    $config->set('comment_paragraph_bundles', $filtered);
     $form_state['values']['comment_paragraph_bundles'] = $filtered;
     $update = $update || $form_state['comment_paragraph_bundles'] != $filtered;
   }
-  if ($update && module_exists('oa_related')) {
-    features_template_revert();
+  $config->save();
+  // Backdrop port: keep system_settings_form_submit() (which runs after this
+  // handler) from also saving these values to oa_core.settings.
+  foreach (array_keys($form_state['values']) as $key) {
+    if (strpos($key, 'comment_') === 0 || strpos($key, 'oa_related_comment_') === 0) {
+      unset($form_state['values'][$key]);
+    }
   }
+  if ($update && module_exists('oa_related')) {
+    oa_comment_sync_related_instances();
+  }
+}
+
+/**
+ * Returns a node type's default comment setting as D7's comment_TYPE.
+ *
+ * Backdrop port: D7 kept this in the comment_TYPE variable (default: open).
+ * Backdrop keeps it in the node type's settings, and a type whose comments
+ * are not enabled counts as hidden.
+ */
+function oa_comment_type_comment_default($type_name) {
+  $type = node_type_get_type($type_name);
+  if (!$type || empty($type->settings['comment_enabled'])) {
+    return COMMENT_NODE_HIDDEN;
+  }
+  return isset($type->settings['comment_default']) ? $type->settings['comment_default'] : COMMENT_NODE_CLOSED;
+}
+
+/**
+ * Opens or hides comments on new content of a node type.
+ *
+ * Backdrop port of D7's variable_set('comment_TYPE', ...). Opening also
+ * enables comments on the type; hiding only changes the default for new
+ * content (existing content keeps its own setting, as on D7).
+ */
+function oa_comment_type_set_open($type_name, $open) {
+  $type = node_type_get_type($type_name);
+  if (!$type) {
+    return;
+  }
+  if ($open) {
+    $type->settings['comment_enabled'] = TRUE;
+    $type->settings['comment_default'] = COMMENT_NODE_OPEN;
+  }
+  else {
+    $type->settings['comment_default'] = COMMENT_NODE_HIDDEN;
+  }
+  node_type_save($type);
+  node_type_cache_reset();
 }
 
 /**
  * Return lists of content types with comments set to open.
  */
 function oa_comment_content_types_enabled() {
-  $types = &drupal_static(__FUNCTION__);
+  $types = &backdrop_static(__FUNCTION__);
   if (!isset($types)) {
     $types = array();
     foreach (node_type_get_names() as $machine_name => $name) {
-      if (variable_get('comment_' . $machine_name, COMMENT_NODE_OPEN) == COMMENT_NODE_OPEN) {
+      if (oa_comment_type_comment_default($machine_name) == COMMENT_NODE_OPEN) {
         $types[$machine_name] = $machine_name;
       }
     }
@@ -262,43 +372,71 @@ function oa_comment_content_types_enabled() {
 }
 
 /**
- * Implements hook_features_template_info().
+ * Whether comments of a node type get the Paragraphs (field_oa_related) field.
  */
-function oa_comment_features_template_info() {
-  $data = &drupal_static(__FUNCTION__);
-  if (empty($data)) {
-    $data = array();
-    if (module_exists('oa_related')) {
-      $enabled_related = oa_related_get_content_types();
-      // Only process enabled content types as if disabled, comments won't show up
-      // so whether they have the field won't matter and thus no dataloss.
-      foreach (oa_comment_content_types_enabled() as $content_type) {
-        // Only have an entry if this will exist or needs to be deleted.
-        $data[] = array(
-          'plugin' => 'field_instance',
-          'template' => 'oa_comment_field_default_field_instances_template',
-          'deleted' => variable_get('oa_related_comment_' . $content_type, in_array($content_type, $enabled_related)) ? 0 : 1,
-          'entity_type' => 'comment',
-          'bundle_type' => 'comment_node_' . $content_type,
-          'field' => 'field_oa_related',
-        );
+function oa_comment_related_enabled($type_name, $enabled_related = NULL) {
+  if (!isset($enabled_related)) {
+    $enabled_related = function_exists('oa_related_get_content_types') ? oa_related_get_content_types() : array();
+  }
+  $value = config_get('oa_comment.settings', 'oa_related_comment_' . $type_name);
+  return isset($value) ? (bool) $value : in_array($type_name, $enabled_related);
+}
+
+/**
+ * Adds or removes the Paragraphs field on comment bundles.
+ *
+ * Backdrop port of D7's features_template_revert() with
+ * oa_comment_features_template_info(): for every node type with open
+ * comments, the comment bundle gets field_oa_related (from the template
+ * instance below) when its "Paragraphs field" setting is on, and loses it
+ * when off. Needs the field_oa_related field base (oa_related).
+ */
+function oa_comment_sync_related_instances() {
+  backdrop_static_reset('oa_comment_content_types_enabled');
+  if (!module_exists('paragraphs') || !field_info_field('field_oa_related')) {
+    return;
+  }
+  $template = oa_comment_field_default_field_instances_template();
+  $template = reset($template);
+  foreach (oa_comment_content_types_enabled() as $content_type) {
+    $bundle = 'comment_node_' . $content_type;
+    $existing = field_info_instance('comment', 'field_oa_related', $bundle);
+    if (oa_comment_related_enabled($content_type)) {
+      $instance = $template;
+      $instance['bundle'] = $bundle;
+      if ($existing) {
+        $instance = array_replace_recursive($existing, array('settings' => $instance['settings']));
+        // Allowed bundles are a list: replace it rather than merge.
+        $instance['settings']['allowed_bundles'] = $template['settings']['allowed_bundles'];
+        field_update_instance($instance);
+      }
+      else {
+        field_create_instance($instance);
       }
     }
+    elseif ($existing) {
+      field_delete_instance($existing, FALSE);
+    }
   }
-  return $data;
 }
 
 /**
  * Template callback for field_topic.
  *
  * Used as a template for other bundles.
- * References to oa_wiki_page will be replaced by features_template.
  */
 function oa_comment_field_default_field_instances_template() {
   $field_instances = array();
 
-  foreach (paragraphs_bundle_load() as $machine_name => $bundle) {
-    $bundles[$machine_name] = $machine_name;
+  $bundles = array();
+  if (module_exists('paragraphs')) {
+    foreach (paragraphs_bundle_load() as $machine_name => $bundle) {
+      $bundles[$machine_name] = $machine_name;
+    }
+  }
+  $enabled = config_get('oa_comment.settings', 'comment_paragraph_bundles');
+  if (!isset($enabled)) {
+    $enabled = $bundles;
   }
 
   // Exported field_instance:
@@ -326,7 +464,7 @@ function oa_comment_field_default_field_instances_template() {
     'settings' => array(
       'add_mode' => 'button',
       'add_mode_instructions' => '',
-      'allowed_bundles' => array_intersect_key($bundles, array_filter(variable_get('comment_paragraph_bundles', $bundles))),
+      'allowed_bundles' => array_intersect_key($bundles, array_filter($enabled)),
       'default_edit_mode' => 'open',
       'hide_instructions' => 1,
       'title' => 'Paragraph',
@@ -349,10 +487,10 @@ function oa_comment_field_default_field_instances_template() {
  * Implements hook_node_type_insert().
  */
 function oa_comment_node_type_insert($info) {
-  drupal_static_reset('oa_comment_content_types_enabled');
-  if (module_exists('oa_related') && variable_get('comment_' . $info->type, COMMENT_NODE_OPEN)) {
+  backdrop_static_reset('oa_comment_content_types_enabled');
+  if (module_exists('oa_related') && oa_comment_type_comment_default($info->type) == COMMENT_NODE_OPEN) {
     node_type_cache_reset();
-    features_template_revert();
+    oa_comment_sync_related_instances();
   }
 }
 
@@ -398,10 +536,14 @@ function oa_comment_fasttoggle_comment_access_status($obj, $type, $group, $insta
  *   ids from the comments.
  */
 function oa_comment_find_paragraph_ids($nid) {
-  $ids = &drupal_static(__FUNCTION__);
+  $ids = &backdrop_static(__FUNCTION__);
   if (!isset($ids[$nid])) {
     $ids[$nid] = array('node' => array(), 'comment' => array());
-    $node = node_load($nid);  // drupal has this cached
+    // Backdrop port: nothing to find without the Paragraphs field (oa_related).
+    if (!field_info_field('field_oa_related')) {
+      return $ids[$nid];
+    }
+    $node = node_load($nid);
     if (!empty($node) && ($paragraphs = field_get_items('node', $node, 'field_oa_related'))) {
       foreach ($paragraphs as $item) {
         $ids[$nid]['node'][] = $item['value'];
@@ -430,20 +572,23 @@ function oa_comment_find_paragraph_ids($nid) {
 function oa_comment_views_pre_build(&$view) {
   // (This alter could be done later in the execution process as well.)
   if ($view->name == 'oa_comment_media' && !empty($view->args[0])) {
+    $relationships = $view->display_handler->handlers['relationship'];
     $ids = oa_comment_find_paragraph_ids($view->args[0]);
     $ids = array_merge($ids['node'], $ids['comment']);
-    if (!empty($ids)) {
-      $view->display_handler->handlers['relationship']['reverse_field_oa_media_paragraphs_item']->definition['join_extra'][] = array(
+    if (!empty($ids) && isset($relationships['reverse_field_oa_media_paragraphs_item']->definition)) {
+      $relationships['reverse_field_oa_media_paragraphs_item']->definition['join_extra'][] = array(
         'field' => 'entity_id',
         'value' => $ids,
         'numeric' => TRUE,
       );
     }
-    $view->display_handler->handlers['relationship']['reverse_field_oa_media_node']->definition['join_extra'][] = array(
-      'field' => 'entity_id',
-      'value' => $view->args[0],
-      'numeric' => TRUE,
-    );
+    if (isset($relationships['reverse_field_oa_media_node']->definition)) {
+      $relationships['reverse_field_oa_media_node']->definition['join_extra'][] = array(
+        'field' => 'entity_id',
+        'value' => $view->args[0],
+        'numeric' => TRUE,
+      );
+    }
   }
 }
 
@@ -460,14 +605,14 @@ function oa_comment_views_query_alter(&$view, &$query) {
       if (!empty($query->orderby[$key]['field']) && !empty($query->fields[$query->orderby[$key]['field']])) {
         $query->options['query_tags'][] = 'oa_comments_add_last_date_alter';
         // Store the field we are altering to find out later.
-        $field_to_change = &drupal_static('oa_comment_query_oa_comments_add_last_date_alter_alter');
-        $field_to_change= $sort->relationship . '_' . $sort->real_field;
+        $field_to_change = &backdrop_static('oa_comment_query_oa_comments_add_last_date_alter_alter');
+        $field_to_change = $sort->relationship . '_' . $sort->real_field;
         break;
       }
     }
   }
 
-  if ($view->name == 'oa_comment_media') {
+  if ($view->name == 'oa_comment_media' && isset($query->table_queue['field_oa_related_paragraphs_item_1'])) {
     $query->add_field('field_oa_related_paragraphs_item_1', 'thread', 'thread');
     // sort by comment thread
     array_unshift($query->orderby, array(
@@ -481,19 +626,38 @@ function oa_comment_views_query_alter(&$view, &$query) {
  * Implements hook_query_TAG_alter() for oa_comments_add_last_date_alter.
  */
 function oa_comment_query_oa_comments_add_last_date_alter_alter(QueryAlterableInterface $query) {
-  $expressions = & $query->getExpressions();
-  $tables = & $query->getTables();
-  $field_to_change = &drupal_static('oa_comment_query_oa_comments_add_last_date_alter_alter');
+  $expressions = &$query->getExpressions();
+  $tables = &$query->getTables();
+  $field_to_change = &backdrop_static('oa_comment_query_oa_comments_add_last_date_alter_alter');
   if (!empty($expressions[$field_to_change])) {
     foreach ($tables as $table) {
       if ($table['table'] == 'node') {
-        $node_alias =  $table['alias'];
+        $node_alias = $table['alias'];
         $current = $expressions[$field_to_change]['expression'];
         $expressions[$field_to_change]['expression'] = 'COALESCE(' . $current . ',' . $node_alias . '.changed)';
         break;
       }
     }
   }
+}
+
+/**
+ * Converts a comment thread code ("01.00/") to a human number ("1.1").
+ *
+ * Backdrop port: D7's vancode2int() is comment_alphadecimal_to_int().
+ */
+function oa_comment_thread_number($thread) {
+  // First, remove trailing slash.
+  $thread = substr($thread, 0, -1);
+  $parts = explode('.', $thread);
+  foreach ($parts as $key => $part) {
+    $parts[$key] = comment_alphadecimal_to_int($part);
+    // First id starts at 1, but rest start at zero.
+    if ($key > 0) {
+      $parts[$key]++;
+    }
+  }
+  return implode('.', $parts);
 }
 
 /**
@@ -505,17 +669,7 @@ function oa_comment_preprocess_views_view_fields(&$vars) {
   $row = $vars['row'];
   if ($vars['view']->name == 'oa_comment_media') {
     // Convert thread to a human comment number
-    // First, remove trailing slash.
-    $thread = substr($row->thread, 0, -1);
-    $parts = explode('.', $thread);
-    foreach ($parts as $key => &$part) {
-      $parts[$key] = vancode2int($part);
-      // First id starts at 1, but rest start at zero.
-      if ($key > 0) {
-        $parts[$key]++;
-      }
-    }
-    $vars['thread'] = implode('.', $parts);
+    $vars['thread'] = !empty($row->thread) ? oa_comment_thread_number($row->thread) : '';
     $options = !empty($row->field_oa_related_paragraphs_item_1_cid)
       ? array('fragment' => 'comment-' . $row->field_oa_related_paragraphs_item_1_cid)
       : array();
@@ -524,15 +678,15 @@ function oa_comment_preprocess_views_view_fields(&$vars) {
       ? $row->field_oa_related_paragraphs_item_1_nid
       : (!empty($row->field_oa_related_paragraphs_item_nid)
          ? $row->field_oa_related_paragraphs_item_nid
-         : $row->field_oa_media_file_managed_1_nid);
-    $vars['thread_link'] = l('#' . $vars['thread'], 'node/' . $nid, $options);
+         : (isset($row->field_oa_media_file_managed_1_nid) ? $row->field_oa_media_file_managed_1_nid : NULL));
+    $vars['thread_link'] = $nid ? l('#' . $vars['thread'], 'node/' . $nid, $options) : '';
     $file = file_load($row->fid);
 
     $options = array();
-    if (!variable_get('file_entity_allow_insecure_download', FALSE)) {
+    if ($file && !config_get('file.settings', 'allow_insecure_download') && function_exists('file_entity_get_download_token')) {
       $options['query']['token'] = file_entity_get_download_token($file);
     }
-    $filename = ($file) ? drupal_basename($file->uri) : check_plain($row->file_managed_filename);
+    $filename = ($file) ? backdrop_basename($file->uri) : check_plain($row->file_managed_filename);
     $vars['download_link'] = l(t('download'), "file/" . $row->fid . "/download", $options);
     $vars['download_url'] = url("file/" . $row->fid . "/download", $options);
     $vars['download_name'] = check_plain($row->file_managed_filename);
@@ -543,20 +697,21 @@ function oa_comment_preprocess_views_view_fields(&$vars) {
   }
   if ($vars['view']->name == 'oa_comment_topics') {
     // determine new/updated for node itself
+    $history = isset($row->history_timestamp) ? $row->history_timestamp : NULL;
     $mark = MARK_READ;
-    if ((empty($row->history_timestamp) && ($row->node_changed > NODE_NEW_LIMIT))) {
+    if ((empty($history) && ($row->node_changed > NODE_NEW_LIMIT))) {
       $mark = MARK_NEW;
     }
-    elseif (!empty($row->history_timestamp) && $row->node_changed > $row->history_timestamp && $row->node_changed > NODE_NEW_LIMIT) {
+    elseif (!empty($history) && $row->node_changed > $history && $row->node_changed > NODE_NEW_LIMIT) {
       $mark = MARK_UPDATED;
     }
     $vars['new_mark'] = theme('mark', array('type' => $mark));
     $vars['mark_class'] = $mark == MARK_NEW ? 'mark-new' : ($mark == MARK_UPDATED ? 'mark-updated' : '');
 
     // Now determine new/updated comment numbers
-    $comment_count = $vars['fields']['cid_1']->raw;
-    $new_count = $row->history_timestamp_new_comments;
-    $updated_count = $row->history_timestamp_updated_comments;
+    $comment_count = isset($vars['fields']['cid_1']) ? $vars['fields']['cid_1']->raw : 0;
+    $new_count = isset($row->history_timestamp_new_comments) ? $row->history_timestamp_new_comments : 0;
+    $updated_count = isset($row->history_timestamp_updated_comments) ? $row->history_timestamp_updated_comments : 0;
     if ($comment_count > 0) {
       // If we have comments, color code the comment icon instead of using the mark
       unset($vars['new_mark']);
@@ -578,7 +733,7 @@ function oa_comment_preprocess_views_view_fields(&$vars) {
     $vars['comment_count'] = $comment_count;
     $vars['new_count'] = $new_count;
     $vars['updated_count'] = $updated_count;
-    $vars['reply_title'] = t('@count ', array('@count' => $comment_count)) . format_plural($comment_count, t('reply'), t('replies'));
+    $vars['reply_title'] = t('@count ', array('@count' => $comment_count)) . format_plural($comment_count, 'reply', 'replies');
     if ($new_count > 0) {
       $vars['reply_title'] .= t(', @count new', array('@count' => $new_count));
     }
@@ -587,9 +742,11 @@ function oa_comment_preprocess_views_view_fields(&$vars) {
     }
     $vars['reply_class'] = ($new_count > 0) ? 'new' : (($updated_count > 0) ? 'updated' : '');
 
-    $link_options = ($row->node_changed == $row->comment_last_date || empty($row->comment_node_cid_1)) ? array()
+    $last_date = isset($row->comment_last_date) ? $row->comment_last_date : NULL;
+    $link_options = ($row->node_changed == $last_date || empty($row->comment_node_cid_1)) ? array()
       : array('fragment' => 'comment-' . $row->comment_node_cid_1);
-    $vars['last_comment'] = l($vars['fields']['last_date']->content, 'node/' . $row->nid, $link_options);
+    $last_content = isset($vars['fields']['last_date']) ? $vars['fields']['last_date']->content : '';
+    $vars['last_comment'] = l($last_content, 'node/' . $row->nid, $link_options);
     $vars['last_comment_link'] = url('node/' . $row->nid, $link_options);
   }
 }

@@ -21,34 +21,34 @@ function oa_comment_comment_actions($parent, $action, $js = NULL, $comment = NUL
   $reply = ($action == 'reply') ? TRUE : FALSE;
   $edit = ($action == 'edit') ? TRUE : FALSE;
 
-  // Get the correct form_id.
-  $form_id = ($edit) ? $parent->node_type . '_form' : (($reply) ? 'comment_node_' . $parent->type . '_form' : array());
-
-  // Set a title for the modal.
-  $title = t('!action', array('!action' => ucwords($action)));
-
   if (!$js) {
+    $path = '';
     if ($reply) {
-      $path = 'comment/reply/' . $parent->nid;
+      $path = 'comment/reply/' . $parent->nid . (!empty($comment->cid) ? '/' . $comment->cid : '');
     }
     if ($edit) {
       $path = 'comment/' . $parent->cid . '/edit';
     }
-    drupal_goto($path);
+    backdrop_goto($path);
   }
 
-  if ($reply) {
-    $comment_reply = array(
-      'nid' => $parent->nid,
-      'pid' => $comment->cid,
-      'uid' => 0,
-      'mail' => '',
-      'homepage' => '',
-      'subject' => '',
-      'cid' => NULL,
-      'language' => LANGUAGE_NONE,
-    );
+  // Get the correct form_id. Backdrop port: comment_form() always takes the
+  // comment entity as its argument (D7 also accepted it in $form_state).
+  if ($edit) {
+    $form_id = 'comment_node_' . node_load($parent->nid)->type . '_form';
+    $form_comment = $parent;
   }
+  else {
+    $form_id = 'comment_node_' . $parent->type . '_form';
+    $form_comment = entity_create('comment', array(
+      'nid' => $parent->nid,
+      'pid' => !empty($comment->cid) ? $comment->cid : 0,
+      'node_type' => 'comment_node_' . $parent->type,
+    ));
+  }
+
+  // Set a title for the modal.
+  $title = check_plain(ucwords($action));
 
   // Include ctools files.
   ctools_include('modal');
@@ -57,11 +57,8 @@ function oa_comment_comment_actions($parent, $action, $js = NULL, $comment = NUL
   // Build a custom form state.
   $form_state = array(
     'build_info' => array(
-      'args' => array(
-        ($edit) ? $parent : NULL,
-      ),
+      'args' => array($form_comment),
     ),
-    'comment' => ($reply) ? (object) $comment_reply : NULL,
     'ajax' => TRUE,
     'title' => $title,
   );
@@ -79,5 +76,5 @@ function oa_comment_comment_actions($parent, $action, $js = NULL, $comment = NUL
     }
   }
   print ajax_render($commands);
-  exit;
+  backdrop_exit();
 }

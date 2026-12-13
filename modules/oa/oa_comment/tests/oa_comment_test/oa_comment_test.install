@@ -1,0 +1,12 @@
+<?php
+/**
+ * @file
+ * Install hooks for oa_comment_test.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_comment_test_install() {
+  oa_comment_test_create_discussion_type();
+}

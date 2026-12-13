@@ -95,7 +95,7 @@
           <?php
             unset($content['links']);
             unset($content['comment_body']);
-            $content_extra = trim(drupal_render($content));
+            $content_extra = trim(render($content));
           ?>
           <?php if (!empty($content_extra)): ?>
             <div class="oa-comment-extra">

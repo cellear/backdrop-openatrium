@@ -194,3 +194,6 @@ dependencies[] = oa_site_layout_defaults
 dependencies[] = oa_messages
 dependencies[] = oa_river
 dependencies[] = oa_news
+
+; P3 apps.
+dependencies[] = oa_comment

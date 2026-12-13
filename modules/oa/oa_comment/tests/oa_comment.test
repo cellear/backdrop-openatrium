@@ -1,0 +1,313 @@
+<?php
+
+/**
+ * @file
+ * Tests for oa_comment (Backdrop port, Open Atrium P3 task 2).
+ *
+ * Drupal 7 had no tests for oa_comment. These cover discussion.feature's
+ * "Another member replies to a discussion" scenario and what oa_comment adds
+ * to core comments: the comment form changes, the comment template, the
+ * modal reply/edit callbacks, author unpublishing through Fasttoggle, the
+ * settings on the Open Atrium config form and the topic list views.
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+class OaCommentWebTestCase extends oa_coreBaseWebTest {
+  // Also set in the base class; repeated so scripts/test-site.sh runs this
+  // class on the openatrium test site.
+  protected $profile = 'openatrium';
+
+  protected $space;
+  protected $alice;
+  protected $bob;
+  protected $post;
+
+  protected function setUp() {
+    parent::setUp();
+    // A stand-in Discussion Post type unless oa_discussion provides it.
+    if (!module_exists('oa_discussion')) {
+      module_enable(array('oa_comment_test'));
+    }
+    backdrop_flush_all_caches();
+    // OG's per-bundle membership properties for the new type: see
+    // LEARNINGS/porting.md (oa_teams).
+    backdrop_static_reset();
+    field_info_cache_clear();
+    entity_property_info_cache_clear();
+
+    // discussion.feature's background: two members of a private space.
+    $this->alice = $this->backdropCreateUser();
+    $this->bob = $this->backdropCreateUser();
+    $this->space = $this->createOaSpace(array(
+      'title' => 'Lunch Club',
+      'uid' => 1,
+      'group_access' => array(LANGUAGE_NONE => array(array('value' => 1))),
+    ));
+    og_group('node', $this->space, array('entity' => $this->alice));
+    og_group('node', $this->space, array('entity' => $this->bob));
+    $this->post = $this->createNodeInOaSpace($this->space, array(
+      'type' => 'oa_discussion_post',
+      'title' => 'Where to eat?',
+      'uid' => $this->alice->uid,
+      'comment' => COMMENT_NODE_OPEN,
+      'body' => array(LANGUAGE_NONE => array(array('value' => 'Pizza or sushi this Friday?', 'format' => 'plain_text'))),
+    ));
+    node_access_rebuild();
+  }
+
+  /**
+   * Posts a comment on the test discussion as the logged-in user.
+   */
+  protected function postComment($text, $path = NULL) {
+    $this->backdropGet($path ? $path : 'node/' . $this->post->nid);
+    $this->backdropPost(NULL, array('comment_body[und][0][value]' => $text), t('Save'));
+  }
+
+  /**
+   * Loads the newest comment on the test discussion.
+   */
+  protected function latestComment() {
+    $cid = db_query('SELECT MAX(cid) FROM {comment} WHERE nid = :nid', array(':nid' => $this->post->nid))->fetchField();
+    entity_get_controller('comment')->resetCache();
+    return $cid ? comment_load($cid) : FALSE;
+  }
+
+  /**
+   * The profile installs oa_comment's settings, views and permissions.
+   */
+  public function testInstall() {
+    $this->assertTrue(module_exists('oa_comment'), 'The openatrium profile enables oa_comment.');
+    $fasttoggle = config('fasttoggle.settings');
+    $this->assertIdentical((int) $fasttoggle->get('fasttoggle_comments_rw_only'), 0, 'fasttoggle_comments_rw_only is off (D7 strongarm).');
+    $this->assertEqual($fasttoggle->get('fasttoggle_comment_status_settings'), array('status_status' => 'status_status'), 'Comment status toggle is enabled (D7 strongarm).');
+    $this->assertEqual($fasttoggle->get('fasttoggle_label_style'), 1, 'Fasttoggle label style is "action" (D7 strongarm).');
+    $this->assertIdentical(config_get('oa_comment.settings', 'oa_comment_strip_sig'), '-- ', 'Default signature separator.');
+    foreach (array('oa_comment_topics', 'oa_comment_media') as $name) {
+      $this->assertTrue(views_get_view($name), "View $name exists.");
+    }
+    $role = user_role_load(BACKDROP_AUTHENTICATED_ROLE);
+    foreach (array('access comments', 'post comments', 'edit own comments', 'skip comment approval') as $permission) {
+      $this->assertTrue(in_array($permission, $role->permissions), "Authenticated users have '$permission'.");
+    }
+    $this->assertTrue(class_exists('views_handler_field_oa_comment_last_date'), 'Views handlers autoload.');
+  }
+
+  /**
+   * discussion.feature: another member replies to a discussion.
+   */
+  public function testReply() {
+    $this->backdropLogin($this->bob);
+    $this->backdropGet('node/' . $this->post->nid);
+    $this->assertResponse(200);
+    $this->assertText('Pizza or sushi this Friday?');
+    // oa_comment's form changes.
+    $this->assertFieldByName('comment_body[und][0][value]', '', 'The comment form is on the discussion page.');
+    $this->assertNoFieldByName('subject', NULL, 'No subject field.');
+    $this->assertNoFieldById('edit-preview', NULL, 'No Preview button.');
+    $this->assertNoLinkByHref('comment/reply/' . $this->post->nid, 'No "Add new comment" link.');
+
+    // The scenario's steps.
+    $this->backdropPost(NULL, array('comment_body[und][0][value]' => 'Sushi, please.'), t('Save'));
+    $this->assertText('Sushi, please.');
+    $this->assertText('Pizza or sushi this Friday?');
+    $comment = $this->latestComment();
+    $this->assertTrue($comment && $comment->uid == $this->bob->uid, 'The reply was saved.');
+    $this->assertEqual($comment->status, COMMENT_PUBLISHED, 'It is published without approval.');
+
+    // oa_comment's template: thread number link and modal action links.
+    $this->assertRaw('oa-list oa-comment', 'The comment uses the Open Atrium template.');
+    $this->assertLink('#1');
+    $this->assertLinkByHref('oa/nojs/comment/' . $comment->cid . '/edit');
+    $this->assertLinkByHref('oa/nojs/comment/reply/' . $this->post->nid . '/' . $comment->cid);
+
+    // A threaded reply is numbered 1.1.
+    $this->backdropLogin($this->alice);
+    $this->postComment('Sushi it is.', 'comment/reply/' . $this->post->nid . '/' . $comment->cid);
+    $reply = $this->latestComment();
+    $this->assertEqual($reply->pid, $comment->cid, 'The reply has the first comment as parent.');
+    $this->backdropGet('node/' . $this->post->nid);
+    $this->assertText('Sushi it is.');
+    $this->assertLink('#1.1');
+    $this->assertEqual(oa_comment_thread_number('01.00.02/'), '1.1.3', 'Thread codes become human numbers.');
+  }
+
+  /**
+   * Saving without text keeps the user on the content and saves nothing.
+   */
+  public function testEmptyComment() {
+    $this->backdropLogin($this->bob);
+    $this->postComment('');
+    $this->assertFalse($this->latestComment(), 'No comment was saved.');
+    $this->assertUrl('node/' . $this->post->nid);
+    $this->assertNoText(t('Your comment has been posted.'));
+  }
+
+  /**
+   * Signatures, quote markers and empty paragraphs are hidden on display.
+   */
+  public function testFilterBody() {
+    $this->assertEqual(trim(strip_tags(oa_comment_filter_body("Thanks!\n-- \nAlice, Lunch Club"))), 'Thanks!', 'The signature is stripped.');
+    $this->assertEqual(trim(strip_tags(oa_comment_filter_body("&gt; quoted\n> Agreed"))), "&gt; quoted\nAgreed", 'Leading > markers are stripped.');
+    $this->assertEqual(trim(oa_comment_filter_body('<p>Hi</p><p>&nbsp;</p>')), '<p>Hi</p>', 'Empty paragraphs are removed.');
+    config_set('oa_comment.settings', 'oa_comment_strip_sig', '');
+    $this->assertTrue(strpos(oa_comment_filter_body("Thanks!\n-- \nAlice"), 'Alice') !== FALSE, 'An empty separator keeps signatures.');
+    config_set('oa_comment.settings', 'oa_comment_strip_sig', '-- ');
+
+    // On the page.
+    $this->backdropLogin($this->bob);
+    $this->postComment("See you there.\n-- \nBob from accounting");
+    $this->assertText('See you there.');
+    $this->assertNoText('Bob from accounting', 'The signature is not shown.');
+  }
+
+  /**
+   * Reply and edit links open in a CTools modal, or fall back to core pages.
+   */
+  public function testModalCallbacks() {
+    $this->backdropLogin($this->bob);
+    $this->postComment('Sushi, please.');
+    $comment = $this->latestComment();
+
+    // Without JavaScript: core's reply and edit pages.
+    $this->backdropGet('oa/nojs/comment/reply/' . $this->post->nid . '/' . $comment->cid);
+    $this->assertUrl('comment/reply/' . $this->post->nid . '/' . $comment->cid);
+    $this->backdropGet('oa/nojs/comment/' . $comment->cid . '/edit');
+    $this->assertUrl('comment/' . $comment->cid . '/edit');
+    $this->assertFieldByName('comment_body[und][0][value]', 'Sushi, please.');
+
+    // With JavaScript: AJAX commands showing the form in a modal.
+    $commands = $this->backdropGetAJAX('oa/ajax/comment/reply/' . $this->post->nid . '/' . $comment->cid);
+    $modal = $this->findCommand($commands, 'modal_display');
+    $this->assertTrue($modal, 'Reply returns a modal.');
+    $this->assertEqual($modal['title'], 'Reply', 'Modal title.');
+    $this->assertTrue(strpos($modal['output'], 'comment_body[und][0][value]') !== FALSE, 'The modal holds the comment form.');
+    $this->assertTrue(strpos($modal['output'], 'Sushi, please.') !== FALSE, 'The modal shows the parent comment.');
+
+    $commands = $this->backdropGetAJAX('oa/ajax/comment/' . $comment->cid . '/edit');
+    $modal = $this->findCommand($commands, 'modal_display');
+    $this->assertTrue($modal && strpos($modal['output'], 'Sushi, please.') !== FALSE, 'Edit returns the filled-in form in a modal.');
+
+    $commands = $this->backdropGetAJAX('oa/ajax/comment/reply/' . $this->post->nid);
+    $this->assertTrue($this->findCommand($commands, 'modal_display'), 'Replying to the content itself works too.');
+
+    // Someone else can't edit the comment.
+    $this->backdropLogin($this->alice);
+    $this->backdropGet('oa/nojs/comment/' . $comment->cid . '/edit');
+    $this->assertResponse(403);
+    $this->assertNoLinkByHref('oa/nojs/comment/' . $comment->cid . '/edit');
+    // Users who can't see the content can't reply.
+    $outsider = $this->backdropCreateUser();
+    $this->backdropLogin($outsider);
+    $this->backdropGet('oa/nojs/comment/reply/' . $this->post->nid . '/' . $comment->cid);
+    $this->assertResponse(403);
+  }
+
+  /**
+   * Finds the first AJAX command of a type.
+   */
+  protected function findCommand($commands, $name) {
+    foreach ((array) $commands as $command) {
+      if (isset($command['command']) && $command['command'] == $name) {
+        return $command;
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * Comment authors can unpublish their own comments (Fasttoggle).
+   */
+  public function testAuthorUnpublish() {
+    $this->backdropLogin($this->bob);
+    $this->postComment('Sushi, please.');
+    $comment = $this->latestComment();
+    $this->assertLinkByHref('fasttoggle/comment/' . $comment->cid . '/status/status', 0, 'The author gets an unpublish link.');
+    $this->assertLink('unpublish');
+    $this->clickLink('unpublish');
+    // Without JavaScript Fasttoggle asks for confirmation.
+    $this->backdropPost(NULL, array(), t('Change'));
+    $this->assertEqual($this->latestComment()->status, COMMENT_NOT_PUBLISHED, 'The author unpublished the comment.');
+
+    $this->backdropLogin($this->alice);
+    $this->backdropGet('node/' . $this->post->nid);
+    $this->assertNoLinkByHref('fasttoggle/comment/' . $comment->cid . '/status/status', 'Other members get no toggle.');
+  }
+
+  /**
+   * The Comments tab of the Open Atrium settings form.
+   */
+  public function testSettingsForm() {
+    $admin = $this->backdropCreateUser(array('administer site configuration'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/openatrium/setting');
+    $this->assertFieldByName('oa_comment_strip_sig', '-- ');
+    $this->assertFieldChecked('edit-comment-oa-discussion-post', 'Discussion posts have open comments.');
+    $this->assertNoFieldChecked('edit-comment-oa-section', 'Sections have none.');
+
+    $edit = array(
+      'oa_comment_strip_sig' => '~~',
+      'comment_oa_discussion_post' => FALSE,
+      'comment_oa_section' => TRUE,
+    );
+    $this->backdropPost(NULL, $edit, t('Save configuration'));
+    node_type_cache_reset();
+    $this->assertIdentical(config_get('oa_comment.settings', 'oa_comment_strip_sig'), '~~', 'The separator is saved to oa_comment.settings.');
+    $type = node_type_get_type('oa_discussion_post');
+    $this->assertEqual($type->settings['comment_default'], COMMENT_NODE_HIDDEN, 'New discussion posts get hidden comments.');
+    $type = node_type_get_type('oa_section');
+    $this->assertTrue($type->settings['comment_enabled'] && $type->settings['comment_default'] == COMMENT_NODE_OPEN, 'Sections now have open comments.');
+    $this->assertNull(config_get('oa_core.settings', 'comment_oa_section'), 'Per-type values are not copied to oa_core.settings.');
+    $this->assertNoFieldChecked('edit-comment-oa-discussion-post');
+    $this->assertFieldChecked('edit-comment-oa-section');
+    backdrop_static_reset('oa_comment_content_types_enabled');
+    $this->assertEqual(array_values(oa_comment_content_types_enabled()), array('oa_section'), 'Types with open comments.');
+  }
+
+  /**
+   * The topic list views: replies count, authors' and repliers' topics.
+   */
+  public function testTopicViews() {
+    $this->backdropLogin($this->bob);
+    $this->postComment('Sushi, please.');
+    // Alice reads the reply, so it no longer counts as new for her.
+    $this->backdropLogin($this->alice);
+    $this->backdropGet('node/' . $this->post->nid);
+
+    global $user;
+    $original_user = $user;
+    backdrop_save_session(FALSE);
+    $user = user_load($this->alice->uid);
+    backdrop_static_reset('node_access');
+
+    $view = views_get_view('oa_comment_topics');
+    $output = $view->preview('comment_user_topics', array($this->alice->uid));
+    $this->assertTrue(strpos($output, 'Where to eat?') !== FALSE, "The author's topics list the discussion.");
+    $this->assertTrue(strpos($output, 'oa-discussion-topic') !== FALSE, 'Rows use the topic template.');
+    $this->assertTrue(preg_match('/1 reply/', $output), 'The row counts the reply.');
+    $this->assertTrue(strpos($output, 'Last reply') !== FALSE, 'The row links to the last reply.');
+
+    $view = views_get_view('oa_comment_topics');
+    $output = $view->preview('comment_user_topics_replied', array($this->bob->uid));
+    $this->assertTrue(strpos($output, 'Where to eat?') !== FALSE, "The replier's topics list the discussion.");
+
+    $view = views_get_view('oa_comment_topics');
+    $output = $view->preview('comment_user_topics_replied', array($this->alice->uid));
+    $this->assertTrue(strpos($output, 'Where to eat?') === FALSE, 'Topics the user did not reply to are not listed.');
+
+    $view = views_get_view('oa_comment_topics');
+    $output = $view->preview('comment_topics');
+    $this->assertTrue(strpos($output, 'Where to eat?') !== FALSE, 'The topic list shows the discussion.');
+
+    // Someone outside the private space doesn't see it.
+    $user = $this->backdropCreateUser();
+    backdrop_static_reset('node_access');
+    $view = views_get_view('oa_comment_topics');
+    $output = $view->preview('comment_topics');
+    $this->assertTrue(strpos($output, 'Where to eat?') === FALSE, 'Non-members do not see the private discussion.');
+
+    $user = $original_user;
+    backdrop_save_session(TRUE);
+  }
+
+}
