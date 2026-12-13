@@ -91,7 +91,7 @@ class FeedsMapperProfileTestCase extends FeedsMapperTestCase {
     $this->backdropPost('admin/structure/feeds/profile_import/settings', $edit, 'Save');
 
     // Import CSV file.
-    $this->importFile('profile_import', $this->absolutePath() . '/tests/feeds/profile.csv');
+    $this->importFile('profile_import', $this->absolutePath() . '/tests/resources/profile.csv');
     $this->assertText('Created 2 users.');
 
     // Check the two imported users.

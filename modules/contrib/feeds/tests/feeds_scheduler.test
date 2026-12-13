@@ -269,7 +269,7 @@ class FeedsSchedulerTestCase extends FeedsWebTestCase {
     $this->addMappings('node', $mappings);
 
     // Specify a file with many nodes.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/many_nodes.csv', 'Schedule import');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/many_nodes.csv', 'Schedule import');
 
     // Verify that a queue item is created.
     $count = db_query("SELECT COUNT(*) FROM {queue} WHERE name = 'feeds_source_import'")->fetchField();
@@ -338,7 +338,7 @@ class FeedsSchedulerTestCase extends FeedsWebTestCase {
     $this->addMappings('node', $mappings);
 
     // Verify that there are 86 nodes total.
-    $this->importFile('node', $this->absolutePath() . '/tests/feeds/many_nodes.csv');
+    $this->importFile('node', $this->absolutePath() . '/tests/resources/many_nodes.csv');
     $this->assertText('Created 86 nodes');
 
     // Set queue time to a minimum.

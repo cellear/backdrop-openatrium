@@ -1,0 +1,24 @@
+name = Open Atrium Media
+description = Media improvements for Open Atrium such as Colorbox
+backdrop = 1.x
+type = module
+package = Open Atrium
+version = 1.x-2.35.0-dev
+
+; Drupal 7 dependencies minus features, strongarm, ctools (only used for the
+; Features/CTools plugin API) and media_bulk_upload + plupload + multiform (the
+; bulk upload submodule isn't ported: core's file/add takes several files).
+; oa_core is new: it defines field_oa_media and the og_group_ref /
+; oa_section_ref fields the media_default filters use.
+dependencies[] = colorbox
+dependencies[] = file_entity
+dependencies[] = media
+dependencies[] = media_colorbox
+dependencies[] = media_vimeo
+dependencies[] = media_youtube
+dependencies[] = oa_core
+dependencies[] = panelizer
+dependencies[] = text
+dependencies[] = views
+
+stylesheets[all][] = oa_media.css
