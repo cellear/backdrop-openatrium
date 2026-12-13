@@ -1,0 +1,1041 @@
+{
+    "_config_name": "views.view.oa_recent_activity",
+    "name": "oa_recent_activity",
+    "description": "Recent activity within a space or user",
+    "module": "oa_river",
+    "storage": 4,
+    "tag": "OA",
+    "disabled": false,
+    "base_table": "message",
+    "human_name": "Open Atrium Recent Activity",
+    "core": 0,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": {
+                        "distinct": true
+                    }
+                },
+                "title": "Recent Activity",
+                "use_ajax": true,
+                "use_more_always": false,
+                "access": {
+                    "type": "perm"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "oa_form",
+                    "options": {
+                        "reset_button": true,
+                        "autosubmit": true,
+                        "collapsed_filter": 1
+                    }
+                },
+                "pager": {
+                    "type": "load_more",
+                    "options": {
+                        "items_per_page": "20",
+                        "offset": "0",
+                        "id": "1",
+                        "quantity": "9"
+                    }
+                },
+                "style_plugin": "list",
+                "style_options": {
+                    "grouping": [
+                        {
+                            "field": "timestamp_1",
+                            "rendered": 1,
+                            "rendered_strip": 0
+                        }
+                    ],
+                    "default_row_class": false,
+                    "row_class_special": false,
+                    "class": "group-content",
+                    "wrapper_class": "group-header"
+                },
+                "row_plugin": "fields",
+                "row_options": {
+                    "inline": {
+                        "timestamp": "timestamp",
+                        "name": "name",
+                        "type": "type",
+                        "type_1": "type_1",
+                        "title": "title"
+                    }
+                },
+                "relationships": {
+                    "field_oa_node_ref_target_id": {
+                        "id": "field_oa_node_ref_target_id",
+                        "table": "field_data_field_oa_node_ref",
+                        "field": "field_oa_node_ref_target_id",
+                        "label": "Referenced Node"
+                    },
+                    "user": {
+                        "id": "user",
+                        "table": "message",
+                        "field": "user"
+                    }
+                },
+                "fields": {
+                    "timestamp_1": {
+                        "id": "timestamp_1",
+                        "table": "message",
+                        "field": "timestamp",
+                        "label": "",
+                        "exclude": true,
+                        "element_label_colon": false,
+                        "date_format": "panopoly_day",
+                        "oa_date": "oa_date"
+                    },
+                    "mid": {
+                        "id": "mid",
+                        "table": "message",
+                        "field": "mid",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "timestamp": {
+                        "id": "timestamp",
+                        "table": "message",
+                        "field": "timestamp",
+                        "label": "",
+                        "element_label_colon": false,
+                        "date_format": "panopoly_time",
+                        "oa_date": "0"
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "message",
+                        "field": "type",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "nid": {
+                        "id": "nid",
+                        "table": "node",
+                        "field": "nid",
+                        "relationship": "field_oa_node_ref_target_id",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "relationship": "field_oa_node_ref_target_id",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "field_oa_message_space": {
+                        "id": "field_oa_message_space",
+                        "table": "field_data_field_oa_message_space",
+                        "field": "field_oa_message_space",
+                        "label": "",
+                        "element_type": "span",
+                        "element_class": "label",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "settings": {
+                            "link": 1
+                        }
+                    },
+                    "field_oa_message_section": {
+                        "id": "field_oa_message_section",
+                        "table": "field_data_field_oa_message_section",
+                        "field": "field_oa_message_section",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "settings": {
+                            "link": 1
+                        }
+                    },
+                    "name": {
+                        "id": "name",
+                        "table": "users",
+                        "field": "name",
+                        "relationship": "user",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "realname": {
+                        "id": "realname",
+                        "table": "realname",
+                        "field": "realname",
+                        "relationship": "user",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "field_user_picture": {
+                        "id": "field_user_picture",
+                        "table": "field_data_field_user_picture",
+                        "field": "field_user_picture",
+                        "relationship": "user",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "click_sort_column": "fid",
+                        "settings": {
+                            "image_style": "oa_small_thumbnail",
+                            "image_link": "content"
+                        }
+                    },
+                    "rendered_entity": {
+                        "id": "rendered_entity",
+                        "table": "views_entity_message",
+                        "field": "rendered_entity",
+                        "ui_name": "Message River Header",
+                        "label": "",
+                        "alter": {
+                            "trim_whitespace": true,
+                            "strip_tags": true,
+                            "preserve_tags": "<b> <i> <strong> <em> <a> <span> <img>"
+                        },
+                        "element_type": "span",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "link_to_entity": 1,
+                        "display": "view",
+                        "view_mode": "oa_river_header"
+                    },
+                    "rendered_entity_1": {
+                        "id": "rendered_entity_1",
+                        "table": "views_entity_message",
+                        "field": "rendered_entity",
+                        "ui_name": "Message River Accordian",
+                        "label": "",
+                        "alter": {
+                            "trim_whitespace": true,
+                            "max_length": "80",
+                            "strip_tags": true,
+                            "trim": true,
+                            "preserve_tags": "<b> <i> <strong> <em> <a> <img>",
+                            "html": true
+                        },
+                        "element_type": "span",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "link_to_entity": 1,
+                        "display": "view",
+                        "view_mode": "oa_river_accordian",
+                        "bypass_access": 0
+                    },
+                    "rendered_entity_2": {
+                        "id": "rendered_entity_2",
+                        "table": "views_entity_message",
+                        "field": "rendered_entity",
+                        "ui_name": "Message River Body",
+                        "label": "",
+                        "alter": {
+                            "max_length": "3000",
+                            "more_link": true,
+                            "more_link_text": "Read more",
+                            "more_link_path": "/node/[nid]",
+                            "trim": true,
+                            "html": true
+                        },
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "link_to_entity": 1,
+                        "display": "view",
+                        "view_mode": "oa_river_body"
+                    },
+                    "field_oa_message_text": {
+                        "id": "field_oa_message_text",
+                        "table": "field_data_field_oa_message_text",
+                        "field": "field_oa_message_text",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "element_default_classes": false
+                    }
+                },
+                "sorts": {
+                    "timestamp": {
+                        "id": "timestamp",
+                        "table": "message",
+                        "field": "timestamp",
+                        "order": "DESC"
+                    },
+                    "mid": {
+                        "id": "mid",
+                        "table": "message",
+                        "field": "mid",
+                        "order": "DESC"
+                    }
+                },
+                "arguments": {
+                    "field_oa_message_space_target_id": {
+                        "id": "field_oa_message_space_target_id",
+                        "table": "field_data_field_oa_message_space",
+                        "field": "field_oa_message_space_target_id",
+                        "default_action": "default",
+                        "default_argument_type": "og_context",
+                        "summary": {
+                            "number_of_records": "0",
+                            "format": "default_summary"
+                        },
+                        "summary_options": {
+                            "items_per_page": "25"
+                        }
+                    }
+                },
+                "filters": {
+                    "field_oa_message_space_target_id": {
+                        "id": "field_oa_message_space_target_id",
+                        "table": "field_data_field_oa_message_space",
+                        "field": "field_oa_message_space_target_id",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "field_oa_message_space_target_id_op",
+                            "label": "Space",
+                            "operator": "field_oa_message_space_target_id_op",
+                            "identifier": "field_oa_message_space_target_id",
+                            "multiple": true,
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "field_oa_message_section_target_id": {
+                        "id": "field_oa_message_section_target_id",
+                        "table": "field_data_field_oa_message_section",
+                        "field": "field_oa_message_section_target_id",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "field_oa_message_section_target_id_op",
+                            "label": "Section",
+                            "operator": "field_oa_message_section_target_id_op",
+                            "identifier": "field_oa_message_section_target_id",
+                            "multiple": true,
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "relationship": "field_oa_node_ref_target_id",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "type_op",
+                            "label": "Type",
+                            "operator": "type_op",
+                            "identifier": "type",
+                            "multiple": true,
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "realname": {
+                        "id": "realname",
+                        "table": "realname",
+                        "field": "realname",
+                        "relationship": "user",
+                        "operator": "contains",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "realname_op",
+                            "label": "Name",
+                            "operator": "realname_op",
+                            "identifier": "realname",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            },
+                            "autocomplete_items": "10",
+                            "autocomplete_field": "realname",
+                            "autocomplete_raw_suggestion": 1,
+                            "autocomplete_raw_dropdown": 1,
+                            "autocomplete_dependent": 0
+                        }
+                    },
+                    "nid": {
+                        "id": "nid",
+                        "table": "node_access",
+                        "field": "nid",
+                        "relationship": "field_oa_node_ref_target_id"
+                    }
+                }
+            }
+        },
+        "user_activity": {
+            "display_title": "User Activity",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "display_description": "Recent activity for a user",
+                "defaults": {
+                    "hide_admin_links": false,
+                    "arguments": false,
+                    "filter_groups": false,
+                    "filters": false
+                },
+                "arguments": {
+                    "user": {
+                        "id": "user",
+                        "table": "message",
+                        "field": "user",
+                        "default_action": "default",
+                        "default_argument_type": "user",
+                        "default_argument_options": {
+                            "user": false
+                        },
+                        "summary": {
+                            "number_of_records": "0",
+                            "format": "default_summary"
+                        },
+                        "summary_options": {
+                            "items_per_page": "25"
+                        }
+                    }
+                },
+                "filters": {
+                    "field_oa_message_space_target_id": {
+                        "id": "field_oa_message_space_target_id",
+                        "table": "field_data_field_oa_message_space",
+                        "field": "field_oa_message_space_target_id",
+                        "value": "All",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "field_oa_message_space_target_id_op",
+                            "label": "Space",
+                            "operator": "field_oa_message_space_target_id_op",
+                            "identifier": "field_oa_message_space_target_id",
+                            "multiple": true,
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "field_oa_message_section_target_id": {
+                        "id": "field_oa_message_section_target_id",
+                        "table": "field_data_field_oa_message_section",
+                        "field": "field_oa_message_section_target_id",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "field_oa_message_section_target_id_op",
+                            "label": "Section",
+                            "operator": "field_oa_message_section_target_id_op",
+                            "identifier": "field_oa_message_section_target_id",
+                            "multiple": true,
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "relationship": "field_oa_node_ref_target_id",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "type_op",
+                            "label": "Type",
+                            "operator": "type_op",
+                            "identifier": "type",
+                            "multiple": true,
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "nid": {
+                        "id": "nid",
+                        "table": "node_access",
+                        "field": "nid",
+                        "relationship": "field_oa_node_ref_target_id"
+                    }
+                },
+                "pane_category": {
+                    "name": "Open Atrium",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": "use_pager",
+                    "items_per_page": "items_per_page",
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": "title_override",
+                    "exposed_form": "exposed_form",
+                    "exposed_form_configure": "exposed_form_configure",
+                    "fields_override": 0
+                },
+                "exposed_form_overrides": {
+                    "filters": {
+                        "field_oa_message_space_target_id": "pane_and_exposed",
+                        "field_oa_message_section_target_id": "pane_and_exposed",
+                        "type": "pane_and_exposed"
+                    }
+                },
+                "argument_input": {
+                    "user": {
+                        "type": "context",
+                        "context": "entity:user.uid",
+                        "context_optional": 1,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "Message: User uid"
+                    }
+                }
+            }
+        },
+        "section_activity": {
+            "display_title": "Content Activity",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "hide_admin_links": false,
+                    "arguments": false,
+                    "filter_groups": false,
+                    "filters": false
+                },
+                "filters": {
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "relationship": "field_oa_node_ref_target_id",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "type_op",
+                            "label": "Type",
+                            "operator": "type_op",
+                            "identifier": "type",
+                            "multiple": true,
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "realname": {
+                        "id": "realname",
+                        "table": "realname",
+                        "field": "realname",
+                        "relationship": "user",
+                        "operator": "contains",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "realname_op",
+                            "label": "User Name",
+                            "operator": "realname_op",
+                            "identifier": "realname",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            },
+                            "autocomplete_items": "10",
+                            "autocomplete_field": "realname",
+                            "autocomplete_raw_suggestion": 1,
+                            "autocomplete_raw_dropdown": 1,
+                            "autocomplete_dependent": 0
+                        }
+                    },
+                    "nid": {
+                        "id": "nid",
+                        "table": "node_access",
+                        "field": "nid",
+                        "relationship": "field_oa_node_ref_target_id"
+                    },
+                    "og_group_ref_target_id": {
+                        "id": "og_group_ref_target_id",
+                        "table": "og_membership",
+                        "field": "og_group_ref_target_id",
+                        "relationship": "field_oa_node_ref_target_id",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "og_group_ref_target_id_op",
+                            "label": "Space",
+                            "operator": "og_group_ref_target_id_op",
+                            "identifier": "og_group_ref_target_id",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "5": 0,
+                                "4": 0,
+                                "6": 0
+                            }
+                        }
+                    },
+                    "oa_section_ref_target_id": {
+                        "id": "oa_section_ref_target_id",
+                        "table": "field_data_oa_section_ref",
+                        "field": "oa_section_ref_target_id",
+                        "relationship": "field_oa_node_ref_target_id",
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "oa_section_ref_target_id_op",
+                            "label": "Section",
+                            "operator": "oa_section_ref_target_id_op",
+                            "identifier": "oa_section_ref_target_id",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "5": 0,
+                                "4": 0,
+                                "6": 0
+                            }
+                        }
+                    }
+                },
+                "pane_category": {
+                    "name": "Open Atrium",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": "use_pager",
+                    "items_per_page": "items_per_page",
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": 0,
+                    "exposed_form": "exposed_form",
+                    "exposed_form_configure": "exposed_form_configure",
+                    "fields_override": 0
+                },
+                "exposed_form_overrides": {
+                    "filters": {
+                        "type": "pane_and_exposed",
+                        "realname": "pane_and_exposed",
+                        "og_group_ref_target_id": "pane_and_exposed",
+                        "oa_section_ref_target_id": "pane_and_exposed"
+                    }
+                },
+                "argument_input": {
+                    "field_oa_message_space_target_id": {
+                        "type": "context",
+                        "context": "entity:node.group_group",
+                        "context_optional": 1,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "Message: Space (field_oa_message_space)"
+                    },
+                    "field_oa_message_section_target_id": {
+                        "type": "context",
+                        "context": "entity:node.nid",
+                        "context_optional": 1,
+                        "panel": "0",
+                        "fixed": "",
+                        "label": "Message: Section (field_oa_message_section)"
+                    }
+                },
+                "inherit_panels_path": "1"
+            }
+        },
+        "panel_pane_subscribed": {
+            "display_title": "Subscribed Activity",
+            "display_plugin": "panel_pane",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "relationships": false,
+                    "fields": false,
+                    "sorts": false,
+                    "arguments": false,
+                    "filter_groups": false,
+                    "filters": false
+                },
+                "relationships": {
+                    "field_oa_node_ref_target_id": {
+                        "id": "field_oa_node_ref_target_id",
+                        "table": "field_data_field_oa_node_ref",
+                        "field": "field_oa_node_ref_target_id",
+                        "label": "Referenced Node"
+                    },
+                    "user": {
+                        "id": "user",
+                        "table": "message",
+                        "field": "user"
+                    },
+                    "flag_content_rel": {
+                        "id": "flag_content_rel",
+                        "table": "node",
+                        "field": "flag_content_rel",
+                        "relationship": "field_oa_node_ref_target_id",
+                        "flag": "subscribe_section_content"
+                    }
+                },
+                "fields": {
+                    "timestamp_1": {
+                        "id": "timestamp_1",
+                        "table": "message",
+                        "field": "timestamp",
+                        "label": "",
+                        "exclude": true,
+                        "element_label_colon": false,
+                        "date_format": "panopoly_day",
+                        "oa_date": "oa_date"
+                    },
+                    "mid": {
+                        "id": "mid",
+                        "table": "message",
+                        "field": "mid",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "timestamp": {
+                        "id": "timestamp",
+                        "table": "message",
+                        "field": "timestamp",
+                        "label": "",
+                        "element_label_colon": false,
+                        "date_format": "panopoly_time",
+                        "oa_date": "0"
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "message",
+                        "field": "type",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "nid": {
+                        "id": "nid",
+                        "table": "node",
+                        "field": "nid",
+                        "relationship": "field_oa_node_ref_target_id",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "relationship": "field_oa_node_ref_target_id",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "field_oa_message_space": {
+                        "id": "field_oa_message_space",
+                        "table": "field_data_field_oa_message_space",
+                        "field": "field_oa_message_space",
+                        "label": "",
+                        "element_type": "span",
+                        "element_class": "label",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "settings": {
+                            "link": 1
+                        }
+                    },
+                    "field_oa_message_section": {
+                        "id": "field_oa_message_section",
+                        "table": "field_data_field_oa_message_section",
+                        "field": "field_oa_message_section",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "settings": {
+                            "link": 1
+                        }
+                    },
+                    "name": {
+                        "id": "name",
+                        "table": "users",
+                        "field": "name",
+                        "relationship": "user",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "realname": {
+                        "id": "realname",
+                        "table": "realname",
+                        "field": "realname",
+                        "relationship": "user",
+                        "label": "",
+                        "element_label_colon": false
+                    },
+                    "field_user_picture": {
+                        "id": "field_user_picture",
+                        "table": "field_data_field_user_picture",
+                        "field": "field_user_picture",
+                        "relationship": "user",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "click_sort_column": "fid",
+                        "settings": {
+                            "image_style": "oa_small_thumbnail",
+                            "image_link": "content"
+                        }
+                    },
+                    "rendered_entity": {
+                        "id": "rendered_entity",
+                        "table": "views_entity_message",
+                        "field": "rendered_entity",
+                        "ui_name": "Message River Header",
+                        "label": "",
+                        "alter": {
+                            "trim_whitespace": true,
+                            "strip_tags": true,
+                            "preserve_tags": "<b> <i> <strong> <em> <a> <span> <img>"
+                        },
+                        "element_type": "span",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "link_to_entity": 1,
+                        "display": "view",
+                        "view_mode": "oa_river_header"
+                    },
+                    "rendered_entity_1": {
+                        "id": "rendered_entity_1",
+                        "table": "views_entity_message",
+                        "field": "rendered_entity",
+                        "ui_name": "Message River Accordian",
+                        "label": "",
+                        "alter": {
+                            "trim_whitespace": true,
+                            "max_length": "80",
+                            "strip_tags": true,
+                            "trim": true,
+                            "preserve_tags": "<b> <i> <strong> <em> <a> <img>"
+                        },
+                        "element_type": "span",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "link_to_entity": 1,
+                        "display": "view",
+                        "view_mode": "oa_river_accordian"
+                    },
+                    "rendered_entity_2": {
+                        "id": "rendered_entity_2",
+                        "table": "views_entity_message",
+                        "field": "rendered_entity",
+                        "ui_name": "Message River Body",
+                        "label": "",
+                        "alter": {
+                            "max_length": "3000",
+                            "more_link": true,
+                            "more_link_text": "Read more",
+                            "more_link_path": "/node/[nid]",
+                            "trim": true,
+                            "html": true
+                        },
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "element_default_classes": false,
+                        "link_to_entity": 1,
+                        "display": "view",
+                        "view_mode": "oa_river_body"
+                    },
+                    "field_oa_message_text": {
+                        "id": "field_oa_message_text",
+                        "table": "field_data_field_oa_message_text",
+                        "field": "field_oa_message_text",
+                        "label": "",
+                        "element_type": "0",
+                        "element_label_colon": false,
+                        "element_default_classes": false
+                    },
+                    "ops": {
+                        "id": "ops",
+                        "table": "flagging",
+                        "field": "ops",
+                        "relationship": "flag_content_rel",
+                        "label": "",
+                        "element_label_colon": false
+                    }
+                },
+                "sorts": {
+                    "timestamp": {
+                        "id": "timestamp",
+                        "table": "message",
+                        "field": "timestamp",
+                        "order": "DESC"
+                    },
+                    "mid": {
+                        "id": "mid",
+                        "table": "message",
+                        "field": "mid",
+                        "order": "DESC"
+                    }
+                },
+                "filters": {
+                    "field_oa_message_space_target_id": {
+                        "id": "field_oa_message_space_target_id",
+                        "table": "field_data_field_oa_message_space",
+                        "field": "field_oa_message_space_target_id",
+                        "value": "All",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "field_oa_message_space_target_id_op",
+                            "label": "Space",
+                            "operator": "field_oa_message_space_target_id_op",
+                            "identifier": "field_oa_message_space_target_id",
+                            "multiple": true,
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "field_oa_message_section_target_id": {
+                        "id": "field_oa_message_section_target_id",
+                        "table": "field_data_field_oa_message_section",
+                        "field": "field_oa_message_section_target_id",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "field_oa_message_section_target_id_op",
+                            "label": "Section",
+                            "operator": "field_oa_message_section_target_id_op",
+                            "identifier": "field_oa_message_section_target_id",
+                            "multiple": true,
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "relationship": "field_oa_node_ref_target_id",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "type_op",
+                            "label": "Type",
+                            "operator": "type_op",
+                            "identifier": "type",
+                            "multiple": true,
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            }
+                        }
+                    },
+                    "realname": {
+                        "id": "realname",
+                        "table": "realname",
+                        "field": "realname",
+                        "relationship": "user",
+                        "operator": "contains",
+                        "group": 1,
+                        "exposed": true,
+                        "expose": {
+                            "operator_id": "realname_op",
+                            "label": "Name",
+                            "operator": "realname_op",
+                            "identifier": "realname",
+                            "remember_roles": {
+                                "2": "2",
+                                "1": 0,
+                                "3": 0,
+                                "4": 0
+                            },
+                            "autocomplete_items": "10",
+                            "autocomplete_field": "realname",
+                            "autocomplete_raw_suggestion": 1,
+                            "autocomplete_raw_dropdown": 1,
+                            "autocomplete_dependent": 0
+                        }
+                    },
+                    "nid": {
+                        "id": "nid",
+                        "table": "node_access",
+                        "field": "nid",
+                        "relationship": "field_oa_node_ref_target_id"
+                    }
+                },
+                "pane_category": {
+                    "name": "Open Atrium",
+                    "weight": "0"
+                },
+                "allow": {
+                    "use_pager": "use_pager",
+                    "items_per_page": "items_per_page",
+                    "offset": 0,
+                    "link_to_view": 0,
+                    "more_link": 0,
+                    "path_override": 0,
+                    "title_override": 0,
+                    "exposed_form": "exposed_form",
+                    "exposed_form_configure": "exposed_form_configure",
+                    "fields_override": 0
+                },
+                "exposed_form_overrides": {
+                    "filters": {
+                        "field_oa_message_space_target_id": "pane_and_exposed",
+                        "field_oa_message_section_target_id": "pane_and_exposed",
+                        "type": "pane_and_exposed",
+                        "realname": "pane_and_exposed"
+                    }
+                }
+            }
+        }
+    }
+}

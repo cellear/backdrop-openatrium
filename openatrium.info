@@ -17,6 +17,9 @@ type = profile
 
 ; Core modules (always-enabled ones left out).
 dependencies[] = node
+; comment: fasttoggle_comment and oa_messages (comment messages) need it; install.sh
+; pulled it in, SimpleTest did not.
+dependencies[] = comment
 dependencies[] = admin_bar
 dependencies[] = block
 dependencies[] = ckeditor5
@@ -152,6 +155,10 @@ dependencies[] = bootstrap_library
 dependencies[] = chosen
 dependencies[] = views_load_more
 dependencies[] = entity_token
+; realname: oa_river's view; diff: oa_messages detects field changes for
+; "updated" messages (P2 task 4).
+dependencies[] = realname
+dependencies[] = diff
 
 ; Open Atrium modules (modules/oa/), added as they are ported. oa_core comes
 ; first: in Drupal 7 it and oa_sections/oa_teams/oa_buttons/oa_section_context
@@ -161,3 +168,6 @@ dependencies[] = oa_config
 dependencies[] = oa_variables
 dependencies[] = oa_update
 dependencies[] = oa_section_context
+dependencies[] = oa_messages
+dependencies[] = oa_river
+dependencies[] = oa_news

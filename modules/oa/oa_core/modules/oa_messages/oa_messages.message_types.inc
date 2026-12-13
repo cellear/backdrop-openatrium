@@ -1,17 +1,11 @@
 <?php
 /**
  * @file
- * oa_messages.features.inc
+ * Default message types of Open Atrium Messages.
+ *
+ * Backdrop port: was oa_messages.features.inc (D7 Features export). Message
+ * types stay exportable entities (Entity Plus), see message/PORTING.md.
  */
-
-/**
- * Implements hook_ctools_plugin_api().
- */
-function oa_messages_ctools_plugin_api($module = NULL, $api = NULL) {
-  if ($module == "strongarm" && $api == "strongarm") {
-    return array("version" => "1");
-  }
-}
 
 /**
  * Implements hook_default_message_type().

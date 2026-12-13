@@ -6,8 +6,8 @@
  * with some Open Atrium specific additions.
  */
 
-// make sure message_notify parent class is included to avoid drush errors
-include_once(drupal_get_path('module', 'message_notify') . '/plugins/notifier/email/MessageNotifierEmail.class.php');
+// Backdrop: the parent class (MessageNotifierEmail) autoloads through
+// message_notify_autoload_info(); this class through oa_messages_autoload_info().
 /**
  * Email notifier.
  */
@@ -24,12 +24,15 @@ class OaEmail extends MessageNotifierEmail {
     $account = user_load($message->uid);
     $mail = !empty($options['mail']) ? $options['mail'] : $account->mail;
 
+    // Backdrop: fall back to the default language when the account's or
+    // message's language isn't enabled (D7 raised a notice), as
+    // MessageNotifierEmail does.
     $languages = language_list();
-    if (!$options['language override']) {
-      $lang = !empty($account->language) && $account->language != LANGUAGE_NONE ? $languages[$account->language]: language_default();
+    if (empty($options['language override'])) {
+      $lang = !empty($account->language) && isset($languages[$account->language]) ? $languages[$account->language] : language_default();
     }
     else {
-      $lang = $languages[$message->language];
+      $lang = !empty($message->language) && isset($languages[$message->language]) ? $languages[$message->language] : language_default();
     }
 
     // The subject in an email can't be with HTML, so strip it.
@@ -39,19 +42,27 @@ class OaEmail extends MessageNotifierEmail {
     $from = isset($options['from']) ? $options['from'] : NULL;
 
     $from_account = !empty($message->user->uid) ? user_load($message->user->uid) : $account;
-    $mimemail_name = variable_get('mimemail_name', t('Atrium'));
+    $mimemail_name = config_get('mimemail.settings', 'mimemail_name');
+    if (empty($mimemail_name)) {
+      $mimemail_name = t('Atrium');
+    }
     $from = array(
       'name' => oa_core_realname($from_account) . ' (' . $mimemail_name . ')',
       'mail' => is_array($from) ? $from['mail'] : $from,
     );
 
 
-    // Pass the message entity along to hook_drupal_mail().
+    // Pass the message entity along to hook_mail().
     $output['message_entity'] = $message;
     if (!empty($message->email_attachments)) {
       $output['attachments'] = isset($output['attachments']) ? $output['attachments'] : array();
       $output['attachments'] = array_merge($message->email_attachments, $output['attachments']);
     }
-    return drupal_mail('message_notify', $message->type, $mail, $lang, $output, $from);
+    // Backdrop: backdrop_mail()'s sixth argument is the Reply-To address, not
+    // From (D7 drupal_mail() took $from there). Pass From in the params;
+    // oa_messages_mail_alter() puts it on the message.
+    $output['oa_messages_from'] = $from;
+    $result = backdrop_mail('message_notify', $message->type, $mail, $lang, $output);
+    return $result['result'];
   }
 }

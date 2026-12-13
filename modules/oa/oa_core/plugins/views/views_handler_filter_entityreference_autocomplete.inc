@@ -87,6 +87,12 @@ class views_handler_filter_entityreference_autocomplete extends views_handler_fi
       if (isset($this->validated_exposed_input)) {
         $this->value = $this->validated_exposed_input;
       }
+      // Backdrop (PHP 8): the many-to-one helper count()s the value, which
+      // fatals on a single id (OA's exposed space filter passes the current
+      // space nid). D7 on PHP 5/7 only warned.
+      if (isset($this->value) && !is_array($this->value)) {
+        $this->value = array($this->value);
+      }
     }
 
     return $accepted;

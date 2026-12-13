@@ -4,11 +4,19 @@
  * Code for the Open Atrium News feature.
  */
 
-include_once 'oa_news.features.inc';
+
 /**
- * @file
- * Code for the OpenAtrium News layout.
+ * Implements hook_ctools_plugin_api().
+ *
+ * Backdrop: was in oa_news.features.inc. The view is config
+ * (config/views.view.open_atrium_news.json); the panelizer default stays a
+ * CTools export in oa_news.panelizer.inc.
  */
+function oa_news_ctools_plugin_api($module = NULL, $api = NULL) {
+  if ($module == "panelizer" && $api == "panelizer") {
+    return array("version" => "1");
+  }
+}
 
 /**
  * Implements hook_theme()
@@ -28,7 +36,7 @@ function oa_news_theme() {
         'oa_core_preprocess_views_view_fields',
       ),
       'arguments' => array('view' => NULL, 'options' => NULL, 'row' => NULL),
-      'path' => drupal_get_path('module', 'oa_news') . '/templates',
+      'path' => backdrop_get_path('module', 'oa_news') . '/templates',
     );
   }
   return $theme;

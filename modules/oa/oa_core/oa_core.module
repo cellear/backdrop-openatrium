@@ -89,6 +89,7 @@ function oa_core_autoload_info() {
     'OaGroupsSelectionHandler' => 'plugins/entityreference/selection/OaGroupsSelectionHandler.class.php',
     'views_handler_filter_entityreference_autocomplete' => 'plugins/views/views_handler_filter_entityreference_autocomplete.inc',
     'oa_views_plugin_exposed_form' => 'plugins/views/oa_views_plugin_exposed_form.inc',
+    'oa_core_views_handler_filter_node_access' => 'plugins/views/oa_core_views_handler_filter_node_access.inc',
     'oa_core_og_group_ref_views_handler_filter_in_operator' => 'plugins/views/oa_core_og_group_ref_views_handler_filter_in_operator.inc',
     'oa_core_oa_section_ref_views_handler_filter_in_operator' => 'plugins/views/oa_core_oa_section_ref_views_handler_filter_in_operator.inc',
     'oa_core_og_group_ref_views_handler_filter_entityreference_autocomplete' => 'plugins/views/oa_core_og_group_ref_views_handler_filter_entityreference_autocomplete.inc',
@@ -462,6 +463,10 @@ function oa_core_configure_form($form, &$form_state) {
     }
   }
 
+  // Backdrop: system_settings_form() saves only to config. Settings default
+  // to oa_core.settings; hook_oa_settings_form() elements may name their own
+  // config file with '#config' (oa_messages does).
+  $form['#config'] = 'oa_core.settings';
   return system_settings_form($form);
 }
 
@@ -509,6 +514,12 @@ function oa_core_app_configure_form($form, &$form_state) {
     }
   }
 
+  // Backdrop: system_settings_form() saves only to config. Settings default
+  // to oa_core.settings; hook_oa_settings_form() elements may name their own
+  // config file with '#config' (oa_messages does).
+  if ($form && !isset($form['#config'])) {
+    $form['#config'] = 'oa_core.settings';
+  }
   return $form ? system_settings_form($form) : array(
     '#markup' => t('Unable to generate form'),
   );
@@ -842,7 +853,9 @@ function oa_core_preprocess_views_view_fields(&$vars) {
       case 'field_user_picture':
       case 'picture':
         // Check for a missing user image in the view.
-        if (!strip_tags($field->content, '<img>')) {
+        // Backdrop (PHP 8.1+): content is NULL when the field is missing
+        // (field_user_picture comes with oa_users, P2 task 5).
+        if (!strip_tags((string) $field->content, '<img>')) {
           // Add the user placeholder image.
           $vars[$id] = oa_core_get_user_picture_for_views_fields($field);
           // Also provide image to default views templates

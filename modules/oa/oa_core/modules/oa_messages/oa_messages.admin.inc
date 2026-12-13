@@ -9,7 +9,7 @@
  * Implements hook_oa_user_settings_form_alter().
  */
 function oa_messages_oa_user_settings_form_alter(&$form, &$form_state, $user) {
-  drupal_set_title(t('Notification Settings'));
+  backdrop_set_title(t('Notification Settings'));
   $defaults = isset($user->data['oa_messages']) ? $user->data['oa_messages'] : array();
 
   $form['submit_top'] = array(
@@ -56,8 +56,8 @@ function oa_messages_oa_user_settings_form_alter(&$form, &$form_state, $user) {
     '#suffix' => '</div>',
   );
 
-  $form['#attached']['js'][] = drupal_get_path('module', 'oa_messages') . '/js/oa-messages-settings.js';
-  $form['#attached']['css'][] = drupal_get_path('module', 'oa_messages') . '/css/oa-messages-settings.css';
+  $form['#attached']['js'][] = backdrop_get_path('module', 'oa_messages') . '/js/oa-messages-settings.js';
+  $form['#attached']['css'][] = backdrop_get_path('module', 'oa_messages') . '/css/oa-messages-settings.css';
 }
 
 /**
@@ -324,21 +324,24 @@ function oa_messages_oa_settings_form(&$form_state) {
     '#type' => 'checkbox',
     '#title' => 'Enable notifications',
     '#description' => 'If off, no notifications will be sent.  If on, notifications are controlled by individual user settings.',
-    '#default_value' => variable_get('oa_messages_notifications', TRUE),
+    '#default_value' => config_get('oa_messages.settings', 'oa_messages_notifications'),
+    '#config' => 'oa_messages.settings',
   );
 
   $form['oa_messages_publish_notifications'] = array(
     '#type' => 'checkbox',
     '#title' => 'Enable notifications for Publishing content',
     '#description' => 'If off, no notifications will be sent for Publish status change of content with no other changes (affects the system only if Enable Notifications is checked).',
-    '#default_value' => variable_get('oa_messages_publish_notifications', FALSE),
+    '#default_value' => config_get('oa_messages.settings', 'oa_messages_publish_notifications'),
+    '#config' => 'oa_messages.settings',
   );
 
   $form['oa_messages_unpublish_notifications'] = array(
     '#type' => 'checkbox',
     '#title' => 'Enable notifications for Un-publishing content',
     '#description' => 'If off, no notifications will be sent for Un-publish status change of content with no other changes (affects the system only if Enable Notifications is checked).',
-    '#default_value' => variable_get('oa_messages_unpublish_notifications', FALSE),
+    '#default_value' => config_get('oa_messages.settings', 'oa_messages_unpublish_notifications'),
+    '#config' => 'oa_messages.settings',
   );
 
   $forms[] = array(

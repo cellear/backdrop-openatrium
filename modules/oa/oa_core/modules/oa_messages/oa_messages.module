@@ -5,10 +5,35 @@
  */
 
 include_once 'oa_messages.admin.inc';
-include_once 'oa_messages.features.inc';
+include_once 'oa_messages.message_types.inc';
 
-define('EMAIL_TYPE_PLAIN', 0);
-define('EMAIL_TYPE_HTML', 1);
+if (!defined('EMAIL_TYPE_PLAIN')) {
+  define('EMAIL_TYPE_PLAIN', 0);
+}
+if (!defined('EMAIL_TYPE_HTML')) {
+  define('EMAIL_TYPE_HTML', 1);
+}
+
+/**
+ * Implements hook_autoload_info().
+ */
+function oa_messages_autoload_info() {
+  return array(
+    'OaEmail' => 'plugins/message_notify/notifier/oa_email/OaEmail.class.php',
+  );
+}
+
+/**
+ * Implements hook_config_info().
+ */
+function oa_messages_config_info() {
+  return array(
+    'oa_messages.settings' => array(
+      'label' => t('Open Atrium Messages settings'),
+      'group' => t('Configuration'),
+    ),
+  );
+}
 
 /**
  * Helper function to create a specific message type
@@ -73,7 +98,7 @@ function oa_messages_create($message_type, $entity = NULL, $entity_type = 'node'
     'text' => $text,
     'arguments' => $args,
   );
-  drupal_alter('oa_messages_type', $message_type, $context);
+  backdrop_alter('oa_messages_type', $message_type, $context);
 
   if (empty($message_type)) {
     return;
@@ -112,7 +137,7 @@ function oa_messages_create($message_type, $entity = NULL, $entity_type = 'node'
     'message' => $message,
   );
 
-  drupal_alter('oa_messages_create', $wrapper, $context);
+  backdrop_alter('oa_messages_create', $wrapper, $context);
 
   if (!empty($entity_wrapper)) {
     // Since this can be called on node_update / insert, we clear the entity
@@ -122,12 +147,12 @@ function oa_messages_create($message_type, $entity = NULL, $entity_type = 'node'
 
   $wrapper->save();
 
-  if ($send && variable_get('oa_messages_notifications', TRUE) && module_exists('message_subscribe') && isset($entity) && ($entity_type == 'node')) {
+  if ($send && config_get('oa_messages.settings', 'oa_messages_notifications') && module_exists('message_subscribe') && isset($entity) && ($entity_type == 'node')) {
     $notify_options = oa_messages_build_notify_options();
     $subscribe_options = oa_messages_build_subscribe_options($entity, $message);
     if (!empty($subscribe_options['uids'])) {
       message_subscribe_send_message('node', $entity, $message, $notify_options, $subscribe_options);
-      drupal_set_message(t('Notifications sent to ') .
+      backdrop_set_message(t('Notifications sent to ') .
         format_plural(count($subscribe_options['uids']), '1 user', '@count users'));
     }
   }
@@ -146,7 +171,7 @@ function oa_messages_create($message_type, $entity = NULL, $entity_type = 'node'
  *  FALSE if message creation is enabled.
  */
 function oa_messages_skip($value = NULL) {
-  $skip = &drupal_static(__FUNCTION__, FALSE);
+  $skip = &backdrop_static(__FUNCTION__, FALSE);
   if (isset($value)) {
     $skip = $value;
   }
@@ -159,7 +184,7 @@ function oa_messages_skip($value = NULL) {
  */
 function oa_messages_build_notify_options() {
   $options = array();
-  $options['oa_email']['from'] = variable_get('site_mail', ini_get('sendmail_from'));
+  $options['oa_email']['from'] = config_get('system.core', 'site_mail') ?: ini_get('sendmail_from');
   return $options;
 }
 
@@ -233,7 +258,7 @@ function oa_message_notifiers() {
     'id'    => 'oa_email',
     'default' => TRUE,
   ));
-  drupal_alter('oa_message_notifiers', $notifiers);
+  backdrop_alter('oa_message_notifiers', $notifiers);
   return $notifiers;
 }
 
@@ -263,10 +288,10 @@ function oa_messages_entity_insert($entity, $type) {
  * Store messages that need to be sent later in page load.
  */
 function &oa_messages_delayed_messages($message = NULL) {
-  $messages = &drupal_static(__FUNCTION__, array());
-  $shutdown_registered = &drupal_static(__FUNCTION__ . '_registered', false);
+  $messages = &backdrop_static(__FUNCTION__, array());
+  $shutdown_registered = &backdrop_static(__FUNCTION__ . '_registered', false);
   if (!$shutdown_registered) {
-    drupal_register_shutdown_function('oa_messages_shutdown_send_messages');
+    backdrop_register_shutdown_function('oa_messages_shutdown_send_messages');
     $shutdown_registered = TRUE;
   }
   if ($message) {
@@ -287,7 +312,7 @@ function &oa_messages_delayed_messages($message = NULL) {
  * Send any messages that have not gotten sent.
  */
 function oa_messages_shutdown_send_messages() {
-  $messages = &drupal_static('oa_messages_delayed_messages', array());
+  $messages = &backdrop_static('oa_messages_delayed_messages', array());
   if ($messages) {
     foreach ($messages as $message) {
       oa_messages_create($message['message_type'], $message['entity'], $message['entity_type'], $message['text'], $message['args'], $message['uid'], $message['send']);
@@ -327,11 +352,11 @@ function oa_messages_entity_update($entity, $type) {
    $node_unpublished = ($entity->status == 0 && $entity->original->status == 1);
   }
 
-  if ($node_published && variable_get('oa_messages_publish_notifications', FALSE)) {
+  if ($node_published && config_get('oa_messages.settings', 'oa_messages_publish_notifications')) {
    $update = TRUE;
   }
 
-  if ($node_unpublished && variable_get('oa_messages_unpublish_notifications', FALSE)) {
+  if ($node_unpublished && config_get('oa_messages.settings', 'oa_messages_unpublish_notifications')) {
    $update = TRUE;
   }
 
@@ -488,7 +513,7 @@ function oa_messages_oa_messages_create_alter(&$wrapper, $context) {
  * Implements hook_theme()
  */
 function oa_messages_theme() {
-  $path = drupal_get_path('module', 'oa_messages') . '/templates';
+  $path = backdrop_get_path('module', 'oa_messages') . '/templates';
   return array(
     'oa_team_update' => array(
       'variables' => array('old_users' => array(), 'new_users' => array()),
@@ -504,7 +529,10 @@ function oa_messages_theme() {
  * Implements hook_theme_registry_alter().
  */
 function oa_messages_theme_registry_alter(&$theme_reg) {
-  $theme_reg['htmlmail']['path'] = drupal_get_path('module', 'oa_messages') . '/templates';
+  if (!isset($theme_reg['htmlmail'])) {
+    return;
+  }
+  $theme_reg['htmlmail']['path'] = backdrop_get_path('module', 'oa_messages') . '/templates';
   $theme_reg['htmlmail']['theme path'] = $theme_reg['htmlmail']['path'];
 }
 
@@ -582,25 +610,8 @@ function oa_messages_preprocess_htmlmail(&$vars) {
   // Get the message entity, and user the message is related to.
   $vars['message'] = !empty($vars['params']['message_entity']) ? $vars['params']['message_entity'] : array();
   $vars['to_user'] = !empty($vars['message']) ? $vars['message']->user : FALSE;
-  $vars['to_user_details'] = !empty($vars['to_user']) ? oa_users_build_user_details($vars['to_user']) : array();
-}
-
-/**
- * Implements hook_field_default_field_instances_alter().
- */
-function oa_messages_field_default_field_instances_alter(&$data) {
-  if (!module_exists('message_digest')) {
-    $messages = entity_get_info('message');
-    foreach ($messages['bundles'] as $bundle_name => $bundle) {
-      $instances = field_info_instances('message', $bundle_name);
-      foreach ($instances as $instance_name => $instance) {
-        if (isset($data['message-' . $bundle_name . '-' . $instance_name])) {
-          unset($data['message-' . $bundle_name . '-' . $instance_name]['display']['message_notify_daily_digest']);
-          unset($data['message-' . $bundle_name . '-' . $instance_name]['display']['message_notify_weekly_digest']);
-        }
-      }
-    }
-  }
+  // oa_users is ported separately (P2 task 5).
+  $vars['to_user_details'] = !empty($vars['to_user']) && function_exists('oa_users_build_user_details') ? oa_users_build_user_details($vars['to_user']) : array();
 }
 
 /**
@@ -611,19 +622,40 @@ function oa_messages_mail_alter(&$message) {
     return;
   }
 
-  $message_entity = $message['params']['message_entity'];
-  $user = oa_users_build_user_details($message_entity->user);
-  $message['username'] = $user['realname'];
-  $message['picture'] = $user['picture'];
+  // Backdrop: the OaEmail notifier passes its From address in the params
+  // (backdrop_mail() has no $from argument).
+  if (!empty($message['params']['oa_messages_from'])) {
+    $from = $message['params']['oa_messages_from'];
+    if (empty($from['mail'])) {
+      $from['mail'] = $message['from'];
+    }
+    $message['from'] = '"' . addcslashes($from['name'], '"\\') . '" <' . $from['mail'] . '>';
+    $message['headers']['From'] = $message['from'];
+  }
 
-  $node = isset($message_entity->field_oa_node_ref) ?
+  if (empty($message['params']['message_entity'])) {
+    return;
+  }
+  $message_entity = $message['params']['message_entity'];
+  // oa_users (P2 task 5) builds the sender's name and picture.
+  if (function_exists('oa_users_build_user_details')) {
+    $user = oa_users_build_user_details($message_entity->user);
+    $message['username'] = $user['realname'];
+    $message['picture'] = $user['picture'];
+  }
+  else {
+    $message['username'] = oa_core_realname($message_entity->user);
+    $message['picture'] = '';
+  }
+
+  $node = !empty($message_entity->field_oa_node_ref[LANGUAGE_NONE][0]['target_id']) ?
     node_load($message_entity->field_oa_node_ref[LANGUAGE_NONE][0]['target_id']) : NULL;
 
   if (!$node) {
     return;
   }
 
-  $comment = isset($message_entity->field_oa_comment_ref) ?
+  $comment = !empty($message_entity->field_oa_comment_ref[LANGUAGE_NONE][0]['target_id']) ?
     comment_load($message_entity->field_oa_comment_ref[LANGUAGE_NONE][0]['target_id']) : NULL;
 
   // Set the heading and footer for the later mail template theme.
@@ -632,7 +664,7 @@ function oa_messages_mail_alter(&$message) {
     $body = $message['body'][0];
     if (preg_match('/<h3>(.+?)<\/h3>/', $body, $matches, PREG_OFFSET_CAPTURE)) {
       $message['title'] = $matches[1][0];
-      $message['body'][0] = drupal_substr($body, 0, $matches[0][1]) . drupal_substr($body, $matches[0][1] + strlen($matches[0][0]));
+      $message['body'][0] = backdrop_substr($body, 0, $matches[0][1]) . backdrop_substr($body, $matches[0][1] + strlen($matches[0][0]));
 
       // Append any related content fields
       $entity = !empty($comment) ? $comment : $node;
@@ -640,7 +672,7 @@ function oa_messages_mail_alter(&$message) {
       if (!empty($entity->field_oa_related)) {
         $paragraphs = field_view_field($entity_type, $entity, 'field_oa_related');
         $paragraphs['#label_display'] = 'hidden';
-        $message['body'][] = drupal_render($paragraphs);
+        $message['body'][] = backdrop_render($paragraphs);
       }
     }
   }
@@ -671,8 +703,8 @@ function oa_messages_preprocess_mimemail_message(&$variables) {
   $variables['body'] = trim(theme(array('oa_messages_body__' . $variables['key']), $variables));
 
   // Add in our custom css.
-  $stylesheet = drupal_get_path('module', 'oa_messages') . '/css/oa-messages-mail.css';
-  $css = drupal_load_stylesheet($stylesheet, TRUE);
+  $stylesheet = backdrop_get_path('module', 'oa_messages') . '/css/oa-messages-mail.css';
+  $css = backdrop_load_stylesheet($stylesheet, TRUE);
 
   // End the file with a new line.
   $css .= "\n";
@@ -682,7 +714,7 @@ function oa_messages_preprocess_mimemail_message(&$variables) {
   $css = wordwrap($css, 700);
 
   // Set styles for the message.
-  $variables['css'] .= $css;
+  $variables['css'] = (isset($variables['css']) ? $variables['css'] : '') . $css;
 }
 
 /**

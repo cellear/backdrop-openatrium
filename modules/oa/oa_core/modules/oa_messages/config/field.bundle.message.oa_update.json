@@ -1,0 +1,121 @@
+{
+    "_config_name": "field.bundle.message.oa_update",
+    "bundle": "oa_update",
+    "entity_type": "message",
+    "view_modes": [],
+    "extra_fields": {
+        "form": [],
+        "display": {
+            "message__message_text__0": {
+                "message_notify_email_subject": {
+                    "visible": true,
+                    "weight": 0
+                },
+                "message_notify_email_body": {
+                    "visible": false,
+                    "weight": 0
+                },
+                "oa_river_header": {
+                    "weight": "0",
+                    "visible": false
+                },
+                "oa_river_accordian": {
+                    "weight": "0",
+                    "visible": false
+                },
+                "oa_river_body": {
+                    "weight": "0",
+                    "visible": false
+                }
+            },
+            "message__message_text__1": {
+                "message_notify_email_subject": {
+                    "visible": false,
+                    "weight": 0
+                },
+                "message_notify_email_body": {
+                    "visible": true,
+                    "weight": 0
+                },
+                "oa_river_header": {
+                    "weight": "1",
+                    "visible": false
+                },
+                "oa_river_accordian": {
+                    "weight": "1",
+                    "visible": false
+                },
+                "oa_river_body": {
+                    "weight": "1",
+                    "visible": false
+                }
+            },
+            "message__message_text__2": {
+                "message_notify_email_subject": {
+                    "weight": "2",
+                    "visible": false
+                },
+                "message_notify_email_body": {
+                    "weight": "1",
+                    "visible": false
+                },
+                "oa_river_header": {
+                    "weight": "2",
+                    "visible": true
+                },
+                "oa_river_accordian": {
+                    "weight": "2",
+                    "visible": false
+                },
+                "oa_river_body": {
+                    "weight": "2",
+                    "visible": false
+                }
+            },
+            "message__message_text__3": {
+                "message_notify_email_subject": {
+                    "weight": "3",
+                    "visible": false
+                },
+                "message_notify_email_body": {
+                    "weight": "2",
+                    "visible": false
+                },
+                "oa_river_header": {
+                    "weight": "3",
+                    "visible": false
+                },
+                "oa_river_accordian": {
+                    "weight": "3",
+                    "visible": true
+                },
+                "oa_river_body": {
+                    "weight": "3",
+                    "visible": false
+                }
+            },
+            "message__message_text__4": {
+                "message_notify_email_subject": {
+                    "weight": "4",
+                    "visible": false
+                },
+                "message_notify_email_body": {
+                    "weight": "4",
+                    "visible": false
+                },
+                "oa_river_header": {
+                    "weight": "4",
+                    "visible": false
+                },
+                "oa_river_accordian": {
+                    "weight": "4",
+                    "visible": false
+                },
+                "oa_river_body": {
+                    "weight": "4",
+                    "visible": true
+                }
+            }
+        }
+    }
+}
