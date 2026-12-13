@@ -148,15 +148,11 @@ function _oa_sections_is_parent($item, $mlid) {
  * Implements hook_query_TAG_alter().
  */
 function oa_sections_query_entityreference_alter($query) {
-  // Backdrop: alterMetaData is protected on Backdrop's SelectQuery; use
-  // getMetaData() (Drupal 7 code read the property directly).
+  // Backdrop's SelectQuery::$alterMetaData is protected (D7: public).
   $handler = $query->getMetaData('entityreference_selection_handler');
-  $efq = $query->getMetaData('entity_field_query');
-  if (!$handler || !$efq) {
-    return;
-  }
-  $field = $handler->field;
-  $current_query_conditions = $efq->entityConditions;
+  $entity_field_query = $query->getMetaData('entity_field_query');
+  $field = $handler ? $handler->field : NULL;
+  $current_query_conditions = $entity_field_query ? $entity_field_query->entityConditions : array();
   if ($field && $field['field_name'] == 'oa_section_ref' && empty($current_query_conditions['entity_id'])) {
     $entity = $handler->entity;
 

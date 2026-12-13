@@ -1,0 +1,5 @@
+[oa_wikiWeb]
+name = Documents (wiki pages)
+description = Creating document pages in a space, revisions on edit, the Document Section type and oa_wiki_node_uri().
+group = OA - Wiki
+file = tests/oa_wikiWeb.test

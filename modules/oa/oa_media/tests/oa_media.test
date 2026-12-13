@@ -260,18 +260,16 @@ class OaMediaWebTestCase extends oa_coreBaseWebTest {
     $orphan = $this->createFile('text', 'orphan');
 
     // Before any node type has field_oa_media the library still works and
-    // isn't filtered (no relationship to join spaces through). Apps in the
-    // profile (oa_events) attach it to their types: remove those instances
-    // for this check, keeping the field.
-    foreach (field_info_instances('node') as $bundle => $instances) {
-      if (isset($instances['field_oa_media'])) {
-        field_delete_instance($instances['field_oa_media'], FALSE);
-      }
+    // isn't filtered (no relationship to join spaces through). Apps such as
+    // oa_wiki put field_oa_media on their types, and then only space files
+    // are listed from the start.
+    $field = field_info_field('field_oa_media');
+    if (empty($field['bundles'])) {
+      $this->assertEqual($this->mediaLibrary(), array('orphan.txt'), 'Without field_oa_media instances the library lists every file.');
     }
-    field_info_cache_clear();
-    views_invalidate_cache();
-    backdrop_static_reset();
-    $this->assertEqual($this->mediaLibrary(), array('orphan.txt'), 'Without field_oa_media instances the library lists every file.');
+    else {
+      $this->assertEqual($this->mediaLibrary(), array(), 'With field_oa_media on an app\'s type the library lists no orphan files.');
+    }
 
     $this->addMediaFieldToSections();
     $mine = $this->createFile('text', 'mine');
