@@ -339,6 +339,34 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   somewhere else (node type settings) still gets saved to oa_core.settings by
   `system_settings_form_submit()`. Save it in the module's submit handler and
   `unset($form_state['values'][...])` there: child submit handlers run first.
+- 2026-12-13 (oa_notifications): Backdrop's `SelectQuery::$alterMetaData` is
+  protected (public in D7). `hook_query_TAG_alter()` code reading
+  `$query->alterMetaData[...]` fatals; use `$query->getMetaData('...')`
+  (oa_sections' entityreference alter broke every node form with a section
+  select).
+- 2026-12-13 (oa_notifications): Backdrop's `node_form_submit_build_node()`
+  still runs form-level `#submit` handlers (D7 behaviour), so D7 modules that
+  add `$form['#submit'][]` on node forms keep working even though the Save
+  button has its own `#submit`.
+- 2026-12-13 (oa_notifications): In a SimpleTest, `backdropGetToken()` uses
+  the test runner's private key, which may not match the child site's;
+  follow a link the page rendered instead of building a token URL.
+- 2026-12-13 (oa_notifications): the profile's realname pattern is
+  `[user:field_user_display_name]`, so users without a display name have an
+  empty `{realname}` row; anything matching on real names (recipient
+  autocomplete) skips them, as in D7 OA.
+- 2026-12-13 (oa_wiki): node types shipped as `config/node.type.*.json` fire
+  neither `hook_node_type_insert()` nor `hook_node_info()`, so D7 code that
+  reacts to new types that way (oa_adminrole's member "own" OG permissions)
+  skipped them, and members got no save_draft "Publish" button. oa_adminrole
+  now also reads the module's config/ in `hook_modules_installed()`.
+- 2026-12-13 (oa_wiki): Backdrop's `entity_uri()` calls the entity class's
+  `uri()`; a per-bundle `'uri callback'` from `hook_entity_info_alter()` is
+  ignored (only entity tokens look at it).
+- 2026-12-13 (oa_wiki): Converting Features field instance exports: run
+  `field_create_instance()` with the D7 arrays on a bootstrapped Backdrop
+  site that has the node type, then dump `config('field.instance.node.<type>.<field>')`
+  with `_config_name` added. Defaults come out normalized.
 - 2026-12-13 (oa_media): A Features override of another module's view becomes
   an in-place edit of that module's `views.view.*` config in `hook_install()`
   (`config()->set('display.default.display_options.filters.X', ...)`).

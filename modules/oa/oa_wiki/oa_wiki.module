@@ -1,0 +1,238 @@
+<?php
+/**
+ * @file
+ * Code for the OpenAtrium Wiki feature.
+ *
+ * Backdrop: the oa_wiki_page node type, its fields, field group and settings
+ * are config (config/) plus hook_install(); the Drupal 7 Features exports are
+ * kept in legacy/. See PORTING.md.
+ */
+
+/**
+ * Implements hook_config_info().
+ */
+function oa_wiki_config_info() {
+  $prefixes['oa_wiki.settings'] = array(
+    'label' => t('Open Atrium Documents settings'),
+    'group' => t('Open Atrium'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Implements hook_ctools_plugin_api().
+ */
+function oa_wiki_ctools_plugin_api($module = NULL, $api = NULL) {
+  if ($module == "page_manager" && $api == "pages_default") {
+    return array("version" => "1");
+  }
+  if ($module == "panelizer" && $api == "panelizer") {
+    return array("version" => "1");
+  }
+}
+
+/**
+ * Implements hook_og_variables_info().
+ *
+ * Backdrop port of D7 hook_variable_info() (legacy/oa_wiki.variable.inc).
+ * oa_variables already lets groups override oa_wiki_vocab.
+ */
+function oa_wiki_og_variables_info() {
+  $variable = array();
+  $options = array(0 => t('-None-')) + oa_wiki_get_vocab_options();
+  $variable['oa_wiki_vocab'] = array(
+    'type' => 'select',
+    'title' => t('Document Vocabulary'),
+    'options' => $options,
+    'default' => 0,
+    'description' => t("The vocabulary used for Document sections.  Leave empty for menu-based documents."),
+    'config' => 'oa_wiki.settings',
+    'key' => 'oa_wiki_vocab',
+    'group' => 'oa_taxonomy',
+  );
+  return $variable;
+}
+
+/**
+ * Helper function to determine which vocabularies are allowed on this content type
+ *
+ * Backdrop: vocabularies have no numeric ID, so the keys (and og_vocab's
+ * "vids") are vocabulary machine names.
+ */
+function oa_wiki_get_vocab_options($type = 'oa_wiki_page') {
+  $vids = array();
+  $vocab_names = array();
+
+  // first grab any taxonomy reference fields on the content type
+  $field_info = field_info_fields();
+  $fields = field_info_instances('node', $type);
+  foreach ($fields as $key => $field) {
+    $info = $field_info[$key];
+    if ($info['module'] == 'taxonomy') {
+      foreach ($info['settings']['allowed_values'] as $index => $item) {
+        $vocab_names[] = $item['vocabulary'];
+      }
+    }
+  }
+
+  // if using og_vocab, grab the valid vocab ids.
+  if (module_exists('og_vocab') && defined('OG_VOCAB_FIELD')) {
+    $vids = og_vocab_get_accessible_vocabs('node', $type, OG_VOCAB_FIELD);
+    $vids = !empty($vids) ? $vids : array();
+  }
+
+  $result = array();
+  foreach (taxonomy_get_vocabularies() as $vocab) {
+    if (in_array($vocab->machine_name, $vids) || in_array($vocab->machine_name, $vocab_names)) {
+      $result[$vocab->machine_name] = $vocab->name;
+    }
+  }
+  return $result;
+}
+
+/**
+ * Implements hook_node_prepare().
+ */
+function oa_wiki_node_prepare(Node $node) {
+  if (empty($node->nid) && $node->type == 'oa_wiki_page' && module_exists('og_menu_single') && (function_exists('oa_core_get_section_context') && ($section = oa_core_get_section_context())) && ($plid = og_menu_single_get_link_mlid('node', $section))) {
+    // No good way to set default for parent.
+    // @see menu_form_node_form_alter().
+    // Drupal 7 overrode the menu_parent_oa_wiki_page variable in $conf;
+    // Backdrop reads the node type's menu_parent setting, so change the
+    // statically cached node type for this request.
+    if ($node_type = node_type_get_type('oa_wiki_page')) {
+      $node_type->settings['menu_parent'] = OG_MENU_SINGLE_MENU_NAME . ':' . $plid;
+    }
+  }
+}
+
+/**
+ * Implements hook_modules_enabled().
+ *
+ * Drupal 7 used hook_modules_installed() and hook_strongarm_alter() to add
+ * 'moderation' to node_options_oa_wiki_page when workbench_moderation is
+ * enabled. Backdrop has no workbench_moderation port; if one appears, turn
+ * on its setting for oa_wiki_page here.
+ */
+function oa_wiki_modules_enabled($modules) {
+}
+
+/**
+ * Implements hook_module_implements_alter().
+ */
+function oa_wiki_module_implements_alter(&$implementations, $hook) {
+  if (($hook == 'form_alter') && (isset($implementations['oa_wiki']))) {
+    $group = $implementations['oa_wiki'];
+    unset($implementations['oa_wiki']);
+    $implementations['oa_wiki'] = $group;
+  }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for oa_wiki_page_node_form.
+ */
+function oa_wiki_form_oa_wiki_page_node_form_alter(&$form, &$form_state) {
+  _oa_core_hide_comment_settings($form);
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ */
+function oa_wiki_form_alter(&$form, &$form_state, $form_id) {
+  if ($form_id == 'oa_wiki_page_node_form' && module_exists('oa_files')) {
+    $submit_handlers = array(
+      'node_form_submit',
+      'save_draft_submit',
+    );
+    foreach (element_children($form['actions']) as $key) {
+      if (!empty($form['actions'][$key]['#submit']) && array_intersect($submit_handlers, $form['actions'][$key]['#submit'])) {
+        $form['actions'][$key]['#submit'][] = 'oa_wiki_redirect_to_view_submit';
+      }
+    }
+  }
+}
+
+/**
+ * Submission handlers that changes the submit destination to be the view page.
+ *
+ * With the redirect logic, submitting the form could result in user downloading
+ * the file they just uploaded, so this forces them onto the view page instead.
+ * Normal destination redirect logic applies still.
+ */
+function oa_wiki_redirect_to_view_submit($form, &$form_state) {
+  global $user;
+
+  if (!empty($form_state['nid']) && !empty($form_state['redirect'])) {
+    if ('node/' . $form_state['nid'] == $form_state['redirect']) {
+      $form_state['redirect'] .= '/view';
+    }
+
+    // don't create a session for anonymous users unless session already started
+    // needed to allow Varnish to cache anonymous pages
+    if (($user->uid != 0) || backdrop_session_started()) {
+      // Track the original redirect just in case we loose it on multiple calls to oa_wiki_init().
+      $_SESSION['oa_wiki']['redirects'][$form_state['nid']] = $form_state['redirect'];
+    }
+  }
+}
+
+/**
+ * Implements hook_init().
+ */
+function oa_wiki_init() {
+  if (module_exists('oa_files') && arg(0) == 'node' && is_numeric(arg(1)) && !arg(2) && ($node = menu_get_object()) && $node->type == 'oa_wiki_page') {
+    if (!empty($_SESSION['oa_wiki']['redirects'][arg(1)])) {
+      unset($_SESSION['oa_wiki']['redirects'][arg(1)]);
+    }
+    elseif ($node->status == 1) {
+      if (($path = oa_wiki_node_uri($node)) && $path['path'] != $_GET['q']) {
+        node_tag_new($node);
+        backdrop_goto($path['path']);
+      }
+    }
+  }
+}
+
+/**
+ * Implements hook_entity_info_alter().
+ *
+ * Backdrop's entity_uri() calls Node::uri() and ignores 'uri callback', so
+ * this only documents the intent (and feeds the [node:url] token fallback);
+ * the redirect in oa_wiki_init() does the work. See PORTING.md.
+ */
+function oa_wiki_entity_info_alter(&$info) {
+  if (!empty($info['node']['bundles']['oa_wiki_page']) && module_exists('oa_files')) {
+    $info['node']['bundles']['oa_wiki_page']['uri callback'] = 'oa_wiki_node_uri';
+  }
+}
+
+/**
+ * Change the URI to the file path for wikis.
+ *
+ * This only effects places that actually use entity_uri, whic is few but will
+ * save a boostrap (no redirect needed) for those places that do.
+ */
+function oa_wiki_node_uri($node) {
+  if (!($items = field_get_items('node', $node, 'field_oa_wiki_page_no_redirect')) || empty($items[0]['value'])) {
+    if (($items = field_get_items('node', $node, 'field_oa_media')) && count($items) == 1 && !empty($items[0]['uri']) && ($url = file_create_url($items[0]['uri']))) {
+      return array('path' => $url);
+    }
+  }
+  return $node->uri();
+}
+
+/**
+ * Implements hook_field_access().
+ */
+function oa_wiki_field_access($op, $field, $entity_type, $entity, $account) {
+  if ($field['field_name'] == 'field_oa_wiki_page_no_redirect' && !module_exists('oa_files')) {
+    return FALSE;
+  }
+}
+
+/**
+ * Implements hook_oa_related_allowed_default().
+ */
+function oa_wiki_oa_related_allowed_default() {
+  return array('oa_wiki_page');
+}

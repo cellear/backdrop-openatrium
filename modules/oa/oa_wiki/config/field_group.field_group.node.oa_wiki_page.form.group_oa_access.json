@@ -1,0 +1,26 @@
+{
+    "_config_name": "field_group.field_group.node.oa_wiki_page.form.group_oa_access",
+    "identifier": "group_oa_access|node|oa_wiki_page|form",
+    "group_name": "group_oa_access",
+    "entity_type": "node",
+    "bundle": "oa_wiki_page",
+    "mode": "form",
+    "parent_name": "",
+    "label": "Access",
+    "weight": "7",
+    "children": [
+        "oa_section_ref",
+        "og_group_ref",
+        "oa_other_spaces_ref"
+    ],
+    "format_type": "fieldset",
+    "format_settings": {
+        "label": "Access",
+        "formatter": "collapsed",
+        "instance_settings": {
+            "required_fields": 1,
+            "classes": "",
+            "description": ""
+        }
+    }
+}
