@@ -5,7 +5,13 @@
  * Tests the public interface of the oa_core_section_is_public function
  */
 
+require_once __DIR__ . '/oa_coreBase.test';
+
 class oa_corePermissionWeb extends oa_coreBaseWebTest {
+  // Also set in the base class; repeated so scripts/test-site.sh runs this
+  // class on the openatrium test site.
+  protected $profile = 'openatrium';
+
   static function getInfo() {
     return array(
       'name' => 'Test permissioning',
@@ -13,11 +19,23 @@ class oa_corePermissionWeb extends oa_coreBaseWebTest {
       'group' => 'OA',
     );
   }
+  protected function setUp() {
+    parent::setUp();
+    // Backdrop port: Drupal 7 ran this with the oa_discussion app enabled.
+    // Until it is ported (P3), create its content type as space content so
+    // OG defines the 'create oa_discussion_post content' permission.
+    if (!node_type_get_type('oa_discussion_post')) {
+      $this->backdropCreateContentType(array('type' => 'oa_discussion_post', 'name' => 'Discussion Post'));
+      og_create_field(OG_AUDIENCE_FIELD, 'node', 'oa_discussion_post');
+      backdrop_static_reset();
+    }
+  }
+
   function test_oa_sectionsAccess() {
     extract($this->createOaSpaceAndUsers());
     $space_admin_2 = $this->createUserInOaSpace($space);
     $regular_user = $this->createUserInOaSpace($space);
-    $not_a_member = $this->drupalCreateUser();
+    $not_a_member = $this->backdropCreateUser();
     // Create as admin.
     $og_roles = og_roles('node', $space->type, $space->nid, FALSE, FALSE);
     $rid = array_search(OG_ADMINISTRATOR_ROLE, $og_roles);
@@ -32,11 +50,11 @@ class oa_corePermissionWeb extends oa_coreBaseWebTest {
     $this->assertTrue(og_user_access('node', $space->nid, 'create oa_discussion_post content', $space_admin_2), t('Space admin can create discussion post'));
     $this->assertTrue(oa_user_access('node', $space->nid, 'create oa_discussion_post content', $space_admin_2), t('Space admin can create discussion post (oa)'));
     $this->oaSetOGPermission('create oa_discussion_post content', 0);
-    drupal_static_reset('oa_user_access_nids');
+    backdrop_static_reset('oa_user_access_nids');
     $this->assertFalse(og_user_access('node', $space->nid, 'create oa_discussion_post content', $regular_user), t('Regular user cannot create discussion post'));
     $this->assertFalse(oa_user_access('node', $space->nid, 'create oa_discussion_post content', $regular_user), t('Regular user cannot create discussion post (oa)'));
     $this->oaSetOGPermission('create oa_discussion_post content', 1);
-    drupal_static_reset('oa_user_access_nids');
+    backdrop_static_reset('oa_user_access_nids');
     $this->assertTrue(og_user_access('node', $space->nid, 'create oa_discussion_post content', $regular_user), t('Regular user can create discussion post'));
     $this->assertTrue(oa_user_access('node', $space->nid, 'create oa_discussion_post content', $regular_user), t('Regular user can create discussion post (oa)'));
     $this->assertFalse(og_user_access('node', $space->nid, 'create oa_discussion_post content', $not_a_member), t('Non-member cannot create discussion post'));

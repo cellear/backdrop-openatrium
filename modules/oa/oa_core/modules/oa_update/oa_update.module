@@ -12,7 +12,7 @@ function oa_update_menu() {
   $items['admin/reports/update_distro'] = array(
     'title' => 'Available updates',
     'description' => 'Get update information for your distribution.',
-    'page callback' => 'drupal_get_form',
+    'page callback' => 'backdrop_get_form',
     'page arguments' => array('oa_update_admin_form'),
     'access arguments' => array('administer site configuration'),
     'weight' => -50,
@@ -63,7 +63,7 @@ function oa_update_admin_form() {
   );
 
   // display the update status for just our profile
-  $profile_name = drupal_get_profile();
+  $profile_name = backdrop_get_profile();
   if (!empty($profile_name)) {
     $available = update_get_available(TRUE);
     if (empty($available[$profile_name])) {
@@ -93,16 +93,16 @@ function oa_update_admin_form() {
     '#type' => 'fieldset',
     '#title' => 'Update Links',
     '#collapsible' => TRUE,
-    '#collapsed' => !variable_get('oa_update_enable', FALSE),
+    '#collapsed' => !config_get('oa_update.settings', 'oa_update_enable'),
   );
   $form['update']['oa_update_enable'] = array(
     '#type' => 'checkbox',
     '#title' => 'Enable module update status',
     '#description' => t('Enable this option (and Save) to access the normal update links'),
-    '#default_value' => variable_get('oa_update_enable', FALSE),
+    '#default_value' => config_get('oa_update.settings', 'oa_update_enable'),
   );
 
-  if (variable_get('oa_update_enable', FALSE)) {
+  if (config_get('oa_update.settings', 'oa_update_enable')) {
     $links[] = array(
       'title' => 'Available updates',
       'href' => 'admin/reports/oa_updates',
@@ -117,6 +117,7 @@ function oa_update_admin_form() {
     );
   }
   $form['#submit'][] = 'oa_update_admin_form_submit';
+  $form['#config'] = 'oa_update.settings';
   return system_settings_form($form);
 }
 
@@ -125,7 +126,7 @@ function oa_update_admin_form() {
  */
 function oa_update_admin_form_submit($form, &$form_state) {
   if ($form_state['values']['oa_update_enable'] !== $form_state['input']['oa_update_enable']) {
-    variable_set('oa_update_enable', $form_state['values']['oa_update_enable']);
+    config_set('oa_update.settings', 'oa_update_enable', $form_state['values']['oa_update_enable']);
     module_load_install('update');
     $status = update_requirements('runtime');
   }
@@ -138,7 +139,7 @@ function oa_update_get_profile($profile_name) {
   // add the profile back into the module list to fetch update status for
   $uri = 'profiles/' . $profile_name . '/' . $profile_name . '.profile';
   $filename = dirname($uri) . '/' . $profile_name . '.info';
-  $info = drupal_parse_info_file($filename);
+  $info = backdrop_parse_info_file($filename);
   $info['project'] = $profile_name;
   $info['hidden'] = FALSE;
   if (!isset($info['_info_file_ctime'])) {
@@ -162,7 +163,7 @@ function oa_update_get_profile($profile_name) {
  * Implements hook_update_projects_alter().
  */
 function oa_update_update_projects_alter(&$projects) {
-  $profile_name = drupal_get_profile();
+  $profile_name = backdrop_get_profile();
   if (!empty($profile_name)) {
     $profile = oa_update_get_profile($profile_name);
     $projects[$profile_name] = $profile;
@@ -180,12 +181,12 @@ function oa_update_update_projects_alter(&$projects) {
  * For a module in -dev, get the latest tag if on -dev branch.
  */
 function _oa_update_get_tag($module) {
-  $file = drupal_get_path('module', $module) . '/.git/HEAD';
+  $file = backdrop_get_path('module', $module) . '/.git/HEAD';
   if (file_exists($file) && ($contents = file_get_contents($file))) {
     for ($i = 2; $i > 0; $i--) {
       $tagprefix = '7.x-' . $i . '.';
       if (strpos($contents, $tagprefix . 'x')) {
-        $tagsfile = drupal_get_path('module', $module) . '/.git/packed-refs';
+        $tagsfile = backdrop_get_path('module', $module) . '/.git/packed-refs';
         if (is_file($tagsfile) && ($tags = file_get_contents($tagsfile))) {
           $tags = array_filter(explode("\n", $tags));
           foreach ($tags as $key => $tag) {
@@ -199,7 +200,7 @@ function _oa_update_get_tag($module) {
           }
         }
         // Add in tagsdir files.
-        $tagsdir = drupal_get_path('module', $module) . '/.git/refs/tags';
+        $tagsdir = backdrop_get_path('module', $module) . '/.git/refs/tags';
         if (is_dir($tagsdir) && ($tagsdirtags = scandir($tagsdir))) {
           foreach ($tagsdirtags as $tag) {
             if (strpos($tag, $tagprefix) === 0) {
@@ -220,7 +221,7 @@ function _oa_update_get_tag($module) {
  * Implements hook_update_status_alter().
  */
 function oa_update_update_status_alter(&$projects) {
-  $profile_name = drupal_get_profile();
+  $profile_name = backdrop_get_profile();
   foreach ($projects as $key => $project) {
     // -dev versions with patches are marked as NOT_SUPPORTED
     // but for a Distribution, these modules are Current
@@ -228,7 +229,7 @@ function oa_update_update_status_alter(&$projects) {
       $projects[$key]['status'] = UPDATE_CURRENT;
     }
   }
-  if (!variable_get('oa_update_enable', FALSE)) {
+  if (!config_get('oa_update.settings', 'oa_update_enable')) {
     // we want to supress the update messages for non-security updates
     foreach ($projects as $key => $project) {
       // mark anything that isn't a security update as ok
@@ -238,4 +239,16 @@ function oa_update_update_status_alter(&$projects) {
       }
     }
   }
+}
+
+/**
+ * Implements hook_config_info().
+ */
+function oa_update_config_info() {
+  return array(
+    'oa_update.settings' => array(
+      'label' => t('Open Atrium Updater settings'),
+      'group' => t('Configuration'),
+    ),
+  );
 }

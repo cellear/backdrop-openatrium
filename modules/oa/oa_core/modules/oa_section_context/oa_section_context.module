@@ -8,7 +8,11 @@
 /**
  * Name of Session variable used for saving Section ID.
  */
-define('OA_SESSION_SECTION', 'oa_section_id');
+if (!defined('OA_SESSION_SECTION')) {
+  // oa_core also defines it (Drupal 7 oa_core used it without depending on
+  // this module).
+  define('OA_SESSION_SECTION', 'oa_section_id');
+}
 
 /**
  * Determines the current section id value
@@ -43,7 +47,7 @@ function oa_section_context_init() {
 
   // don't create a session for anonymous users unless session already started
   // needed to allow Varnish to cache anonymous pages
-  if (($user->uid == 0) && !drupal_session_started()) {
+  if (($user->uid == 0) && !backdrop_session_started()) {
     return;
   }
 
@@ -107,7 +111,7 @@ function oa_section_context_entity_property_info() {
  *   $group = $wrapper->oa_section_context->value();
  * @endcode
  */
-function oa_section_context_get_properties($data = FALSE, array $options, $name) {
+function oa_section_context_get_properties($data, array $options, $name) {
   if ($section_id = oa_section_get_section_context()) {
     return entity_load_single('node', $section_id);
   }

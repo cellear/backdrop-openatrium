@@ -30,3 +30,15 @@ function openatrium_install_tasks(&$install_state) {
 
   return $tasks;
 }
+
+/**
+ * Implements hook_form_FORM_ID_alter() for panopoly_theme_selection_form.
+ *
+ * Drupal 7 Open Atrium preselected its own theme in Panopoly's theme
+ * selection install task.
+ */
+function openatrium_form_panopoly_theme_selection_form_alter(&$form, &$form_state, $form_id) {
+  if (isset($form['theme_wrapper']['theme']['#options']['oa_theme'])) {
+    $form['theme_wrapper']['theme']['#default_value'] = 'oa_theme';
+  }
+}

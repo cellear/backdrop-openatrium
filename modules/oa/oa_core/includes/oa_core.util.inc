@@ -59,14 +59,14 @@ function oa_core_get_groups_by_user($account = NULL, $group_type = NULL, $includ
 
   if (module_exists('flag') && !$include_archived) {
     if ($flag = flag_get_flag('trash')) {
-      $query->leftJoin('flagging', 'a', "a.fid = :fid AND a.entity_id = n.nid", array(':fid' => $flag->fid));
+      $query->leftJoin('flagging', 'a', "a.flag_name = :flag_name AND a.entity_id = n.nid", array(':flag_name' => $flag->name));
       // This makes sure that archived content isn't included, because 'uid'
       // will be NULL if the join didn't connect anything.
       $query->isNull('a.uid');
     }
   }
 
-  $user_groups = drupal_map_assoc($query->execute()->fetchCol(0));
+  $user_groups = backdrop_map_assoc($query->execute()->fetchCol(0));
 
   if (module_exists('og_subgroups') && $user_groups) {
     $user_groups = oa_core_get_groups_by_parent($user_groups, array(OA_SPACE_TYPE, OA_GROUP_TYPE), NULL, $include_archived, NULL, TRUE);
@@ -187,7 +187,7 @@ function oa_core_get_groups_by_user_access($account = NULL, $include_archived = 
 
   if (module_exists('flag') && !$include_archived) {
     if ($flag = flag_get_flag('trash')) {
-      $query->leftJoin('flagging', 'a', "a.fid = :fid AND a.entity_id = n.nid", array(':fid' => $flag->fid));
+      $query->leftJoin('flagging', 'a', "a.flag_name = :flag_name AND a.entity_id = n.nid", array(':flag_name' => $flag->name));
       // This makes sure that archived content isn't included, because 'uid'
       // will be NULL if the join didn't connect anything.
       $query->isNull('a.uid');
@@ -212,7 +212,7 @@ function oa_core_get_groups_by_user_access($account = NULL, $include_archived = 
  * @return int Space ID
  */
 function oa_core_get_space_context($from_session = FALSE) {
-  if (variable_get('install_task') !== 'done') {
+  if (state_get('install_task') !== 'done') {
     // don't run this during the installer
     return 0;
   }
@@ -240,13 +240,13 @@ function oa_core_get_space_context($from_session = FALSE) {
  * @return int Space ID
  */
 function oa_core_get_space_home_context() {
-  if (variable_get('install_task') !== 'done') {
+  if (state_get('install_task') !== 'done') {
     // don't run this during the installer
     return 0;
   }
   $space_id = oa_core_get_space_context();
   $node = menu_get_object();
-  if (drupal_is_front_page() && !(isset($node) && ($node->type == OA_SPACE_TYPE))) {
+  if (backdrop_is_front_page() && !(isset($node) && ($node->type == OA_SPACE_TYPE))) {
     return 0;  // front page, not a space page
   }
   return $space_id;
@@ -378,7 +378,7 @@ function oa_core_get_nids_title_matching($nids, $bundle = OA_SPACE_TYPE, $status
     $cid .= ':' . $bundle;
   }
   $cid .= ':' . $status . ':' . $include_archived . ':' . $account->uid;
-  $cache = &drupal_static(__FUNCTION__, array());
+  $cache = &backdrop_static(__FUNCTION__, array());
   if (!isset($cache[$cid])) {
     $query = db_select('node', 'n');
     if ($bundle) {
@@ -394,7 +394,7 @@ function oa_core_get_nids_title_matching($nids, $bundle = OA_SPACE_TYPE, $status
       ->addMetaData('account', $account);
     if (module_exists('oa_archive') && !$include_archived) {
       if ($flag = flag_get_flag('trash')) {
-        $query->leftJoin('flagging', 'a', "a.fid = :fid AND a.entity_id = n.nid", array(':fid' => $flag->fid));
+        $query->leftJoin('flagging', 'a', "a.flag_name = :flag_name AND a.entity_id = n.nid", array(':flag_name' => $flag->name));
         // This makes sure that archived content isn't included, because 'uid'
         // will be NULL if the join didn't connect anything.
         $query->isNull('a.uid');
@@ -488,7 +488,7 @@ function oa_core_get_groups_by_parent($nids, $bundle = OA_SPACE_TYPE, $status = 
 
   if (module_exists('flag') && !$include_archived) {
     if ($flag = flag_get_flag('trash')) {
-      $query->leftJoin('flagging', 'a', "a.fid = :fid AND a.entity_id = n.nid", array(':fid' => $flag->fid));
+      $query->leftJoin('flagging', 'a', "a.flag_name = :flag_name AND a.entity_id = n.nid", array(':flag_name' => $flag->name));
       // This makes sure that archived content isn't included, because 'uid'
       // will be NULL if the join didn't connect anything.
       $query->isNull('a.uid');
@@ -498,9 +498,17 @@ function oa_core_get_groups_by_parent($nids, $bundle = OA_SPACE_TYPE, $status = 
   if ($subspaces) {
     $query->fields('f', array('gid'));
     $query->condition('f.etid', $nids, 'NOT IN');
-    $query->join('field_data_og_user_inheritance', 'inh', "inh.entity_id = f.gid && f.group_type = 'node'");
-    $query->fields('inh', array('og_user_inheritance_value'));
-    $result = $query->execute()->fetchAll();
+    // The og_user_inheritance field comes with og_subgroups' subspace
+    // fields (the oa_subspaces app). Without it no membership is inherited,
+    // which the INNER JOIN gave in Drupal 7 too.
+    if (field_info_field('og_user_inheritance')) {
+      $query->join('field_data_og_user_inheritance', 'inh', "inh.entity_id = f.gid && f.group_type = 'node'");
+      $query->fields('inh', array('og_user_inheritance_value'));
+      $result = $query->execute()->fetchAll();
+    }
+    else {
+      $result = array();
+    }
 
     // to get a list of all subspaces, we can now loop through the list of all parents recursively
     // to build our children list
@@ -515,7 +523,7 @@ function oa_core_get_groups_by_parent($nids, $bundle = OA_SPACE_TYPE, $status = 
   else {
     $result = $query->execute()->fetchCol(0);
   }
-  $result = drupal_map_assoc($result);
+  $result = backdrop_map_assoc($result);
 
   oa_core_set_cache(OA_CACHE_GROUPS_BY_PARENT, $cid, $result);
 
@@ -598,7 +606,7 @@ function oa_core_get_top_parents($bundle, $status = NULL, $include_archived = FA
 
   if (module_exists('flag') && !$include_archived) {
     if ($flag = flag_get_flag('trash')) {
-      $query->leftJoin('flagging', 'a', "a.fid = :fid AND a.entity_id = n.nid", array(':fid' => $flag->fid));
+      $query->leftJoin('flagging', 'a', "a.flag_name = :flag_name AND a.entity_id = n.nid", array(':flag_name' => $flag->name));
       // This makes sure that archived content isn't included, because 'uid'
       // will be NULL if the join didn't connect anything.
       $query->isNull('a.uid');
@@ -641,8 +649,12 @@ function oa_core_get_section_content($nid) {
  * @return boolean TRUE if user is in team
  */
 function oa_core_member_of_team($team_id, $user_id) {
-  $cache = &drupal_static(__FUNCTION__);
+  $cache = &backdrop_static(__FUNCTION__);
 
+  if (!isset($cache[$team_id][$user_id]) && !field_info_field('field_oa_team_users')) {
+    // oa_teams isn't enabled: no team has members.
+    $cache[$team_id][$user_id] = FALSE;
+  }
   if (!isset($cache[$team_id][$user_id])) {
     $result = db_select('field_data_field_oa_team_users', 'f')
       ->fields('f', array('field_oa_team_users_target_id'))
@@ -886,7 +898,7 @@ function oa_core_truncate_list($list, $count, $more_link = '', $always_link = FA
  *   An array of Space NIDs.
  */
 function oa_core_get_public_spaces($group_types = array(OA_SPACE_TYPE => OA_SPACE_TYPE), $status = NULL, $include_archived = FALSE, $check_access = TRUE, $only_top = FALSE) {
-  $cache = &drupal_static(__FUNCTION__);
+  $cache = &backdrop_static(__FUNCTION__);
 
   $group_types_cid = implode(',', $group_types);
   if (!isset($cache[$group_types_cid][$status][$include_archived])) {
@@ -915,7 +927,7 @@ function oa_core_get_public_spaces($group_types = array(OA_SPACE_TYPE => OA_SPAC
     }
     if (module_exists('flag') && !$include_archived) {
       if ($flag = flag_get_flag('trash')) {
-        $query->leftJoin('flagging', 'a', "a.fid = :fid AND a.entity_id = n.nid", array(':fid' => $flag->fid));
+        $query->leftJoin('flagging', 'a', "a.flag_name = :flag_name AND a.entity_id = n.nid", array(':flag_name' => $flag->name));
         // This makes sure that archived content isn't included, because 'uid'
         // will be NULL if the join didn't connect anything.
         $query->isNull('a.uid');
@@ -943,8 +955,12 @@ function oa_core_get_public_spaces($group_types = array(OA_SPACE_TYPE => OA_SPAC
 function oa_core_space_sections($gid, $status = NULL, $bypass_access_check = FALSE, $fields = array(), $include_archived = FALSE) {
   $query = db_select('node', 'n');
   $query->rightJoin('og_membership', 'og', 'n.nid = og.etid');
-  $query->leftJoin('field_data_field_oa_section_weight', 'w',
-        "n.nid = w.entity_id AND w.entity_type = 'node'");
+  // field_oa_section_weight belongs to oa_sections (depends on oa_core).
+  $has_weight = (bool) field_info_field('field_oa_section_weight');
+  if ($has_weight) {
+    $query->leftJoin('field_data_field_oa_section_weight', 'w',
+          "n.nid = w.entity_id AND w.entity_type = 'node'");
+  }
   $extra_fields = array();
   foreach ($fields as $field) {
     if ((strpos($field, 'field_') === 0) || (strpos($field, '|') !== FALSE)) {
@@ -967,15 +983,17 @@ function oa_core_space_sections($gid, $status = NULL, $bypass_access_check = FAL
     ->condition('n.type', OA_SECTION_TYPE)
     ->condition('og.entity_type', 'node')
     ->condition('og.field_name', OA_SPACE_FIELD)
-    ->condition('og.gid', $gid)
-    ->orderBy('w.field_oa_section_weight_value')
-    ->orderBy('n.title');
+    ->condition('og.gid', $gid);
+  if ($has_weight) {
+    $query->orderBy('w.field_oa_section_weight_value');
+  }
+  $query->orderBy('n.title');
   if (!$bypass_access_check) {
     $query->addTag('node_access');
   }
   if (module_exists('flag') && !$include_archived) {
     if ($flag = flag_get_flag('trash')) {
-      $query->leftJoin('flagging', 'a', "a.fid = :fid AND a.entity_id = n.nid", array(':fid' => $flag->fid));
+      $query->leftJoin('flagging', 'a', "a.flag_name = :flag_name AND a.entity_id = n.nid", array(':flag_name' => $flag->name));
       // This makes sure that archived content isn't included, because 'uid'
       // will be NULL if the join didn't connect anything.
       $query->isNull('a.uid');
@@ -1159,7 +1177,7 @@ function oa_core_get_user_spaces($uid) {
  *   If $node is a group or not member of a group, its NID is returned.
  */
 function oa_core_get_group_from_node($node, $allowed_types = array(OA_SPACE_TYPE, OA_GROUP_TYPE)) {
-  $cache = &drupal_static('oa_core_groups', array());
+  $cache = &backdrop_static('oa_core_groups', array());
   // Find the NID in case a $node object was passed in..
   if (is_object($node) && !empty($node->nid)) {
     $nid = $node->nid;
@@ -1248,8 +1266,8 @@ function oa_core_entity_build_display($entity, $id, $space, $subpage = '') {
       'attributes' => array(
         'class' => array('use-ajax'),
       ),
-      'query' => drupal_get_destination() + array(
-        'token' => drupal_get_token('node_' . $space->nid . '_' . $entity->uid),
+      'query' => backdrop_get_destination() + array(
+        'token' => backdrop_get_token('node_' . $space->nid . '_' . $entity->uid),
       ),
     );
   }
@@ -1292,13 +1310,10 @@ function oa_core_get_entity_vocabs($entity_type, $bundle) {
  * see issue https://drupal.org/node/2270529
  */
 function oa_core_taxonomy_vocabulary($machine_name) {
-  // EntityFieldQuery is not subject to the
-  // og_vocab_query_taxonomy_vocabulary_load_multiple_alter() function
-  $efq = new EntityFieldQuery();
-  $result = $efq->entityCondition('entity_type', 'taxonomy_vocabulary')
-    ->propertyCondition('machine_name', $machine_name)
-    ->execute();
-  return !empty($result['taxonomy_vocabulary']) ? current($result['taxonomy_vocabulary']) : NULL;
+  // Backdrop: vocabularies are config, and the og_vocab port doesn't alter
+  // loading them.
+  $vocabulary = taxonomy_vocabulary_load($machine_name);
+  return $vocabulary ? $vocabulary : NULL;
 }
 
 /**
@@ -1308,7 +1323,7 @@ function oa_core_get_vocab_terms($vocabs) {
   $options = array();
   foreach ($vocabs as $vocab) {
     if ($vocabulary = oa_core_taxonomy_vocabulary($vocab)) {
-      if ($terms = taxonomy_get_tree($vocabulary->vid)) {
+      if ($terms = taxonomy_get_tree($vocabulary->machine_name)) {
         foreach ($terms as $term) {
           $options[$term->tid] = str_repeat('-', $term->depth) . $term->name;
         }
@@ -1332,8 +1347,8 @@ function oa_core_get_bootstrap_version() {
   // we assume it's the latest -dev version
   $radix_version = 3;
   // parse the Radix info file to determine version
-  $path = drupal_get_path('theme', 'radix') . '/' . 'radix.info';
-  $info = drupal_parse_info_file($path);
+  $path = backdrop_get_path('theme', 'radix') . '/' . 'radix.info';
+  $info = backdrop_parse_info_file($path);
   if (empty($info)) {
     // no Radix theme found, so return zero.
     $radix_version = 0;
@@ -1365,42 +1380,16 @@ function oa_core_create_term($vocab_name, $name, $params, $update = TRUE) {
   $vocab = oa_core_taxonomy_vocabulary($vocab_name);
   $term = NULL;
 
-  // This function can get called from install hooks.
-  // Make sure the Taxonomy is available.
-  if (!$vocab) {
-    features_revert(array(
-      'oa_core' => array('taxonomy'),
-      'oa_sections' => array('taxonomy'),
-    ));
-    drupal_static('taxonomy_vocabulary_get_names');
-    $vocab = oa_core_taxonomy_vocabulary($vocab_name);
-  }
+  // Backdrop: the vocabularies are config, installed with their module
+  // before its hook_install() runs, so there is nothing to revert.
 
   if (!empty($vocab)) {
-    $conditions = array(
-      'name' => trim($name),
-      'vid' => $vocab->vid,
-    );
-    $term = current( entity_load('taxonomy_term', array(), $conditions));
+    $term = current(taxonomy_term_load_multiple_by_name(trim($name), $vocab->machine_name));
 
     if (!$term || $update) {
 
-      // Make sure the fields are available.
-      $field_info = field_info_instances('taxonomy_term', $vocab_name);
-      $revert = array();
-      if (empty($field_info['field_oa_node_types'])) {
-        $revert['oa_buttons'] = array('field_base', 'field_instance');
-      }
-      if (empty($field_info['field_oa_section_layout'])) {
-        $revert['oa_core'] = array('field_base', 'field_instance');
-      }
-      if (empty($field_info['field_oa_icon_class'])) {
-        $revert['oa_sections'] = array('field_base', 'field_instance');
-      }
-      if (!empty($revert)) {
-        features_revert($revert);
-        field_info_cache_clear();
-      }
+      // Backdrop: the fields are config, created when their module is
+      // installed (Drupal 7 reverted the Features here).
 
       $description = $params['description'];
       $node_options = $params['node_options'];
@@ -1417,8 +1406,8 @@ function oa_core_create_term($vocab_name, $name, $params, $update = TRUE) {
       }
       else {
         // Create new term.
-        $term = (object)array(
-          'vid' => $vocab->vid,
+        $term = entity_create('taxonomy_term', array(
+          'vocabulary' => $vocab->machine_name,
           'name' => $name,
           'description' => $description,
           'format' => 'panopoly_wysiwyg_text',
@@ -1440,7 +1429,7 @@ function oa_core_create_term($vocab_name, $name, $params, $update = TRUE) {
             'pathauto' => '',
           ),
           'oa_button' => TRUE,
-        );
+        ));
       }
 
       if (!empty($node_options)) {
@@ -1482,9 +1471,9 @@ function oa_core_trim_text($value, $more_link = '', $max_length = NULL) {
   ));
   $value = strip_tags($value, '<br><p><h1><h2><h3><h4><h5><h6><ol><ul><li><dl><dd><dt><a><b><i><strong><em><table><tbody><th><tr><td>');
 
-  $max_length = isset($max_length) ? $max_length : variable_get('teaser_length', 600);
-  if (drupal_strlen($value) > $max_length) {
-    $value = drupal_substr($value, 0, $max_length);
+  $max_length = isset($max_length) ? $max_length : 600;
+  if (backdrop_strlen($value) > $max_length) {
+    $value = backdrop_substr($value, 0, $max_length);
 
     // only trim on word boundries
     $regex = "(.*)\b.+";
@@ -1556,12 +1545,12 @@ function oa_user_access_nids($group_type, $nids, $string, $account = NULL, $skip
   global $user;
   $strings = is_array($string) ? $string : array($string);
 
-  $access = &drupal_static(__FUNCTION__, array());
+  $access = &backdrop_static(__FUNCTION__, array());
   if (empty($account)) {
     $account = $user;
   }
 
-  $nids = drupal_map_assoc($nids);
+  $nids = backdrop_map_assoc($nids);
 
   // Administer group permission. We don't cache it cause ignore_admin can change.
   if ($account->uid == 1 || (!$ignore_admin && user_access('administer group', $account))) {
@@ -1612,7 +1601,7 @@ function oa_user_access_nids($group_type, $nids, $string, $account = NULL, $skip
   }
 
   // Group manager has all privileges (if variable is TRUE).
-  if ($all_lookup && !empty($account->uid) && variable_get('og_group_manager_full_access', TRUE)) {
+  if ($all_lookup && !empty($account->uid) && config_get('og.settings', 'og_group_manager_full_access')) {
     $authored = db_query('SELECT nid FROM {node} WHERE nid in (:nids) AND uid = :uid', array(':nids' => $all_lookup, ':uid' => $account->uid))->fetchCol();
     foreach ($authored as $nid) {
       foreach ($strings as $string) {
@@ -1858,7 +1847,7 @@ function oa_core_add_layout_class($name, $prefix = '') {
     $class_name = $prefix . $list[1];
     if (count($list) > 2) {
       $class_name .= '-' . $list[2];
-      oa_core_body_classes(drupal_html_class($class_name));
+      oa_core_body_classes(backdrop_html_class($class_name));
     }
   }
 }
@@ -1870,7 +1859,7 @@ function oa_core_add_layout_class($name, $prefix = '') {
  */
 function oa_core_batch_set(&$batch) {
   // For Drush.
-  if (drupal_is_cli()) {
+  if (backdrop_is_cli()) {
     $batch['progressive'] = FALSE;
     batch_set($batch);
     if (function_exists('drush_backend_batch_process')) {
@@ -1889,10 +1878,9 @@ function oa_core_batch_set(&$batch) {
  * just a single call.
  */
 function oa_core_features_template_revert() {
-  if (!variable_get('oa_core_template_revert', FALSE)) {
-    variable_set('oa_core_template_revert', TRUE);
-    drupal_register_shutdown_function('oa_core_revert_template', 'oa_core_template_revert');
-  }
+  // Backdrop: there is no Features Template module. Modules that called this
+  // to rebuild their features_template-based defaults must create them
+  // directly (see PORTING.md).
 }
 
 /**
@@ -1903,6 +1891,4 @@ function oa_core_features_template_revert() {
  *   Variable name to delete.
  */
 function oa_core_revert_template($variable) {
-  features_template_revert();
-  variable_delete($variable);
 }

@@ -173,9 +173,9 @@ function oa_core_oa_section_ref_process($element, &$form_state, &$complete_form)
     if (!empty($element['#og_group_ref'])) {
       $group_ref = !is_array($element['#og_group_ref']) ? array($element['#og_group_ref']) : $element['#og_group_ref'];
       $group_ref_key = implode('--', $group_ref);
-      $value = drupal_array_get_nested_value($form_state['input'], $group_ref);
+      $value = backdrop_array_get_nested_value($form_state['input'], $group_ref);
       if (is_null($value)) {
-        $value = drupal_array_get_nested_value($form_state['values'], $group_ref);
+        $value = backdrop_array_get_nested_value($form_state['values'], $group_ref);
       }
     }
     else {
@@ -301,7 +301,7 @@ function &_oa_core_oa_section_ref_process_find_element(&$form, $parents) {
  * Menu callback for testing th oa_core system fields.
  */
 function oa_core_element_test_page() {
-  return drupal_get_form('oa_core_test_form');
+  return backdrop_get_form('oa_core_test_form');
 }
 
 /**

@@ -45,7 +45,7 @@ function oa_core_summary_render($subtype, $conf, $args, $context = NULL) {
   if (!empty($conf['show_description'])) {
     $field = field_view_field('node', $space, 'body', array('label' => 'hidden'));
     if (!empty($field)) {
-      $vars['description'] = drupal_render($field);
+      $vars['description'] = backdrop_render($field);
     }
 
     $picture = field_get_items('node', $space, 'field_featured_image');
@@ -63,7 +63,7 @@ function oa_core_summary_render($subtype, $conf, $args, $context = NULL) {
     if (isset($space->field_oa_related)) {
       $paragraphs = field_view_field('node', $space, 'field_oa_related');
       $paragraphs['#label_display'] = 'hidden';
-      $vars['related'] = drupal_render($paragraphs);
+      $vars['related'] = backdrop_render($paragraphs);
     }
   }
 

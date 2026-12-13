@@ -8,7 +8,7 @@
  * Implements hook_theme()
  */
 function oa_core_theme() {
-  $path = drupal_get_path('module', 'oa_core') . '/templates';
+  $path = backdrop_get_path('module', 'oa_core') . '/templates';
   return array(
     'oa_core_members_widget' => array(
       'template'  => 'oa-core-members-widget',

@@ -1,0 +1,47 @@
+{
+    "_config_name": "field.instance.node.oa_group.group_access",
+    "bundle": "oa_group",
+    "default_value": [
+        {
+            "value": 0
+        }
+    ],
+    "deleted": 0,
+    "description": "Select to set the visibility of this group to the entire site.",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "list",
+            "settings": [],
+            "type": "list_default",
+            "weight": 4
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "group_access",
+    "label": "Group visibility",
+    "required": 1,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "active": 1,
+        "module": "options",
+        "settings": [],
+        "type": "options_buttons",
+        "weight": 4
+    },
+    "default_value_function": null
+}

@@ -78,7 +78,7 @@ function oa_core_user_spaces_render($subtype, $conf, $args, $context = NULL) {
   $archived_spaces = array();
   if (module_exists('oa_archive') && ($flag = flag_get_flag('trash'))) {
     $query = db_select('node', 'n');
-    $query->join('flagging', 'a', 'a.fid = :fid AND n.nid = a.entity_id', array(':fid' => $flag->fid));
+    $query->join('flagging', 'a', 'a.flag_name = :flag_name AND n.nid = a.entity_id', array(':flag_name' => $flag->name));
     $query
       ->fields('n', array('nid'))
       ->condition('n.type', $group_types, 'IN')
@@ -181,7 +181,7 @@ function oa_core_build_space_display($spaces, $conf, $account,
 
     if ($conf['show_description']) {
       $body = field_view_field('node', $space, 'body', 'teaser');
-      $vars[$space->nid]['body'] = drupal_render($body);
+      $vars[$space->nid]['body'] = backdrop_render($body);
     }
 
     $vars[$space->nid]['picture'] = '';
@@ -304,7 +304,7 @@ function oa_core_user_spaces_og_links($entity, $account) {
         $links['options'] = array(
           'query' => array(
             'destination' => current_path(),
-            'token' => drupal_get_token('node_' . $id . '_' . $account->uid),
+            'token' => backdrop_get_token('node_' . $id . '_' . $account->uid),
           ),
         );
       }
@@ -320,7 +320,7 @@ function oa_core_user_spaces_og_links($entity, $account) {
         $links['options'] = array(
           'query' => array(
             'destination' => current_path(),
-            'token' => drupal_get_token('node_' . $id . '_' . $account->uid),
+            'token' => backdrop_get_token('node_' . $id . '_' . $account->uid),
           ),
         );
      }

@@ -1,0 +1,9 @@
+{
+    "_config_name": "taxonomy.vocabulary.section_type",
+    "name": "Section Type",
+    "machine_name": "section_type",
+    "description": "Allow selection of Open Atrium sections",
+    "hierarchy": 0,
+    "language": 0,
+    "weight": 0
+}

@@ -29,7 +29,7 @@ function oa_core_add_member_render($subtype, $conf, $args, $context = NULL) {
 
   $block = new stdClass();
   $block->title = t('Add Existing User');
-  $block->content = drupal_get_form('oa_core_add_member_form', $group);
+  $block->content = backdrop_get_form('oa_core_add_member_form', $group);
   return $block;
 }
 
@@ -47,7 +47,7 @@ function oa_core_add_member_render($subtype, $conf, $args, $context = NULL) {
  */
 function oa_core_add_member_form($form, &$form_state, $space) {
   // Since this form functions via AJAX we need to tell the form handlers to include it when processing the form
-  ctools_form_include_file($form_state, drupal_get_path('module', 'oa_core') . '/plugins/content_types/oa_core_add_member.inc');
+  ctools_form_include_file($form_state, backdrop_get_path('module', 'oa_core') . '/plugins/content_types/oa_core_add_member.inc');
 
   $form['#space'] = $space;
   $name = node_type_get_name($space->type);
@@ -62,9 +62,9 @@ function oa_core_add_member_form($form, &$form_state, $space) {
 
   $form['submit'] = array(
     '#type' => 'submit',
-    '#value' => t('Add to @name', array('@name' => drupal_strtolower(node_type_get_name($space->type)))),
+    '#value' => t('Add to @name', array('@name' => backdrop_strtolower(node_type_get_name($space->type)))),
   );
-  if (variable_get('oa_use_ajax', FALSE)) {
+  if (config_get('oa_core.settings', 'oa_use_ajax')) {
     $form['submit']['#ajax'] = array(
       'callback' => 'oa_core_add_member_ajax',
       'wrapper' => 'og-core-member-replace-me',
@@ -91,7 +91,7 @@ function oa_core_add_member_form_validate($form, &$form_state) {
     form_set_error('name', t('You have entered an invalid user name.'));
   }
   elseif (og_get_membership('node', $space->nid, 'user', $account->uid)) {
-    form_set_error('name', t('User %name is already a member of that @type.', array('@type' => drupal_strtolower(node_type_get_name($space->type)), '%name' => format_username($account))));
+    form_set_error('name', t('User %name is already a member of that @type.', array('@type' => backdrop_strtolower(node_type_get_name($space->type)), '%name' => format_username($account))));
   }
 }
 

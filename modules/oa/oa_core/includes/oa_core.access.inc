@@ -67,7 +67,7 @@ function oa_core_og_subgroups_is_parent_private_alter(&$result, $entity_type, $e
  * Define node access grant realm for Open Atrium sections
  */
 function oa_core_node_grants($account, $op) {
-  $cache = &drupal_static('oa_core_node_grants', array());
+  $cache = &backdrop_static('oa_core_node_grants', array());
 
   if ($op != 'view' || !$account->uid) {
     return array();
@@ -102,25 +102,32 @@ function oa_core_node_grants($account, $op) {
     // Allow author of section.
     $db_or->condition('n.uid', $account->uid , '=');
 
+    // Backdrop: the section visibility fields belong to oa_sections and
+    // oa_teams, which depend on oa_core; skip the ones that don't exist yet.
     // If user is specified in user ref column.
-    $query->leftJoin('field_data_field_oa_user_ref', 'u', "n.nid = u.entity_id AND u.entity_type = 'node'");
-    $db_or->condition('u.field_oa_user_ref_target_id', $account->uid , '=');
-
+    if (field_info_field(OA_USER_FIELD)) {
+      $query->leftJoin('field_data_field_oa_user_ref', 'u', "n.nid = u.entity_id AND u.entity_type = 'node'");
+      $db_or->condition('u.field_oa_user_ref_target_id', $account->uid , '=');
+    }
 
     // If one of the groups are included.
-    if ($member_spaces) {
+    if ($member_spaces && field_info_field(OA_GROUP_FIELD)) {
       $query->leftJoin('field_data_field_oa_group_ref', 'o', "n.nid = o.entity_id AND o.entity_type = 'node'");
       $db_or->condition('o.field_oa_group_ref_target_id', $member_spaces , 'IN');
     }
 
     // If one of the teams are included.
-    $query->leftJoin('field_data_field_oa_team_ref', 't', "n.nid = t.entity_id AND t.entity_type = 'node'");
-    $query->leftJoin('node', 'tn', "tn.nid = t.field_oa_team_ref_target_id");
-    // Add creater of team.
-    $db_or->condition('tn.uid', $account->uid , '=');
-    $query->leftJoin('field_data_field_oa_team_users', 'tu', "t.field_oa_team_ref_target_id = tu.entity_id AND tu.entity_type = 'node' AND tu.deleted=0");
-    // If user is part of team.
-    $db_or->condition('tu.field_oa_team_users_target_id', $account->uid , '=');
+    if (field_info_field(OA_TEAM_FIELD)) {
+      $query->leftJoin('field_data_field_oa_team_ref', 't', "n.nid = t.entity_id AND t.entity_type = 'node'");
+      $query->leftJoin('node', 'tn', "tn.nid = t.field_oa_team_ref_target_id");
+      // Add creater of team.
+      $db_or->condition('tn.uid', $account->uid , '=');
+      if (field_info_field('field_oa_team_users')) {
+        $query->leftJoin('field_data_field_oa_team_users', 'tu', "t.field_oa_team_ref_target_id = tu.entity_id AND tu.entity_type = 'node' AND tu.deleted=0");
+        // If user is part of team.
+        $db_or->condition('tu.field_oa_team_users_target_id', $account->uid , '=');
+      }
+    }
 
     // Add or to query.
     $query->condition($db_or);
@@ -272,7 +279,7 @@ function oa_core_node_update($node) {
  *   Node nids that need updated node grants.
  */
 function oa_core_update_access_records($nids) {
-  drupal_static_reset('oa_core_node_grants');
+  backdrop_static_reset('oa_core_node_grants');
   foreach ($nids as $nid) {
     $node = node_load($nid);
     // Clear the static node cache for the space node so correct access
@@ -351,7 +358,7 @@ function _oa_core_update_access_records_batch($subgroup_nids, &$context) {
  */
 function _oa_core_update_access_records_batch_finished($success, $results, $operations) {
   if ($success && !empty($results)) {
-    drupal_set_message(t('Updated node access records for @count nodes.', array('@count' => $results)));
+    backdrop_set_message(t('Updated node access records for @count nodes.', array('@count' => $results)));
   }
 }
 
@@ -526,7 +533,7 @@ function oa_core_query_media_browser_alter(QueryAlterableInterface $query) {
  * Implements hook_og_membership_insert().
  */
 function oa_core_og_membership_insert($og_membership) {
-  drupal_static_reset('oa_core_node_grants');
+  backdrop_static_reset('oa_core_node_grants');
   if ($og_membership->entity_type == 'user') {
     oa_core_clear_group_cache(NULL, $og_membership->etid);
   }
@@ -557,7 +564,7 @@ function oa_core_get_group_privacy($node) {
  * $data['accessors']['users'] list of users that can access
  */
 function oa_core_visibility_data($node) {
-  $static = &drupal_static(__FUNCTION__, array());
+  $static = &backdrop_static(__FUNCTION__, array());
   if (!empty($static[$node->nid])) {
     return $static[$node->nid];
   }
@@ -702,7 +709,7 @@ function _oa_core_build_visibility_links($type, $node, $field, $bundle = '') {
  */
 function oa_core_get_taxonomy_term_access($tid, $gid = NULL, $vocab_name = 'space_type') {
   global $user;
-  $cache = &drupal_static('oa_core_get_taxonomy_term_access', array());
+  $cache = &backdrop_static('oa_core_get_taxonomy_term_access', array());
 
   $gid = isset($gid) ? $gid : oa_core_get_space_context();
   if (isset($cache[$tid][$gid][$vocab_name])) {
@@ -728,7 +735,7 @@ function oa_core_get_taxonomy_term_access($tid, $gid = NULL, $vocab_name = 'spac
     'gid' => $gid,
     'vocab_name' => $vocab_name,
   );
-  drupal_alter('oa_core_get_taxonomy_term_access', $result, $context);
+  backdrop_alter('oa_core_get_taxonomy_term_access', $result, $context);
 
   $cache[$tid][$gid][$vocab_name] = $result;
   return $result;

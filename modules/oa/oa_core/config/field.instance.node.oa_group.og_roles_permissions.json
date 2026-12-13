@@ -1,0 +1,49 @@
+{
+    "_config_name": "field.instance.node.oa_group.og_roles_permissions",
+    "bundle": "oa_group",
+    "default_value": [
+        {
+            "value": 0
+        }
+    ],
+    "deleted": 0,
+    "description": "",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "list",
+            "settings": [],
+            "type": "list_default",
+            "weight": 9
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        },
+        "teaser": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "node",
+    "field_name": "og_roles_permissions",
+    "label": "Group roles and permissions",
+    "required": true,
+    "settings": {
+        "user_register_form": false
+    },
+    "widget": {
+        "module": "options",
+        "settings": {
+            "apply_chosen": 0,
+            "use_select2": false
+        },
+        "type": "options_select",
+        "weight": 9
+    },
+    "default_value_function": null
+}

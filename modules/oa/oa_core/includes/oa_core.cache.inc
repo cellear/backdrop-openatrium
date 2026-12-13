@@ -11,7 +11,7 @@
  * @return bool : TRUE if cache value is returned
  */
 function oa_core_get_cache($name, $cid, &$value) {
-  $static_cache = &drupal_static($name);
+  $static_cache = &backdrop_static($name);
   if (isset($static_cache[$cid])) {
     $value = $static_cache[$cid];
     return TRUE;
@@ -31,7 +31,7 @@ function oa_core_get_cache($name, $cid, &$value) {
  * @param $value : the value to save in cache
  */
 function oa_core_set_cache($name, $cid, $value) {
-  $static_cache = &drupal_static($name);
+  $static_cache = &backdrop_static($name);
   $static_cache[$cid] = $value;
   cache_set($cid, $value);
 }
@@ -43,7 +43,7 @@ function oa_core_set_cache($name, $cid, $value) {
  */
 function oa_core_clear_cache($name, $cid) {
   cache_clear_all($cid, 'cache', TRUE);
-  drupal_static_reset($name);
+  backdrop_static_reset($name);
 }
 
 /**
@@ -149,14 +149,14 @@ function oa_core_flag_reset($flag, $entity_id, $rows) {
 function oa_core_node_insert($node) {
   if (($node->type == OA_SPACE_TYPE) || ($node->type == OA_GROUP_TYPE)) {
     entity_get_controller('node')->resetCache(array($node->nid));
-    drupal_static_reset('oa_core_node_grants');
+    backdrop_static_reset('oa_core_node_grants');
     oa_core_clear_group_cache($node);
   }
   elseif ($node->type == OA_SECTION_TYPE) {
     // clear the static node cache for the space node so correct access
     // values are tested in hook_node_access_records
     entity_get_controller('node')->resetCache(array($node->nid));
-    drupal_static_reset('oa_core_node_grants');
+    backdrop_static_reset('oa_core_node_grants');
   }
 }
 
@@ -172,7 +172,7 @@ function _oa_core_node_delete($node) {
 /**
  * Implements hook_user_update()
  */
-function oa_core_user_update(&$edit, $account, $category) {
+function oa_core_user_update($account) {
   if (empty($account)) {
     global $user;
     $account = $user;

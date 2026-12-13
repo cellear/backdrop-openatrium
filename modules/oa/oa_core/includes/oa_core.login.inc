@@ -10,11 +10,11 @@
  */
 function oa_core_form_user_profile_form_alter(&$form, &$form_state, $form_id) {
   // We redirect by using the drupal_goto_alter hook. If we simply
-  // call drupal_goto() it may break compability with other modules. If we set
+  // call backdrop_goto() it may break compability with other modules. If we set
   // the $_GET['destination'] variable we will loose the possibility to redirect
   // to an external URL.
 
-  // Please note the the system_goto_action() calls drupal_goto()
+  // Please note the the system_goto_action() calls backdrop_goto()
   // More on this issue http://drupal.org/node/732542.
 
   // If we add the $form_state['redirect'] here it will be overriden by the
@@ -65,7 +65,7 @@ function oa_core_user_logout($account) {
 /**
  * Implements hook_drupal_goto_alter
  */
-function oa_core_drupal_goto_alter(&$path, &$options, &$http_response_code) {
+function oa_core_backdrop_goto_alter(&$path, &$options, &$http_response_code) {
   // Note that this functionality cannot be backported do 6.x as Drupal 6 does
   // not call drupal_alter for drupal_goto.
 
@@ -92,7 +92,7 @@ function oa_core_drupal_goto_alter(&$path, &$options, &$http_response_code) {
  */
 function oa_core_login_prepare_goto($destination) {
   // Check if $_GET['destination'] should overwrite us
-  if (!isset($_GET['destination']) || !variable_get('login_destination_preserve_destination', TRUE)) {
+  if (!isset($_GET['destination']) || !config_get('oa_core.settings', 'login_destination_preserve_destination')) {
     $GLOBALS['destination'] = $destination;
   }
 }
@@ -119,7 +119,7 @@ function oa_core_login_perform_redirect($trigger = '', $current = NULL) {
 function oa_core_login_get_destination($trigger = '', $current = NULL) {
   global $user;
 
-  $homepage = variable_get('site_frontpage', 'home');
+  $homepage = config_get('system.core', 'site_frontpage');
   // Get all the login destination rules from the database.
   if ($trigger == 'login') {
     $spaces = oa_core_get_groups_by_user($user, 'node');

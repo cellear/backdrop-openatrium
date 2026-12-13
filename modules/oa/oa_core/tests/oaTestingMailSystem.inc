@@ -13,7 +13,7 @@ class oaTestingMailSystem extends DefaultMailSystem implements MailSystemInterfa
    *   An e-mail message.
    */
   public function mail(array $message) {
-    $captured_emails = variable_get('drupal_test_email_collector', array());
+    $captured_emails = state_get('test_email_collector', array());
     // Remove objects so they don't fatal on varialize initlization.
     foreach ($message['params'] as $key => $param) {
       if (is_object($param) && get_class($param) !== 'stdClass') {
@@ -21,7 +21,7 @@ class oaTestingMailSystem extends DefaultMailSystem implements MailSystemInterfa
       }
     }
     $captured_emails[] = $message;
-    variable_set('drupal_test_email_collector', $captured_emails);
+    state_set('test_email_collector', $captured_emails);
     return TRUE;
   }
 }

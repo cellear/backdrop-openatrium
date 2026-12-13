@@ -38,7 +38,7 @@ class oa_core_og_group_ref_views_handler_filter_entityreference_autocomplete ext
     $admin_form = !empty($form_state['form_id']) && $form_state['form_id'] == 'views_ui_config_item_form';
     $autocomplete_path = ($admin_form ? 'oacoreselect2widgetpanes' : 'oacoreselect2widget') .'/ajax/' . $field['field_name'] . '/' . $instance['entity_type'] . '/' . $instance['bundle'] . '/' . $id . '?field_mode=all';
 
-    if (variable_get('oa_core_group_reference_default_current', TRUE)) {
+    if (config_get('oa_core.settings', 'oa_core_group_reference_default_current')) {
       $entity_labels = is_string($saved_value) ? _oa_core_select2widget_process_entity_labels($saved_value) : array();
       $default_value = $saved_value == OA_SPACE_CURRENT ? OA_SPACE_CURRENT : implode(', ', $entity_labels);
     }
@@ -61,7 +61,7 @@ class oa_core_og_group_ref_views_handler_filter_entityreference_autocomplete ext
       '#entity_type' => 'node',
       '#field' => $field,
       '#field_parents' => array(),
-      '#convert_empty_to_current' => variable_get('oa_core_group_reference_default_current', TRUE),
+      '#convert_empty_to_current' => config_get('oa_core.settings', 'oa_core_group_reference_default_current'),
       '#oa_core_select2_set_value' => TRUE,
     ) + $form['value'];
     $form['value']['#settings']['select2widgetajax']['min_char'] = 0;

@@ -1,17 +1,12 @@
 name = OA variables
 description = Configure variables overrides for oa
-core = 7.x
+backdrop = 1.x
+type = module
 package = Open Atrium
-dependencies[] = ctools
-dependencies[] = og_variables
-dependencies[] = strongarm
-features[ctools][] = strongarm:strongarm:1
-features[features_api][] = api:2
-features[variable][] = variable_realm_list_og
-project path = sites/all/modules/contrib/oa_core/modules
+version = 1.x-2.92.0-dev
 
-; Information added by Drupal.org packaging script on 2020-03-13
-version = "7.x-2.92"
-core = "7.x"
-project = "oa_core"
-datestamp = "1584128649"
+; Drupal 7: ctools, og_variables, strongarm. og_variables is the Backdrop
+; shim in modules/contrib/og_variables; the strongarm export is applied in
+; hook_install().
+dependencies[] = oa_core
+dependencies[] = og_variables

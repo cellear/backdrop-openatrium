@@ -1,13 +1,7 @@
 name = Section Session Context
 description = Prepopulate section references from session variable.
+backdrop = 1.x
+type = module
 package = Open Atrium
-core = 7.x
-php = 5.1
-
+version = 1.x-2.92.0-dev
 dependencies[] = oa_core
-
-; Information added by Drupal.org packaging script on 2020-03-13
-version = "7.x-2.92"
-core = "7.x"
-project = "oa_core"
-datestamp = "1584128649"

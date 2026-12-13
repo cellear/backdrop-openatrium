@@ -8,35 +8,31 @@
 /**
  * Base class for testing openatrium web interaction.
  *
- * It will try installing openatrium. For a quicker test, replace
- * SimpleTestCloneTestCase with SimpleTestCloneTestCase from the simpletest_clone
- * module.
- *
- * See http://drupal.org/project/installprofiletest for patches need to have
- * a successful run w/o simpletest clone.
+ * Drupal 7 used SimpleTestCloneTestCase (simpletest_clone) to copy an
+ * installed site; Backdrop installs the openatrium profile for each test.
  */
-abstract class oa_coreBaseWebTest extends SimpleTestCloneTestCase {
+abstract class oa_coreBaseWebTest extends BackdropWebTestCase {
   protected $profile = 'openatrium';
   protected function setUp() {
     parent::setUp();
     // Override the mail system to prevent fatal errors.
-    variable_set('mail_system', array('default-system' => 'oaTestingMailSystem'));
+    config_set('system.mail', 'default-system', 'oaTestingMailSystem');
   }
 
   protected function createOaSpace($node_info = array()) {
     $node_info += array('type' => 'oa_space');
-    return $this->drupalCreateNode($node_info);
+    return $this->backdropCreateNode($node_info);
   }
 
   protected function createNodeInOaSpace($space, $node_info) {
     $node_info['og_group_ref'][LANGUAGE_NONE][0]['target_id'] = $space->nid;
-    $node = $this->drupalCreateNode($node_info);
+    $node = $this->backdropCreateNode($node_info);
     og_group('node', $space, array('entity' => $node));
     return $node;
   }
 
   protected function createOaSpaceAndUsers($space_info = array(), $admin_permissions = array()) {
-    $admin = $this->drupalCreateUser($admin_permissions ? $admin_permissions : array('create oa_space content', 'create oa_section content', 'edit any oa_section content'));
+    $admin = $this->backdropCreateUser($admin_permissions ? $admin_permissions : array('create oa_space content', 'create oa_section content', 'edit any oa_section content'));
     $space = $this->createOaSpace($space_info + array('uid' => $admin->uid));
     return array(
       'space' => $space,
@@ -46,7 +42,7 @@ abstract class oa_coreBaseWebTest extends SimpleTestCloneTestCase {
   }
 
   protected function createUserInOaSpace($space, $permissions = array()) {
-    $member = $this->drupalCreateUser();
+    $member = $this->backdropCreateUser();
     og_group('node', $space, array('entity' => $member));
     return $member;
   }
@@ -62,7 +58,7 @@ abstract class oa_coreBaseWebTest extends SimpleTestCloneTestCase {
       $perm => $access,
     );
     og_role_change_permissions($roles[OG_AUTHENTICATED_ROLE], $permissions);
-    drupal_static_reset('node_access');
+    backdrop_static_reset('node_access');
   }
 
   protected function assertOptionExists($id, $option, $message = '') {
@@ -75,7 +71,11 @@ abstract class oa_coreBaseWebTest extends SimpleTestCloneTestCase {
   }
 }
 
-abstract class oa_coreBaseUnitTest extends DrupalUnitTestCase {
+abstract class oa_coreBaseUnitTest extends BackdropUnitTestCase {
+  // Not used by unit tests; it makes scripts/test-site.sh run these classes
+  // on the openatrium site, where oa_core's functions are loaded.
+  protected $profile = 'openatrium';
+
   /**
    * One using of this function is to enable the module used for testing, any dependencies
    * or anything else that might be universal for all tests
@@ -99,7 +99,7 @@ abstract class oa_coreBaseUnitTest extends DrupalUnitTestCase {
     $modules[$name] = $name;
     // Transform the list into the format expected as input to module_list().
     foreach ($modules as &$module) {
-      $module = array('filename' => drupal_get_filename('module', $module));
+      $module = array('filename' => backdrop_get_filename('module', $module));
     }
     unset($module);
     module_list(TRUE, FALSE, FALSE, $modules);

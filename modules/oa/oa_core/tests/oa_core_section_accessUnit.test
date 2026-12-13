@@ -5,7 +5,12 @@
  * Tests the public interface of the oa_core_section_access function.
  */
 
+require_once __DIR__ . '/oa_coreBase.test';
+
 class oa_core_section_accessUnitTest extends oa_coreBaseUnitTest {
+  // Routes the class to the openatrium test site (scripts/test-site.sh).
+  protected $profile = 'openatrium';
+
   static function getInfo() {
     return array(
       'name' => 'oa_core_section_access function Tests',
@@ -50,7 +55,7 @@ class oa_core_section_accessUnitTest extends oa_coreBaseUnitTest {
     // dip our hand into oa_core_member_of_team
     // and set the static cache it is with notting that if
     // oa_core changes it methodioligy this might break
-    $cache = &drupal_static("oa_core_member_of_team");
+    $cache = &backdrop_static("oa_core_member_of_team");
     $cache[100][10] = TRUE;
     $conf = array(
       'row' => array(

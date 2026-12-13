@@ -58,15 +58,73 @@ define('OA_OLD_FILE_EXTENSIONS_DEFAULT', 'jpg jpeg gif png txt doc docx xls xlsx
  */
 define('OA_FILE_EXTENSIONS_DEFAULT', 'jpg jpeg gif png txt doc docx xls xlsx pdf ppt pptx pps ppsx odt ods odp mp3 mov mp4 m4a m4v mpeg avi ogg oga ogv weba webp webm zip tgz gz key dotx');
 
+/*
+ * Constants defined in Drupal 7 by modules that oa_core used without
+ * depending on them (oa_sections, oa_section_context, oa_subspaces). On
+ * Backdrop those modules depend on oa_core, which may be enabled alone, so
+ * oa_core defines them too; the other modules must guard their define().
+ */
+if (!defined('OA_PARENT_SPACE')) {
+  define('OA_PARENT_SPACE', 'oa_parent_space');
+}
+if (!defined('OA_GROUP_FIELD')) {
+  define('OA_GROUP_FIELD', 'field_oa_group_ref');
+}
+if (!defined('OA_TEAM_FIELD')) {
+  define('OA_TEAM_FIELD', 'field_oa_team_ref');
+}
+if (!defined('OA_USER_FIELD')) {
+  define('OA_USER_FIELD', 'field_oa_user_ref');
+}
+if (!defined('OA_SESSION_SECTION')) {
+  define('OA_SESSION_SECTION', 'oa_section_id');
+}
+
+/**
+ * Implements hook_autoload_info().
+ */
+function oa_core_autoload_info() {
+  return array(
+    'OgSubspacesSelectionHandler' => 'plugins/entityreference/selection/OgSubspacesSelectionHandler.class.php',
+    'OaGroupsSelectionHandler' => 'plugins/entityreference/selection/OaGroupsSelectionHandler.class.php',
+    'views_handler_filter_entityreference_autocomplete' => 'plugins/views/views_handler_filter_entityreference_autocomplete.inc',
+    'oa_views_plugin_exposed_form' => 'plugins/views/oa_views_plugin_exposed_form.inc',
+    'oa_core_og_group_ref_views_handler_filter_in_operator' => 'plugins/views/oa_core_og_group_ref_views_handler_filter_in_operator.inc',
+    'oa_core_oa_section_ref_views_handler_filter_in_operator' => 'plugins/views/oa_core_oa_section_ref_views_handler_filter_in_operator.inc',
+    'oa_core_og_group_ref_views_handler_filter_entityreference_autocomplete' => 'plugins/views/oa_core_og_group_ref_views_handler_filter_entityreference_autocomplete.inc',
+    'oa_core_views_handler_argument_numeric_og_membership_gid' => 'plugins/views/oa_core_views_handler_argument_numeric_og_membership_gid.inc',
+    'oaTestingMailSystem' => 'tests/oaTestingMailSystem.inc',
+  );
+}
+
+/**
+ * Implements hook_entityreference_selection_plugins().
+ *
+ * Drupal 7 Entity Reference found these as CTools plugins in
+ * plugins/entityreference/selection/*.inc.
+ */
+function oa_core_entityreference_selection_plugins() {
+  return array(
+    // The name must begin with "og_" for OG to treat the field as a group
+    // audience field.
+    'og_subspaces' => array(
+      'title' => t('OG Subspaces entity selection'),
+      'class' => 'OgSubspacesSelectionHandler',
+    ),
+    'oa_groups_selection' => array(
+      'title' => t('Open Atrium Groups (including current space)'),
+      'class' => 'OaGroupsSelectionHandler',
+      'weight' => 100,
+    ),
+  );
+}
+
 /**
  * Implements hook_ctools_plugin_directory().
  */
 function oa_core_ctools_plugin_directory($owner, $plugin_type) {
   if ($owner == 'ctools') {
     return 'plugins/' . $plugin_type;
-  }
-  elseif ($owner == 'entityreference') {
-    return "plugins/entityreference/$plugin_type";
   }
   return '';
 }
@@ -82,7 +140,7 @@ function oa_core_init() {
   // Panopoly Widgets adds the Seven theme css to Media Browser, which fixes
   // many style issues.  But we need some tweaks with Bootstrap to improve it
   if (arg(0) == 'media' && arg(1) == 'browser') {
-    drupal_add_css(drupal_get_path('module', 'oa_core') . '/css/oa_core.media.css',
+    backdrop_add_css(backdrop_get_path('module', 'oa_core') . '/css/oa_core.media.css',
       array('group' => CSS_THEME, 'weight' => -1));
   }
 }
@@ -99,7 +157,7 @@ function oa_core_menu() {
     'page callback' => 'system_admin_menu_block_page',
     'access arguments' => array('administer site configuration'),
     'file' => 'system.admin.inc',
-    'file path' => drupal_get_path('module', 'system'),
+    'file path' => backdrop_get_path('module', 'system'),
   );
   $items['admin/openatrium/section-templates'] = array(
     'title' => 'Section Templates',
@@ -120,7 +178,7 @@ function oa_core_menu() {
     'title' => 'Config',
     'description' => 'Configuration settings related to Open Atrium',
     'weight' => -1,
-    'page callback' => 'drupal_get_form',
+    'page callback' => 'backdrop_get_form',
     'page arguments' => array('oa_core_configure_form'),
     'access arguments' => array('administer site configuration'),
   );
@@ -185,7 +243,7 @@ function oa_core_menu() {
       'page callback' => 'oa_core_element_test_page',
       'type' => MENU_CALLBACK,
       'file' => 'oa_core.fields.inc',
-      'file path' => drupal_get_path('module', 'oa_core') . '/includes',
+      'file path' => backdrop_get_path('module', 'oa_core') . '/includes',
     );
   }
   // Two ajax path to return group options for select2widget.
@@ -260,7 +318,7 @@ function oa_core_select2widget_ajax_callback($add_current_option, $field_name, $
 
   $matches = array_merge($matches, select2widget_render_modes($entity_labels, $settings['view_mode'], $field['settings']['target_type']));
 
-  drupal_json_output($matches);
+  backdrop_json_output($matches);
 }
 
 /**
@@ -295,13 +353,14 @@ function oa_core_create_space_page_callback($type, $space_tid) {
 
   if ($space_type = taxonomy_term_load($space_tid)) {
     // Initialize settings:
-    $node = (object) array(
+    // Backdrop's node form needs a Node entity.
+    $node = entity_create('node', array(
       'uid' => $user->uid,
       'name' => (isset($user->name) ? $user->name : ''),
       'type' => $type,
       'language' => LANGUAGE_NONE,
       'is_new' => TRUE,
-    );
+    ));
 
     $title = t('Create @name', array('@name' => $space_type->name));
     $pattern = '';
@@ -319,7 +378,7 @@ function oa_core_create_space_page_callback($type, $space_tid) {
         '@type' => $types[$type]->name,
       ));
     }
-    drupal_set_title($title);
+    backdrop_set_title($title);
 
     // Load the file with page_manager_node_edit().
     module_load_include('inc', 'ctools', 'page_manager/plugins/tasks/node_edit');
@@ -349,15 +408,18 @@ function oa_core_menu_alter(&$items) {
 }
 
 /**
- * Implements hook_preprocess_html().
+ * Implements hook_preprocess_page().
+ *
+ * Drupal 7 added the body classes in hook_preprocess_html(); Backdrop has no
+ * html.tpl.php and takes the body classes from page.tpl.php's $classes.
  */
-function oa_core_preprocess_html(&$vars) {
+function oa_core_preprocess_page(&$vars) {
   $classes = oa_core_body_classes();
   if (!empty($GLOBALS['oa_hide_page_title'])) {
     $classes[] = 'oa-no-page-title';
   }
   if (!empty($classes)) {
-    $vars['classes_array'] = empty($vars['classes_array']) ? $classes : array_merge($vars['classes_array'], $classes);
+    $vars['classes'] = empty($vars['classes']) ? $classes : array_merge($vars['classes'], $classes);
   }
 }
 
@@ -368,8 +430,8 @@ function oa_core_configure_form($form, &$form_state) {
   // blank for for now.  Other modules can alter this to add stuff
   $form = array();
 
-  drupal_add_js("misc/collapse.js");
-  drupal_add_js("misc/vertical-tabs.js");
+  backdrop_add_js("misc/collapse.js");
+  backdrop_add_js("misc/vertical-tabs.js");
 
   $form['oa_settings'] = array(
     '#type' => 'vertical_tabs',
@@ -415,8 +477,8 @@ function oa_core_app_configure_form($form, &$form_state) {
 
     // Add child forms as vertical tabs if exist.
     if (count($child_forms) > 1) {
-      drupal_add_js("misc/collapse.js");
-      drupal_add_js("misc/vertical-tabs.js");
+      backdrop_add_js("misc/collapse.js");
+      backdrop_add_js("misc/vertical-tabs.js");
       $form['oa_settings'] = array(
         '#type' => 'vertical_tabs',
         '#weight' => 99,
@@ -616,7 +678,7 @@ function oa_core_form_node_delete_confirm_alter(&$form, $form_state) {
    * All it's deletion logic can be bypassed via setting:
    * $entity->skip_og_membership_delete_by_group = TRUE
    */
-  if (variable_get('og_use_queue', FALSE) && ($orphans = oa_core_get_orphans('node', $form['#node']->nid))) {
+  if (config_get('og.settings', 'og_use_queue') && ($orphans = oa_core_get_orphans('node', $form['#node']->nid))) {
     $form['oa_core_orphans'] = array(
       '#title' => t('Orphan Content'),
       '#description' => t('How to handle orphan content (content that is a member of this group but no others)'),
@@ -677,7 +739,7 @@ function oa_core_form_node_delete_confirm_validate($form, &$form_state) {
  *   Settings for that node being deleted.
  */
 function oa_core_store_orphan_settings($node, $settings = NULL) {
-  $data = &drupal_static(__FUNCTION__, array());
+  $data = &backdrop_static(__FUNCTION__, array());
   if ($settings) {
     $data[$node->nid] = $settings + (isset($data[$node->nid]) ? $data[$node->nid] : array());
   }
@@ -741,7 +803,7 @@ function oa_core_views_pre_render(&$view) {
       // If there is only one Space Blueprint, then we jump to it automatically.
       $args = $_GET;
       unset($args['q']);
-      drupal_goto('node/add/oa-space/' . $view->result[0]->tid, array('query' => $args));
+      backdrop_goto('node/add/oa-space/' . $view->result[0]->tid, array('query' => $args));
     }
     elseif (user_access('administer taxonomy')) {
       $view->attachment_before = '<p>' . t('Manage existing <em>Space Blueprints</em> or add new ones by <a href="!url">administrating the taxonomy</a>.', array('!url' => url('admin/structure/taxonomy/space_type'))) . '</p>';
@@ -843,7 +905,10 @@ function oa_core_field_attach_view_alter(&$output, $context) {
     if (!empty($output['group_group'][0]['#title'])) {
       oa_core_replace_group($output['group_group'][0]['#title'], $context);
     }
-    if (!empty($output['group_group'][0]['#markup'])) {
+    // Drupal 7 OG rendered "You are the group manager" as an html_tag
+    // element (#value), which this didn't touch; Backdrop OG uses #markup.
+    // Keep the Drupal 7 text.
+    if (!empty($output['group_group'][0]['#markup']) && strpos($output['group_group'][0]['#markup'], 'class="group manager"') === FALSE) {
       oa_core_replace_group($output['group_group'][0]['#markup'], $context);
     }
   }
@@ -871,7 +936,7 @@ function oa_core_space_template() {
  * Menu callback for Groups
  */
 function oa_core_show_groups() {
-  drupal_goto('groups');
+  backdrop_goto('groups');
 }
 
 /**
@@ -896,8 +961,8 @@ function oa_core_add_member_api($group_type, $gid, $uid, $override = FALSE) {
 
   if (!$uid) {
     // Anonymous user can't request membership.
-    $dest = drupal_get_destination();
-    if (variable_get('user_register', 1)) {
+    $dest = backdrop_get_destination();
+    if (config_get('system.core', 'user_register') != 'admin_only') {
       $message = t('In order to join any group, you must <a href="!login">login</a>. After you have successfully done so, you will need to request membership again.', array('!login' => url("user/login", array('query' => $dest))));
     }
     else {
@@ -926,7 +991,7 @@ function oa_core_add_member_api($group_type, $gid, $uid, $override = FALSE) {
     $message = t('%user has been added to the space %title.', array('%user' => format_username($account), '%title' => $label));
   }
 
-  drupal_set_message($message);
+  backdrop_set_message($message);
 
   return $message;
 }
@@ -941,7 +1006,7 @@ function oa_core_add_member_api($group_type, $gid, $uid, $override = FALSE) {
 function oa_core_add_member($group_type, $gid, $uid, $field_name = NULL, $type = 'nojs') {
   global $user;
 
-  if (!isset($_GET['token']) || !drupal_valid_token($_GET['token'], $group_type . '_' . $gid . '_' . $uid)) {
+  if (!isset($_GET['token']) || !backdrop_valid_token($_GET['token'], $group_type . '_' . $gid . '_' . $uid)) {
     return MENU_ACCESS_DENIED;
   }
 
@@ -954,15 +1019,15 @@ function oa_core_add_member($group_type, $gid, $uid, $field_name = NULL, $type =
     // user is requesting their own membership, so show the confirmation form
     if (og_user_access('node', $gid, 'subscribe', $account) || og_user_access('node', $gid, 'subscribe without approval', $account)) {
       // Show the user a subscription confirmation.
-      return drupal_get_form('og_ui_confirm_subscribe', 'node', $gid, $account, $field_name);
+      return backdrop_get_form('og_ui_confirm_subscribe', 'node', $gid, $account, $field_name);
     }
-    drupal_access_denied();
+    backdrop_access_denied();
   }
 
   oa_core_add_member_api($group_type, $gid, $uid, !$is_user);
 
   if ($type != 'ajax') {
-    drupal_goto();
+    backdrop_goto();
   }
   else {
     $commands = array();
@@ -980,7 +1045,7 @@ function oa_core_add_member($group_type, $gid, $uid, $field_name = NULL, $type =
  * @param  $uid
  */
 function oa_core_remove_member($group_type, $gid, $from_children, $uid, $type = 'nojs') {
-  if (!isset($_GET['token']) || !drupal_valid_token($_GET['token'], $group_type . '_' . $gid . '_' . $uid)) {
+  if (!isset($_GET['token']) || !backdrop_valid_token($_GET['token'], $group_type . '_' . $gid . '_' . $uid)) {
     return MENU_ACCESS_DENIED;
   }
   $account = user_load($uid);
@@ -995,15 +1060,15 @@ function oa_core_remove_member($group_type, $gid, $from_children, $uid, $type = 
           $child_group = entity_load_single($entity_type, $id);
           og_ungroup($entity_type, $id, 'user', $account);
           $child_label = entity_label($entity_type, $child_group);
-          drupal_set_message(t('%user has been removed from child @type %title.', array('@type' => drupal_strtolower(node_type_get_name($child_group->type)), '%user' => $username, '%title' => $child_label)));
+          backdrop_set_message(t('%user has been removed from child @type %title.', array('@type' => backdrop_strtolower(node_type_get_name($child_group->type)), '%user' => $username, '%title' => $child_label)));
         }
       }
     }
   }
 
-  drupal_set_message(t('%user has been removed from the @type %title.', array('@type' => drupal_strtolower(node_type_get_name($group->type)), '%user' => $username, '%title' => $label)));
+  backdrop_set_message(t('%user has been removed from the @type %title.', array('@type' => backdrop_strtolower(node_type_get_name($group->type)), '%user' => $username, '%title' => $label)));
   if ($type != 'ajax') {
-    drupal_goto();
+    backdrop_goto();
   }
   else {
     $commands = array();
@@ -1021,7 +1086,7 @@ function oa_core_remove_member($group_type, $gid, $from_children, $uid, $type = 
  * @param  $uid
  */
 function oa_core_block_member($group_type, $gid, $uid, $type = 'nojs') {
-  if (!isset($_GET['token']) || !drupal_valid_token($_GET['token'], $group_type . '_' . $gid . '_' . $uid)) {
+  if (!isset($_GET['token']) || !backdrop_valid_token($_GET['token'], $group_type . '_' . $gid . '_' . $uid)) {
     return MENU_ACCESS_DENIED;
   }
   $account = user_load($uid);
@@ -1031,10 +1096,10 @@ function oa_core_block_member($group_type, $gid, $uid, $type = 'nojs') {
   // add user to group
   og_group('node', $group->nid, array('entity' => $account, 'state' => OG_STATE_BLOCKED));
 
-  drupal_set_message(t('%user has been blocked.', array('%user' => format_username($account), '%title' => $label)));
+  backdrop_set_message(t('%user has been blocked.', array('%user' => format_username($account), '%title' => $label)));
 
   if ($type != 'ajax') {
-    drupal_goto();
+    backdrop_goto();
   }
   else {
     $commands = array();
@@ -1052,7 +1117,7 @@ function oa_core_block_member($group_type, $gid, $uid, $type = 'nojs') {
  * @param  $uid
  */
 function oa_core_add_admin($group_type, $gid, $uid, $type = 'nojs') {
-  if (!isset($_GET['token']) || !drupal_valid_token($_GET['token'], $group_type . '_' . $gid . '_' . $uid)) {
+  if (!isset($_GET['token']) || !backdrop_valid_token($_GET['token'], $group_type . '_' . $gid . '_' . $uid)) {
     return MENU_ACCESS_DENIED;
   }
   $account = user_load($uid);
@@ -1065,10 +1130,10 @@ function oa_core_add_admin($group_type, $gid, $uid, $type = 'nojs') {
     og_role_grant($group_type, $gid, $uid, $rid);
     og_invalidate_cache();
 
-    drupal_set_message(t('%user has been added as an Admin to the space %title.', array('%user' => format_username($account), '%title' => $label)));
+    backdrop_set_message(t('%user has been added as an Admin to the space %title.', array('%user' => format_username($account), '%title' => $label)));
   }
   if ($type != 'ajax') {
-    drupal_goto();
+    backdrop_goto();
   }
   else {
     $commands = array();
@@ -1086,7 +1151,7 @@ function oa_core_add_admin($group_type, $gid, $uid, $type = 'nojs') {
  * @param  $uid
  */
 function oa_core_remove_admin($group_type, $gid, $uid, $type = 'nojs') {
-  if (!isset($_GET['token']) || !drupal_valid_token($_GET['token'], $group_type . '_' . $gid . '_' . $uid)) {
+  if (!isset($_GET['token']) || !backdrop_valid_token($_GET['token'], $group_type . '_' . $gid . '_' . $uid)) {
     return MENU_ACCESS_DENIED;
   }
   $account = user_load($uid);
@@ -1099,10 +1164,10 @@ function oa_core_remove_admin($group_type, $gid, $uid, $type = 'nojs') {
     og_role_revoke($group_type, $gid, $uid, $rid);
     og_invalidate_cache();
 
-    drupal_set_message(t('%user has been removed as Admin of space %title.', array('%user' => format_username($account), '%title' => $label)));
+    backdrop_set_message(t('%user has been removed as Admin of space %title.', array('%user' => format_username($account), '%title' => $label)));
   }
   if ($type != 'ajax') {
-    drupal_goto();
+    backdrop_goto();
   }
   else {
     $commands = array();
@@ -1313,7 +1378,7 @@ function oa_core_refresh_oa_section_ref_target_id($form, $form_state) {
   if (isset($form['exposed']['filter-oa_section_ref_target_id']['oa_section_ref_target_id'])) {
     $form['exposed']['filter-oa_section_ref_target_id']['oa_section_ref_target_id']['#theme_wrappers'] = array();
     $form['exposed']['filter-oa_section_ref_target_id']['oa_section_ref_target_id']['#attributes']['id'] = 'edit-exposed-oa-section-ref-target-id';
-    $return['#commands'][] = ajax_command_replace('#edit-exposed-oa-section-ref-target-id', drupal_render($form['exposed']['filter-oa_section_ref_target_id']['oa_section_ref_target_id']));
+    $return['#commands'][] = ajax_command_replace('#edit-exposed-oa-section-ref-target-id', backdrop_render($form['exposed']['filter-oa_section_ref_target_id']['oa_section_ref_target_id']));
   }
 
   return $return;
@@ -1418,7 +1483,7 @@ function oa_core_token_info() {
  * Return what the defined alias will eventually be for $nid
  */
 function oa_core_get_alias($nid, $languagecode = NULL) {
-  $cache = &drupal_static('oa_core_alias', array());
+  $cache = &backdrop_static('oa_core_alias', array());
 
   $cachekey = $nid . ':' . $languagecode;
 
@@ -1428,11 +1493,11 @@ function oa_core_get_alias($nid, $languagecode = NULL) {
 
   if ($node = node_load($nid)) {
     $uri = entity_uri('node', $node);
-    $path = drupal_get_path_alias($uri['path'], $languagecode);
+    $path = backdrop_get_path_alias($uri['path'], $languagecode);
     if (!isset($node->path['pathauto'])) {
       module_load_include('inc', 'pathauto');
       // return what the proper alias for this node will eventually be
-      // don't use 'update' yet since the drupal_get_path_alias() will still be cached
+      // don't use 'update' yet since the backdrop_get_path_alias() will still be cached
       $path = pathauto_create_alias('node', 'return', $uri['path'], array('node' => $node), $node->type, $languagecode);
     }
     $cache[$cachekey] = $path;
@@ -1456,10 +1521,10 @@ function oa_core_tokens($type, $tokens, array $data = array(), array $options = 
     $space = field_get_items('node', $node, OA_SPACE_FIELD);
     $section_id = !empty($section[0]['target_id']) ? $section[0]['target_id'] : 0;
     $space_id = !empty($space[0]['target_id']) ? $space[0]['target_id'] : 0;
-    $default_path_alias = variable_get('oa_default_path_alias', 'content');
+    $default_path_alias = config_get('oa_core.settings', 'oa_default_path_alias');
     $languagecode = isset($options['language']) ? $options['language']->language : NULL;
     if ($section_id && node_load($section_id)) {
-      $path = drupal_get_path_alias('node/' . $section_id, $languagecode);
+      $path = backdrop_get_path_alias('node/' . $section_id, $languagecode);
       if (module_exists('pathauto') && preg_match('#^node/(\d+)#', $path)) {
         // section alias not defined yet, so define it
         $path = oa_core_get_alias($section_id, $languagecode);
@@ -1469,7 +1534,7 @@ function oa_core_tokens($type, $tokens, array $data = array(), array $options = 
       }
     }
     elseif ($space_id && node_load($space_id)) {
-      $path = drupal_get_path_alias('node/' . $space_id, $languagecode);
+      $path = backdrop_get_path_alias('node/' . $space_id, $languagecode);
       if (module_exists('pathauto') && preg_match('#^node/(\d+)#', $path)) {
         // space alias not defined yet, so define it
         $path = oa_core_get_alias($space_id, $languagecode);
@@ -1542,7 +1607,7 @@ function oa_core_get_allowed_space_terms($gid = NULL, $vocab_name = 'space_type'
   }
   if ($gid && $user->uid) {
     if ($vocabulary = oa_core_taxonomy_vocabulary($vocab_name)) {
-      if ($terms = taxonomy_get_tree($vocabulary->vid)) {
+      if ($terms = taxonomy_get_tree($vocabulary->machine_name)) {
         foreach ($terms as $term) {
           if (oa_core_get_taxonomy_term_access($term->tid, $gid, $vocab_name)) {
             $tids[$term->tid] = str_repeat('-', $term->depth) . $term->name;
@@ -1562,11 +1627,11 @@ function oa_core_get_allowed_space_terms($gid = NULL, $vocab_name = 'space_type'
  */
 function oa_core_get_space_type_options($vocab_name = 'space_type') {
   // Load all the terms for this vocabulary.
+  // Backdrop: vocabularies are config; terms store the machine name.
   $query = db_select('taxonomy_term_data', 'td');
-  $query->join('taxonomy_vocabulary', 'v', 'v.vid = td.vid');
   $query
     ->fields('td', array('tid'))
-    ->condition('v.machine_name', $vocab_name);
+    ->condition('td.vocabulary', $vocab_name);
   $terms = taxonomy_term_load_multiple($query->execute()->fetchCol());
 
   $options = array();
@@ -1574,7 +1639,7 @@ function oa_core_get_space_type_options($vocab_name = 'space_type') {
     $options[$term->tid] = module_invoke_all('oa_core_space_type_options', $term, $vocab_name);
   }
 
-  drupal_alter('oa_core_space_type_options', $options, $vocab_name);
+  backdrop_alter('oa_core_space_type_options', $options, $vocab_name);
 
   return $options;
 }
@@ -1596,7 +1661,7 @@ function oa_core_oa_core_space_type_options($term, $vocab_name) {
 function _oa_core_hide_comment_settings(&$form) {
   $node = $form['#node'];
   if (isset($form['comment_settings'])
-    && (empty($node->type) || variable_get('comment_' . $node->type, COMMENT_NODE_OPEN) == COMMENT_NODE_HIDDEN)
+    && (empty($node->type) || (($type = node_type_get_type($node->type)) && $type->settings['comment_default'] == COMMENT_NODE_HIDDEN))
     && (empty($node->nid)
       || ($node->comment == COMMENT_NODE_HIDDEN)
       || ($node->comment == COMMENT_NODE_CLOSED && empty($node->comment_count))
@@ -1662,7 +1727,7 @@ function _oa_core_setup_node_space_type(&$form, $type = 'space_type', $field_nam
     'type' => 'setting',
   );
   $form['#attached']['js'][] = array(
-    'data' => drupal_get_path('module', 'oa_core') . '/js/oa_core_space_type.js',
+    'data' => backdrop_get_path('module', 'oa_core') . '/js/oa_core_space_type.js',
     'type' => 'file',
   );
 }
@@ -1990,7 +2055,7 @@ function oa_core_process_exposed_group_input($filter) {
  * Implements hook_panelizer_defaults_override_alter().
  */
 function oa_core_panelizer_defaults_override_alter(&$data) {
-  drupal_alter('oa_core_layout', $data);
+  backdrop_alter('oa_core_layout', $data);
   // Add any custom widgets coming from Atrium plugins
   $info = module_invoke_all('oa_core_add_panes');
   foreach ($info as $panelizer => $panes) {
@@ -2026,6 +2091,11 @@ function oa_core_panelizer_defaults_override_alter(&$data) {
     }
   }
   _oa_core_panelizer_sort($data);
+  foreach ($data as $item) {
+    if (isset($item->display)) {
+      _oa_core_panels_drop_missing_styles($item->display);
+    }
+  }
 }
 
 /**
@@ -2033,7 +2103,7 @@ function oa_core_panelizer_defaults_override_alter(&$data) {
  * $data['node_edit_panel_context']->conf['display']->content
  */
 function oa_core_default_page_manager_handlers_alter(&$data) {
-  drupal_alter('oa_core_layout', $data);
+  backdrop_alter('oa_core_layout', $data);
   $info = module_invoke_all('oa_core_add_panes');
   foreach ($info as $panelizer => $panes) {
     if (isset($data[$panelizer]->conf['display'])) {
@@ -2068,6 +2138,43 @@ function oa_core_default_page_manager_handlers_alter(&$data) {
     }
   }
   _oa_core_panels_sort($data);
+  foreach ($data as $item) {
+    if (isset($item->conf['display']) && is_object($item->conf['display'])) {
+      _oa_core_panels_drop_missing_styles($item->conf['display']);
+    }
+  }
+}
+
+/**
+ * Removes region and pane styles whose plugin doesn't exist.
+ *
+ * Backdrop port: the Open Atrium exports use the oa_styles app's styles
+ * (e.g. oa_styles_oa_pane), which is ported in a later phase. Panels renders
+ * a region with a missing style as nothing, so until the plugin exists the
+ * default style is used instead.
+ */
+function _oa_core_panels_drop_missing_styles($display) {
+  ctools_include('plugins', 'panels');
+  $exists = function ($style) {
+    return empty($style) || $style == 'default' || panels_get_style($style);
+  };
+  if (!empty($display->panel_settings) && is_array($display->panel_settings)) {
+    if (isset($display->panel_settings['style']) && !$exists($display->panel_settings['style'])) {
+      unset($display->panel_settings['style']);
+    }
+    foreach ($display->panel_settings as $region => $settings) {
+      if (is_array($settings) && !empty($settings['style']) && !$exists($settings['style'])) {
+        unset($display->panel_settings[$region]);
+      }
+    }
+  }
+  if (!empty($display->content)) {
+    foreach ($display->content as $pane) {
+      if (!empty($pane->style['style']) && !$exists($pane->style['style'])) {
+        $pane->style = array('settings' => NULL);
+      }
+    }
+  }
 }
 
 /**
@@ -2075,7 +2182,7 @@ function oa_core_default_page_manager_handlers_alter(&$data) {
  * $data['node_edit_panel_context']->conf['display']->content
  */
 function oa_core_default_panels_mini_alter(&$data) {
-  drupal_alter('oa_core_layout', $data);
+  backdrop_alter('oa_core_layout', $data);
   $info = module_invoke_all('oa_core_add_panes');
   foreach ($info as $panelizer => $panes) {
     if (isset($data[$panelizer]->display)) {
@@ -2243,7 +2350,7 @@ function oa_core_form_file_entity_settings_form_alter(&$form, &$form_state) {
  */
 function oa_core_file_entity_settings_form_submit($form, $form_state) {
   if ($form_state['values']['file_entity_default_allowed_extensions'] != $form['file_entity_default_allowed_extensions']['#default_value']) {
-    variable_set('file_entity_default_allowed_extensions', $form_state['values']['file_entity_default_allowed_extensions']);
+    config_set('oa_core.settings', 'file_entity_default_allowed_extensions', $form_state['values']['file_entity_default_allowed_extensions']);
     // Update field instances when default file entity extensions is changed.
     oa_core_update_field_instances($form['file_entity_default_allowed_extensions']['#default_value']);
   }
@@ -2259,7 +2366,7 @@ function oa_core_form_field_ui_field_edit_form_alter(&$form, &$form_state) {
     'fieldable_panels_pane-basic_file-field_basic_file_file',
     'field_oa_media');
   if (isset($form['instance']['settings']['file_extensions']) && in_array($field['field_name'], $file_fields)) {
-    $file_extensions = variable_get('file_entity_default_allowed_extensions', OA_FILE_EXTENSIONS_DEFAULT);
+    $file_extensions = oa_core_default_allowed_extensions();
     $form['instance']['settings']['file_extensions']['#description'] .=
       '<br>Leave blank for default: ' . $file_extensions;
     $form['instance']['settings']['file_extensions']['#required'] = FALSE;
@@ -2275,7 +2382,7 @@ function oa_core_form_field_ui_field_edit_form_alter(&$form, &$form_state) {
 function oa_core_field_ui_field_edit_form_validate($form, &$form_state) {
   if (isset($form_state['values']['instance']['settings']['file_extensions'])) {
     if (empty($form_state['values']['instance']['settings']['file_extensions'])) {
-      $form_state['values']['instance']['settings']['file_extensions'] = variable_get('file_entity_default_allowed_extensions', OA_FILE_EXTENSIONS_DEFAULT);
+      $form_state['values']['instance']['settings']['file_extensions'] = oa_core_default_allowed_extensions();
     }
   }
 }
@@ -2289,8 +2396,8 @@ function _oa_core_is_default_allowed_extensions($extensions) {
   if (empty($media_extensions)) {
     // First, compute the normal default file extensions for Media module
     // See media_update_7213()
-    $media_file_extensions = explode(' ', variable_get('media__file_extensions'));
-    $file_entity_file_extensions = explode(' ', variable_get('file_entity_default_allowed_extensions', 'jpg jpeg gif png txt doc docx xls xlsx pdf ppt pptx pps ppsx odt ods odp mp3 mov mp4 m4a m4v mpeg avi ogg oga ogv weba webp webm'));
+    $media_file_extensions = explode(' ', config_get('media.settings', 'file_extensions'));
+    $file_entity_file_extensions = explode(' ', oa_core_default_allowed_extensions(OA_OLD_FILE_EXTENSIONS_DEFAULT));
     $combined_file_extensions = array_unique(array_merge($file_entity_file_extensions, $media_file_extensions));
     $media_extensions = implode(' ', $combined_file_extensions);
   }
@@ -2315,7 +2422,7 @@ function oa_core_field_default_field_instances_alter(&$instances) {
     list($entity_type, $bundle, $fieldname) = explode('-', $key);
     if (in_array($fieldname, $file_fields)) {
       $current_extensions = $instance['settings']['file_extensions'];
-      $file_extensions = variable_get('file_entity_default_allowed_extensions', OA_FILE_EXTENSIONS_DEFAULT);
+      $file_extensions = oa_core_default_allowed_extensions();
       if (_oa_core_is_default_allowed_extensions($file_extensions)) {
         $file_extensions = OA_FILE_EXTENSIONS_DEFAULT;
       }
@@ -2342,7 +2449,7 @@ function oa_core_update_field_instances($old_extensions = '') {
       foreach ($bundle as $fieldname => $instance) {
         if (in_array($fieldname, $file_fields)) {
           $current_extensions = $instance['settings']['file_extensions'];
-          $file_extensions = variable_get('file_entity_default_allowed_extensions', OA_FILE_EXTENSIONS_DEFAULT);
+          $file_extensions = oa_core_default_allowed_extensions();
           if (_oa_core_is_default_allowed_extensions($file_extensions)) {
             $file_extensions = OA_FILE_EXTENSIONS_DEFAULT;
           }
@@ -2389,7 +2496,7 @@ function oa_core_libraries_info_alter(&$libraries) {
     unset($libraries['bootstrap']['files']['css']);
 
     // Figure out the weight relative to jquery.ui.
-    $jquery_ui_library = drupal_get_library('system', 'ui');
+    $jquery_ui_library = backdrop_get_library('system', 'ui');
     $jquery_ui_js = reset($jquery_ui_library['js']);
     $weight = $jquery_ui_js['weight'] - 1;
 
@@ -2397,4 +2504,28 @@ function oa_core_libraries_info_alter(&$libraries) {
     _oa_core_bootstrap_library_javascript_alter($libraries['bootstrap']['files']['js'], $weight);
     _oa_core_bootstrap_library_javascript_alter($libraries['bootstrap']['variants']['js']['files']['js'], $weight);
   }
+}
+
+/**
+ * Returns the site's default allowed file extensions.
+ *
+ * Drupal 7 kept these in file_entity's file_entity_default_allowed_extensions
+ * variable; Backdrop's File module has no such setting, so Open Atrium keeps
+ * it in oa_core.settings.
+ */
+function oa_core_default_allowed_extensions($default = OA_FILE_EXTENSIONS_DEFAULT) {
+  $extensions = config_get('oa_core.settings', 'file_entity_default_allowed_extensions');
+  return $extensions ? $extensions : $default;
+}
+
+/**
+ * Implements hook_config_info().
+ */
+function oa_core_config_info() {
+  return array(
+    'oa_core.settings' => array(
+      'label' => t('Open Atrium settings'),
+      'group' => t('Configuration'),
+    ),
+  );
 }

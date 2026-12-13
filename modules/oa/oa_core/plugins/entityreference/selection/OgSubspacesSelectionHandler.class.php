@@ -7,7 +7,7 @@
 /**
  * OG Subspaces selection handler for OA.
  */
-class OgSubspacesSelectionHandler extends EntityReference_SelectionHandler_Generic {
+class OgSubspacesSelectionHandler extends EntityReferenceSelectionHandlerGeneric {
 
   /**
    * Implements EntityReferenceHandler::getInstance().
@@ -119,7 +119,7 @@ class OgSubspacesSelectionHandler extends EntityReference_SelectionHandler_Gener
       // which checks node_access.
       // ------
       // BEWARE: If you use some other module that relies on the TRUE count, it won't work
-      $space_id = &drupal_static('oa_core_count_ref_space_id', NULL);
+      $space_id = &backdrop_static('oa_core_count_ref_space_id', NULL);
       if (!isset($space_id)) {
         if (!empty($_SESSION['og_context']['group_type']) && $_SESSION['og_context']['group_type'] == 'node'
           && ($node = node_load($_SESSION['og_context']['gid'])) && node_access('view', $node)) {
@@ -178,7 +178,7 @@ class OgSubspacesSelectionHandler extends EntityReference_SelectionHandler_Gener
   public function buildEntityFieldQuery($match = NULL, $match_operator = 'CONTAINS') {
     global $user;
 
-    $handler = EntityReference_SelectionHandler_Generic::getInstance($this->field, $this->instance, $this->entity_type, $this->entity);
+    $handler = EntityReferenceSelectionHandlerGeneric::getInstance($this->field, $this->instance, $this->entity_type, $this->entity);
     $query = $handler->buildEntityFieldQuery($match, $match_operator);
 
     // FIXME: http://drupal.org/node/1325628
@@ -273,7 +273,7 @@ class OgSubspacesSelectionHandler extends EntityReference_SelectionHandler_Gener
   }
 
   public function entityFieldQueryAlter(SelectQueryInterface $query) {
-    $handler = EntityReference_SelectionHandler_Generic::getInstance($this->field, $this->instance);
+    $handler = EntityReferenceSelectionHandlerGeneric::getInstance($this->field, $this->instance);
     // FIXME: Allow altering, after fixing http://drupal.org/node/1413108
     // $handler->entityFieldQueryAlter($query);
   }

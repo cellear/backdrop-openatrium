@@ -4,7 +4,6 @@
  * Code for the OA variables feature.
  */
 
-include_once 'oa_variables.features.inc';
 
 /* Helper Functions to manipulate space-specific variables */
 
@@ -39,29 +38,8 @@ function _oa_variable_realm($gid = NULL) {
   return array('og', 'node_' . $gid);
 }
 
-/**
- * Implements hook_entity_insert().
+/*
+ * Drupal 7 cleared the Variable module's cache when a vocabulary was saved or
+ * deleted (vocabularies were options of some realm variables). Backdrop's
+ * og_variables shim has no such cache, so those hooks are gone.
  */
-function oa_variables_entity_insert($entity, $type) {
-  if ($type == 'taxonomy_vocabulary') {
-    variable_cache_clear();
-  }
-}
-
-/**
- * Implements hook_entity_delete().
- */
-function oa_variables_entity_delete($entity, $type) {
-  if ($type == 'taxonomy_vocabulary') {
-    variable_cache_clear();
-  }
-}
-
-/**
- * Implements hook_entity_update().
- */
-function oa_variables_entity_update($entity, $type) {
-  if ($type == 'taxonomy_vocabulary') {
-    variable_cache_clear();
-  }
-}

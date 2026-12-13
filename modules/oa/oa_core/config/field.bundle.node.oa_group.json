@@ -1,0 +1,17 @@
+{
+    "_config_name": "field.bundle.node.oa_group",
+    "bundle": "oa_group",
+    "entity_type": "node",
+    "view_modes": [],
+    "extra_fields": {
+        "form": {
+            "title": {
+                "weight": "0"
+            },
+            "path": {
+                "weight": "5"
+            }
+        },
+        "display": []
+    }
+}

@@ -9,13 +9,13 @@
  *
  * It show the appropriate list of groups including the current space.
  */
-class OaGroupsSelectionHandler implements EntityReference_SelectionHandler {
+class OaGroupsSelectionHandler implements EntityReferenceSelectionHandlerInterface {
   /**
    * Implements EntityReferenceHandler::getInstance().
    */
   public static function getInstance($field, $instance = NULL, $entity_type = NULL, $entity = NULL) {
     if ($field['settings']['target_type'] !== 'node') {
-      return EntityReference_SelectionHandler_Broken::getInstance($field, $instance);
+      return EntityReferenceSelectionHandlerBroken::getInstance($field, $instance);
     }
 
     return new OaGroupsSelectionHandler($field, $instance);
@@ -58,7 +58,7 @@ class OaGroupsSelectionHandler implements EntityReference_SelectionHandler {
 
     $include_space = $settings['include_space'];
     $all_groups = oa_core_get_all_groups($match, $match_operator, $limit);
-    $groups = array_map(create_function('$group', 'return $group->title;'), $all_groups);
+    $groups = array_map(function ($group) { return $group->title; }, $all_groups);
 
     $group_options = array();
     foreach ($groups as $nid => $group_name) {
@@ -105,7 +105,7 @@ class OaGroupsSelectionHandler implements EntityReference_SelectionHandler {
   /**
    * Implements EntityReferenceHandler::validateAutocompleteInput().
    *
-   * Copied from EntityReference_SelectionHandler_Generic::validateAutocompleteInput().
+   * Copied from EntityReferenceSelectionHandlerGeneric::validateAutocompleteInput().
    */
   public function validateAutocompleteInput($input, &$element, &$form_state, $form) {
     $entities = $this->getReferencableEntities($input, '=', 6);

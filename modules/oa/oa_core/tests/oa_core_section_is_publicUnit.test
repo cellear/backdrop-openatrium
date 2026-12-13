@@ -5,7 +5,12 @@
  * Tests the public interface of the oa_core_section_is_public function.
  */
 
+require_once __DIR__ . '/oa_coreBase.test';
+
 class oa_core_section_is_publicUnitTest extends oa_coreBaseUnitTest {
+  // Routes the class to the openatrium test site (scripts/test-site.sh).
+  protected $profile = 'openatrium';
+
   static function getInfo() {
     return array(
       'name' => 'oa_core_section_is_public function Tests',

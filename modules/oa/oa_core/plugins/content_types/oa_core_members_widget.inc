@@ -176,7 +176,7 @@ function oa_core_members_widget_render($subtype, $conf, $args, $context = NULL) 
       );
     }
     if (og_user_access('node', $space->nid, 'administer group')) {
-      $tabs['parents']['form'] = drupal_get_form('oa_core_members_widget_add_group_form', $space);
+      $tabs['parents']['form'] = backdrop_get_form('oa_core_members_widget_add_group_form', $space);
     }
   }
 
@@ -201,7 +201,7 @@ function oa_core_members_widget_render($subtype, $conf, $args, $context = NULL) 
     }
   }
 
-  $ajax = (variable_get('oa_use_ajax', FALSE)) ? '/nojs' : '';
+  $ajax = (config_get('oa_core.settings', 'oa_use_ajax')) ? '/nojs' : '';
   foreach ($tabs as $category => $tab) {
     $tabs[$category]['items'] = array();
     if (!empty($tab['items'])) {
@@ -322,7 +322,7 @@ function oa_core_members_widget_add_group_form_submit($form, &$form_state) {
       'entity_type' => 'node',
       'entity' => $space,
       'field_name' => OA_PARENT_SPACE));
-    drupal_set_message(t('Group @group added to space.', array('@group' => $group->title)));
+    backdrop_set_message(t('Group @group added to space.', array('@group' => $group->title)));
   }
   $form_state['redirect'] = 'node/' . $space->nid . '/members/parents';
 }
