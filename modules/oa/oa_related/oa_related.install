@@ -20,6 +20,11 @@ function oa_related_install() {
   field_info_cache_clear();
   entity_property_info_cache_clear();
   oa_related_sync_instances();
+  // oa_comment puts field_oa_related on comment bundles too; it can only do
+  // that once the field exists (see oa_comment's PORTING.md).
+  if (function_exists('oa_comment_sync_related_instances')) {
+    oa_comment_sync_related_instances();
+  }
   // Drupal 7 enabled related-content references for every group content type
   // with a "featured" Panelizer view mode as those were saved.
   foreach (array_keys(node_type_get_names()) as $type) {
