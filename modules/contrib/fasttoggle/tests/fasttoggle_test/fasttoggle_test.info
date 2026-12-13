@@ -1,0 +1,7 @@
+name = Fasttoggle test
+description = Adds an Open Atrium-style access check for comment authors (oa_comment pattern).
+type = module
+backdrop = 1.x
+package = Testing
+hidden = TRUE
+dependencies[] = fasttoggle_comment

@@ -1,0 +1,42 @@
+<?php
+/**
+ * @file
+ * Test helper: lets comment authors toggle their own comment's status, the way
+ * Open Atrium's oa_comment does.
+ */
+
+/**
+ * Implements hook_fasttoggle_available_links().
+ */
+function fasttoggle_test_fasttoggle_available_links($type = NULL, $obj = NULL) {
+  $result = array();
+  if (is_null($type) || $type == 'comment') {
+    $result['comment'] = array(
+      'fields' => array(
+        'status' => array(
+          'instances' => array(
+            'status' => array(
+              'access' => array('fasttoggle_test_comment_access_status'),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+  return $result;
+}
+
+/**
+ * Access check: comment authors may toggle their own comments.
+ */
+function fasttoggle_test_comment_access_status($obj, $type, $group, $instance) {
+  global $user;
+  return fasttoggle_allow_access_if($type == 'comment' && $group == 'status' && !empty($obj->uid) && $obj->uid == $user->uid);
+}
+
+/**
+ * Implements hook_fasttoggle_toggle().
+ */
+function fasttoggle_test_fasttoggle_toggle($object_type, $object, $group, $option) {
+  state_set('fasttoggle_test_toggled', array($object_type, $group, $option));
+}

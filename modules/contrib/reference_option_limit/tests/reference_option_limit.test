@@ -1,0 +1,282 @@
+<?php
+/**
+ * @file
+ * Tests for Reference option limit (written for the Backdrop port; the D7
+ * module shipped no tests).
+ */
+
+/**
+ * Sport/team example from the README, with term and entity references.
+ */
+class ReferenceOptionLimitTestCase extends BackdropWebTestCase {
+
+  protected $terms = array();
+  protected $teamNodes = array();
+
+  public function setUp() {
+    parent::setUp(array('taxonomy', 'options', 'entityreference', 'field_ui', 'views', 'reference_option_limit'));
+
+    // Vocabularies: sport, and team (teams have a sport).
+    foreach (array('sport' => 'Sport', 'team' => 'Team') as $machine => $name) {
+      $vocabulary = new TaxonomyVocabulary(array('name' => $name, 'machine_name' => $machine));
+      taxonomy_vocabulary_save($vocabulary);
+    }
+    field_create_field(array(
+      'field_name' => 'field_sport',
+      'type' => 'taxonomy_term_reference',
+      'cardinality' => 1,
+      'settings' => array('allowed_values' => array(array('vocabulary' => 'sport', 'parent' => 0))),
+    ));
+    field_create_field(array(
+      'field_name' => 'field_team',
+      'type' => 'taxonomy_term_reference',
+      'cardinality' => 1,
+      'settings' => array('allowed_values' => array(array('vocabulary' => 'team', 'parent' => 0))),
+    ));
+    field_create_field(array(
+      'field_name' => 'field_team_page',
+      'type' => 'entityreference',
+      'cardinality' => 1,
+      'settings' => array(
+        'target_type' => 'node',
+        'handler' => 'base',
+        'handler_settings' => array('target_bundles' => array('team_page' => 'team_page')),
+      ),
+    ));
+
+    $this->backdropCreateContentType(array('type' => 'story', 'name' => 'Story'));
+    $this->backdropCreateContentType(array('type' => 'team_page', 'name' => 'Team page'));
+
+    // The matching field goes on the referring bundle and the referred ones.
+    $sport_instance = array(
+      'field_name' => 'field_sport',
+      'label' => 'Sport',
+      'widget' => array('type' => 'options_select'),
+    );
+    foreach (array(array('taxonomy_term', 'team'), array('node', 'story'), array('node', 'team_page')) as $target) {
+      list($entity_type, $bundle) = $target;
+      field_create_instance($sport_instance + array('entity_type' => $entity_type, 'bundle' => $bundle));
+    }
+    field_create_instance(array(
+      'field_name' => 'field_team',
+      'entity_type' => 'node',
+      'bundle' => 'story',
+      'label' => 'Team',
+      'widget' => array('type' => 'options_select'),
+    ));
+    field_create_instance(array(
+      'field_name' => 'field_team_page',
+      'entity_type' => 'node',
+      'bundle' => 'story',
+      'label' => 'Team page',
+      'widget' => array('type' => 'options_select'),
+    ));
+
+    foreach (array('Quidditch', 'Football') as $name) {
+      $this->terms[$name] = $this->createTerm('sport', $name);
+    }
+    $teams = array(
+      'Chudley Cannons' => 'Quidditch',
+      'Holyhead Harpies' => 'Quidditch',
+      'Arsenal' => 'Football',
+    );
+    foreach ($teams as $team => $sport) {
+      $this->terms[$team] = $this->createTerm('team', $team, $this->terms[$sport]->tid);
+      $this->teamNodes[$team] = $this->backdropCreateNode(array(
+        'type' => 'team_page',
+        'title' => $team . ' page',
+        'field_sport' => array(LANGUAGE_NONE => array(array('tid' => $this->terms[$sport]->tid))),
+      ));
+    }
+  }
+
+  /**
+   * Creates a taxonomy term, optionally with a sport.
+   */
+  protected function createTerm($vocabulary, $name, $sport_tid = NULL) {
+    $term = entity_create('taxonomy_term', array('name' => $name, 'vocabulary' => $vocabulary));
+    if ($sport_tid) {
+      $term->field_sport[LANGUAGE_NONE][0]['tid'] = $sport_tid;
+    }
+    taxonomy_term_save($term);
+    return $term;
+  }
+
+  /**
+   * Turns option limiting on for a field instance on story.
+   */
+  protected function limitInstance($field_name, $empty_behaviour = FALSE) {
+    $instance = field_info_instance('node', $field_name, 'story');
+    $instance['settings']['options_limit'] = 1;
+    $instance['settings']['options_limit_fields'] = array('field_sport' => 'field_sport');
+    $instance['settings']['options_limit_empty_behaviour'] = $empty_behaviour;
+    field_update_instance($instance);
+  }
+
+  /**
+   * Returns the option labels of a select element, by name.
+   */
+  protected function getSelectOptions($name) {
+    $options = array();
+    foreach ($this->xpath('//select[@name=:name]//option', array(':name' => $name)) as $option) {
+      $options[(string) $option['value']] = (string) $option;
+    }
+    return $options;
+  }
+
+  /**
+   * The field settings form offers and saves the option limit settings.
+   */
+  public function testFieldSettings() {
+    $admin = $this->backdropCreateUser(array('administer content types', 'administer fields', 'administer taxonomy'));
+    $this->backdropLogin($admin);
+
+    $path = 'admin/structure/types/manage/story/fields/field_team';
+    $this->backdropGet($path);
+    $this->assertFieldByName('instance[settings][options_limit]');
+    $this->assertFieldByName('instance[settings][options_limit_fields][field_sport]');
+    $this->assertFieldByName('instance[settings][options_limit_empty_behaviour]');
+    // Only fields on both bundles are offered for matching.
+    $this->assertNoFieldByName('instance[settings][options_limit_fields][field_team]');
+
+    $this->backdropPost($path, array(
+      'instance[settings][options_limit]' => TRUE,
+      'instance[settings][options_limit_fields][field_sport]' => TRUE,
+      'instance[settings][options_limit_empty_behaviour]' => TRUE,
+    ), t('Save settings'));
+    field_info_cache_clear();
+    $instance = field_info_instance('node', 'field_team', 'story');
+    $settings = reference_option_limit_instance_settings($instance);
+    $this->assertTrue($settings['options_limit'], 'Option limit setting saved.');
+    $this->assertEqual(array_filter($settings['options_limit_fields']), array('field_sport' => 'field_sport'), 'Matching fields saved.');
+    $this->assertTrue($settings['options_limit_empty_behaviour'], 'Empty behaviour saved.');
+    // The settings form shows the saved values.
+    $this->backdropGet($path);
+    $this->assertFieldChecked('edit-instance-settings-options-limit');
+    $this->assertFieldChecked('edit-instance-settings-options-limit-fields-field-sport');
+
+    // The entity reference field gets the same settings.
+    $this->backdropGet('admin/structure/types/manage/story/fields/field_team_page');
+    $this->assertFieldByName('instance[settings][options_limit_fields][field_sport]');
+
+    // Field types that aren't references get nothing.
+    $this->backdropGet('admin/structure/types/manage/story/fields/field_sport');
+    $this->assertNoFieldByName('instance[settings][options_limit]');
+  }
+
+  /**
+   * Options on the entity form follow the matching field's value.
+   */
+  public function testLimitedOptions() {
+    $this->limitInstance('field_team');
+    $this->limitInstance('field_team_page');
+    $editor = $this->backdropCreateUser(array('create story content', 'edit any story content'));
+    $this->backdropLogin($editor);
+
+    // New story, no sport: everything is offered.
+    $this->backdropGet('node/add/story');
+    $options = $this->getSelectOptions('field_team[und]');
+    $this->assertTrue(in_array('Chudley Cannons', $options) && in_array('Arsenal', $options), 'All teams offered when no sport is set.');
+
+    // Story about Quidditch: only Quidditch teams.
+    $node = $this->backdropCreateNode(array(
+      'type' => 'story',
+      'field_sport' => array(LANGUAGE_NONE => array(array('tid' => $this->terms['Quidditch']->tid))),
+    ));
+    $this->backdropGet('node/' . $node->nid . '/edit');
+    $options = $this->getSelectOptions('field_team[und]');
+    $this->assertTrue(in_array('Chudley Cannons', $options), 'Quidditch team offered.');
+    $this->assertTrue(in_array('Holyhead Harpies', $options), 'Second Quidditch team offered.');
+    $this->assertFalse(in_array('Arsenal', $options), 'Football team not offered.');
+    $this->assertTrue(isset($options['_none']), 'Empty option kept.');
+    $this->assertRaw('id="reference-options-limit-field-team"', 'AJAX wrapper added.');
+
+    $options = $this->getSelectOptions('field_team_page[und]');
+    $this->assertTrue(in_array('Chudley Cannons page', $options), 'Entity reference: Quidditch team page offered.');
+    $this->assertFalse(in_array('Arsenal page', $options), 'Entity reference: football team page not offered.');
+
+    // Changing the sport refreshes the team options by AJAX.
+    $commands = $this->backdropPostAJAX(NULL, array('field_sport[und]' => $this->terms['Football']->tid), 'field_sport[und]');
+    $html = '';
+    foreach ($commands as $command) {
+      if (isset($command['selector']) && $command['selector'] == '#reference-options-limit-field-team') {
+        $html = $command['data'];
+      }
+    }
+    $this->assertTrue(strpos($html, 'Arsenal') !== FALSE, 'AJAX: football team offered after switching sport.');
+    $this->assertTrue(strpos($html, 'Chudley Cannons') === FALSE, 'AJAX: Quidditch team removed after switching sport.');
+
+    // Saving with a team that matches works.
+    $this->backdropGet('node/' . $node->nid . '/edit');
+    $this->backdropPost(NULL, array('field_team[und]' => $this->terms['Holyhead Harpies']->tid), t('Save'));
+    $node = node_load($node->nid, NULL, TRUE);
+    $this->assertEqual($node->field_team[LANGUAGE_NONE][0]['tid'], $this->terms['Holyhead Harpies']->tid, 'Limited value saved.');
+  }
+
+  /**
+   * "Hide all options if nothing is selected" leaves an empty list.
+   */
+  public function testEmptyBehaviour() {
+    $this->limitInstance('field_team', TRUE);
+    $editor = $this->backdropCreateUser(array('create story content'));
+    $this->backdropLogin($editor);
+    $this->backdropGet('node/add/story');
+    $options = $this->getSelectOptions('field_team[und]');
+    $this->assertEqual(array_keys($options), array('_none'), 'Only the empty option is offered.');
+    $this->assertText('No options are available for the current form values.', 'Explanation shown.');
+  }
+
+
+  /**
+   * Option limited term fields get an extra Views filter.
+   */
+  public function testViewsFilter() {
+    $this->limitInstance('field_team');
+    // The test runner's Views include cache predates the modules enabled in
+    // setUp().
+    module_implements_reset();
+    views_include_handlers(TRUE);
+    views_invalidate_cache();
+    $data = views_fetch_data('field_data_field_team', TRUE, TRUE);
+    $this->assertTrue(isset($data['field_team_tid_option_limit']), 'Option limit filter defined.');
+    $definition = $data['field_team_tid_option_limit']['filter'];
+    $this->assertEqual($definition['handler'], 'reference_option_limit_handler_filter_limited_options_term_reference', 'Filter uses the option limit handler.');
+    $this->assertEqual($definition['real field'], 'field_team_tid', 'Filter acts on the term ID column.');
+    $handler = views_get_handler('field_data_field_team', 'field_team_tid_option_limit', 'filter');
+    $this->assertTrue($handler instanceof reference_option_limit_handler_filter_limited_options_term_reference, 'Handler class autoloads.');
+
+    // A view of stories filtered by sport (Quidditch) limits the team filter.
+    $view = views_new_view();
+    $view->base_table = 'node';
+    $view->name = 'rol_test';
+    $display = $view->new_display('default', 'Default', 'default');
+    $display->override_option('filters', array(
+      'field_sport_tid' => array(
+        'id' => 'field_sport_tid',
+        'table' => 'field_data_field_sport',
+        'field' => 'field_sport_tid',
+        'value' => array($this->terms['Quidditch']->tid => $this->terms['Quidditch']->tid),
+        'type' => 'select',
+        'vocabulary' => 'sport',
+      ),
+      'field_team_tid_option_limit' => array(
+        'id' => 'field_team_tid_option_limit',
+        'table' => 'field_data_field_team',
+        'field' => 'field_team_tid_option_limit',
+        'vocabulary' => 'team',
+        'options_limit_fields' => array('filter:field_sport_tid' => 'filter:field_sport_tid'),
+      ),
+    ));
+    $view->set_display('default');
+    $view->init_handlers();
+    $filter = $view->filter['field_team_tid_option_limit'];
+    $options = reference_option_limit_views_handler_filter_get_matched_field_options($filter, 'taxonomy_term', array('team'));
+    $this->assertTrue(isset($options['filter:field_sport_tid']), 'Sport filter offered as a matching handler.');
+    $form = array();
+    $form_state = array();
+    $filter->value_form($form, $form_state);
+    $this->assertTrue(in_array('Chudley Cannons', $form['value']['#options']), 'Views filter: Quidditch team offered.');
+    $this->assertFalse(in_array('Arsenal', $form['value']['#options']), 'Views filter: football team not offered.');
+  }
+
+}

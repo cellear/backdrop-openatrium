@@ -1,0 +1,9 @@
+name = Fasttoggle Node
+description = Enables fast toggling of binary settings for nodes.
+type = module
+backdrop = 1.x
+package = Administration
+configure = admin/config/system/fasttoggle
+dependencies[] = fasttoggle
+version = 1.x-1.7.0
+project = fasttoggle
