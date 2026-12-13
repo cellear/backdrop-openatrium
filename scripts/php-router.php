@@ -21,7 +21,11 @@ if ($path !== '/' && is_file($file)) {
 
 // Decode like Apache's mod_rewrite does, so paths such as
 // node%3Apage%3Adefault reach menu callbacks as node:page:default.
-$_GET['q'] = rawurldecode(ltrim($path, '/'));
+// Keep an explicit ?q= on the front controller (machine-name.js calls
+// /?q=system/transliterate/...); Apache passes it through too.
+if ($path !== '/' || !isset($_GET['q'])) {
+  $_GET['q'] = rawurldecode(ltrim($path, '/'));
+}
 $_SERVER['SCRIPT_NAME'] = '/index.php';
 $_SERVER['SCRIPT_FILENAME'] = $_SERVER['DOCUMENT_ROOT'] . '/index.php';
 chdir($_SERVER['DOCUMENT_ROOT']);

@@ -111,6 +111,23 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   enabled, `$view->save()`, dump `config('views.view.NAME')->get()` to JSON,
   then add `_config_name`, `module`, `storage: 4`, `core: 0` and ship it in
   the module's `config/` (trash_flag).
+- 2026-12-13: Backdrop runs `hook_entity_delete()` after the entity's rows
+  are deleted (D7 ran it before), so the deleted entity can't be loaded from
+  the hook. D7 code that counts "still loadable references" there is off by
+  one (found porting message's delete-on-reference cleanup).
+- 2026-12-13: `scripts/php-router.php` used to overwrite `?q=` on `/`, so
+  Backdrop's machine-name JS (`/?q=system/transliterate/...`) got the front
+  page and machine names failed validation ("cannot be longer than 64
+  characters"). Fixed; backdrop-panopoly's router has the same bug.
+- 2026-12-13: D7 Entity API exportables port cleanly to Entity Plus's
+  `EntityPlusControllerExportable`: `hook_default_<type>()` still works and
+  defaults are created on module enable. In a module's own `hook_install()`
+  call `entity_plus_defaults_rebuild(array('<type>'))` first if you need its
+  default entities (e.g. as bundles for field instances).
+- 2026-12-13: Converting a D7 views_default export to Backdrop config: include
+  the .inc on a bootstrapped Backdrop site, `unset($view->core,
+  $view->api_version, $view->disabled)`, set `$view->module`, `$view->save()`,
+  and export `config('views.view.<name>')->get()` to the module's config/.
 - 2026-12-13: Name API functions so they can't be read as hooks: a shim's
   `og_variables_enable(array $names)` was called by Backdrop as
   hook_enable() at module install and fataled ("Too few arguments"). Same
