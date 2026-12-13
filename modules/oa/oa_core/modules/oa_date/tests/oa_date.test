@@ -1,0 +1,111 @@
+<?php
+/**
+ * @file
+ * Tests for oa_date.
+ */
+
+/**
+ * Tests the oa_date date format and Views handler.
+ */
+class OaDateTestCase extends BackdropWebTestCase {
+  protected $profile = 'openatrium';
+
+  /**
+   * The "Relative Date" format is saved to system.date config.
+   */
+  public function testDateFormat() {
+    $format = system_date_format_load('oa_date');
+    $this->assertTrue($format, 'oa_date date format exists.');
+    $this->assertEqual($format['pattern'], 'l, F j', 'Pattern is "l, F j" (D7 hook_date_formats()).');
+    $this->assertEqual($format['module'], 'oa_date', 'Format belongs to oa_date, so it cannot be deleted in the UI.');
+
+    // format_date() with the format name uses the pattern.
+    $time = mktime(12, 0, 0, 3, 4, 2026);
+    $this->assertEqual(format_date($time, 'oa_date', '', 'UTC'), date('l, F j', $time), 'format_date() uses the oa_date pattern.');
+
+    // Listed on the date formats admin page.
+    $admin = $this->backdropCreateUser(array('administer site configuration'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/config/regional/date-time');
+    $this->assertText('Relative Date');
+
+    // Uninstall removes it; reinstall keeps a changed pattern.
+    module_disable(array('oa_date'), FALSE);
+    backdrop_uninstall_modules(array('oa_date'), FALSE);
+    backdrop_static_reset('system_get_date_formats');
+    $this->assertFalse(system_date_format_load('oa_date'), 'Uninstall removes the format.');
+    system_date_format_save(array('name' => 'oa_date', 'label' => 'Relative Date', 'pattern' => 'Y-m-d'));
+    module_enable(array('oa_date'), FALSE);
+    backdrop_static_reset('system_get_date_formats');
+    $format = system_date_format_load('oa_date');
+    $this->assertEqual($format['pattern'], 'Y-m-d', 'Install keeps an existing pattern.');
+  }
+
+  /**
+   * oa_date_format_date() relative output.
+   */
+  public function testRelativeDate() {
+    $today = strtotime('today') + 60;
+    $yesterday = strtotime('yesterday') + 60;
+    $last_year = strtotime('first day of January') - 86400 * 40;
+    $this->assertEqual(oa_date_format_date($today), 'Today' . format_date($today, 'custom', ', F j'));
+    $this->assertEqual(oa_date_format_date($yesterday), 'Yesterday' . format_date($yesterday, 'custom', ', F j'));
+    $this->assertEqual(oa_date_format_date($last_year), format_date($last_year, 'custom', 'l, F j Y'), 'Previous years include the year.');
+    $this_year = strtotime('first day of January') + 3600;
+    if ($this_year < strtotime('yesterday')) {
+      $this->assertEqual(oa_date_format_date($this_year), format_date($this_year, 'custom', 'l, F j'), 'Earlier this year: no year.');
+    }
+  }
+
+  /**
+   * The Views date field handler is replaced and its options render.
+   */
+  public function testViewsHandler() {
+    views_invalidate_cache();
+    $data = views_fetch_data('node');
+    $this->assertEqual($data['changed']['field']['handler'], 'oa_date_handler_field_date', 'node.changed uses oa_date_handler_field_date.');
+
+    $node = $this->backdropCreateNode(array('type' => 'oa_space', 'title' => 'Date space'));
+    $changed = REQUEST_TIME - 86400 * 400;
+    db_update('node')->fields(array('changed' => $changed))->condition('nid', $node->nid)->execute();
+
+    $cases = array(
+      // OA's exported views: date_format oa_date, option oa_date "0".
+      array('options' => array('date_format' => 'oa_date', 'oa_date' => '0'), 'expected' => format_date($changed, 'oa_date')),
+      // Relative date option.
+      array('options' => array('date_format' => 'short', 'oa_date' => 'oa_date'), 'expected' => oa_date_format_date($changed)),
+      // Another site format picked in the oa_date select.
+      array('options' => array('date_format' => 'short', 'oa_date' => 'date_only'), 'expected' => format_date($changed, 'date_only')),
+    );
+    foreach ($cases as $case) {
+      $view = views_new_view();
+      $view->base_table = 'node';
+      $display = $view->new_display('default', 'Master', 'default');
+      $display->override_option('fields', array(
+        'changed' => array('id' => 'changed', 'table' => 'node', 'field' => 'changed') + $case['options'],
+      ));
+      $display->override_option('filters', array(
+        'nid' => array('id' => 'nid', 'table' => 'node', 'field' => 'nid', 'value' => array('value' => $node->nid)),
+      ));
+      $view->set_display('default');
+      $view->pre_execute();
+      $view->execute();
+      $this->assertEqual(count($view->result), 1, 'View finds the node.');
+      $handler = $view->field['changed'];
+      $this->assertTrue($handler instanceof oa_date_handler_field_date, 'Field uses the oa_date handler.');
+      $this->assertEqual(trim((string) $handler->render($view->result[0])), $case['expected'], format_string('Rendered with @options.', array('@options' => json_encode($case['options']))));
+      $view->destroy();
+    }
+
+    // Handler options form lists Relative date and other site formats.
+    $admin = $this->backdropCreateUser(array('administer views', 'administer site configuration'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('admin/structure/views/nojs/config-item/open_atrium_content/default/field/changed');
+    $this->assertResponse(200);
+    $this->assertFieldByName('options[oa_date]');
+    $this->assertOption('edit-options-oa-date', 'oa_date');
+    $this->assertOption('edit-options-oa-date', 'date_only');
+    $this->assertOption('edit-options-date-format', 'oa_date');
+  }
+
+}

@@ -1,0 +1,12 @@
+name = Open Atrium WYSIWYG
+description = WYSIWYG configuration variables
+package = Open Atrium
+type = module
+backdrop = 1.x
+
+dependencies[] = panopoly_wysiwyg
+
+; Information added by Drupal.org packaging script on 2020-03-13
+version = "7.x-2.92"
+project = "oa_core"
+datestamp = "1584128649"

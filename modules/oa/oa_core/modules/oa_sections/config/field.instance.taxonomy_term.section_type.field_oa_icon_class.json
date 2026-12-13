@@ -1,0 +1,45 @@
+{
+    "_config_name": "field.instance.taxonomy_term.section_type.field_oa_icon_class",
+    "bundle": "section_type",
+    "default_value": null,
+    "deleted": 0,
+    "description": "Enter the optional bootstrap icon class name (e.g. icon-calendar)",
+    "display": {
+        "default": {
+            "label": "above",
+            "module": "text",
+            "settings": [],
+            "type": "text_default",
+            "weight": 2
+        },
+        "featured": {
+            "label": "above",
+            "settings": [],
+            "type": "hidden",
+            "weight": 0
+        }
+    },
+    "entity_type": "taxonomy_term",
+    "field_name": "field_oa_icon_class",
+    "label": "Icon class",
+    "required": 0,
+    "settings": {
+        "linkit": {
+            "enable": 0,
+            "insert_plugin": ""
+        },
+        "text_processing": 0,
+        "user_register_form": false,
+        "allowed_formats": []
+    },
+    "widget": {
+        "active": 1,
+        "module": "text",
+        "settings": {
+            "size": 60
+        },
+        "type": "text_textfield",
+        "weight": 4
+    },
+    "default_value_function": null
+}

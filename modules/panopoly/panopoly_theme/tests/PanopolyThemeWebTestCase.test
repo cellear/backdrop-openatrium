@@ -22,6 +22,13 @@ class PanopolyThemeWebTestCase extends BackdropWebTestCase {
    * Enable what panopoly_core and panopoly_theme require, as install does.
    */
   public function setUp() {
+    // Distributions that carry a copy of Panopoly's modules (Open Atrium) run
+    // this class without the panopoly profile: use the testing profile there
+    // and enable the modules themselves, as the panopoly profile would.
+    $this->panopolyProfile = file_exists(BACKDROP_ROOT . '/profiles/panopoly/panopoly.info');
+    if (!$this->panopolyProfile) {
+      $this->profile = 'testing';
+    }
     parent::setUp();
     $files = system_rebuild_module_data();
     $required = array();
@@ -29,8 +36,23 @@ class PanopolyThemeWebTestCase extends BackdropWebTestCase {
       $required += $files[$module]->requires;
     }
     module_enable(array_keys($required), TRUE);
+    if (!$this->panopolyProfile) {
+      module_enable(array('panopoly_core', 'panopoly_theme'), TRUE);
+      // The panopoly profile's front-end theme.
+      theme_enable(array('bartik'));
+      config_set('system.core', 'theme_default', 'bartik');
+      // The panopoly profile lets visitors see content.
+      user_role_grant_permissions(BACKDROP_ANONYMOUS_ROLE, array('access content'));
+    }
     $this->resetAll();
   }
+
+  /**
+   * Whether the site under test runs the panopoly profile.
+   *
+   * @var bool
+   */
+  protected $panopolyProfile = TRUE;
 
   /**
    * The Drupal 7 Panopoly layout names that panopoly_theme still provides.

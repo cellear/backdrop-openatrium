@@ -26,7 +26,9 @@
         "comment_close_enabled": false,
         "comment_close_days": 14,
         "menu_default": false,
-        "menu_options": [],
+        "menu_options": [
+            "main-menu"
+        ],
         "menu_parent": "main-menu:0",
         "status_default": 1,
         "scheduling_enabled": true,
@@ -42,7 +44,9 @@
         "node_user_picture": false,
         "hidden_path": false,
         "language": 0,
-        "node_permissions": true
+        "node_permissions": true,
+        "draft_enabled": 1,
+        "skip_required": 0
     },
     "orig_type": "oa_section"
 }

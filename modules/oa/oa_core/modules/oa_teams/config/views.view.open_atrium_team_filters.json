@@ -1,0 +1,129 @@
+{
+    "_config_name": "views.view.open_atrium_team_filters",
+    "name": "open_atrium_team_filters",
+    "description": "Provides a filtered list of teams for the Section Page content type.",
+    "module": "oa_teams",
+    "storage": 2,
+    "tag": "OA",
+    "disabled": false,
+    "base_table": "node",
+    "human_name": "Open Atrium Team Filters",
+    "core": null,
+    "display": {
+        "default": {
+            "display_title": "Master",
+            "display_plugin": "default",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "use_more_always": false,
+                "access": {
+                    "type": "perm"
+                },
+                "cache": {
+                    "type": "none"
+                },
+                "exposed_form": {
+                    "type": "basic"
+                },
+                "pager": {
+                    "type": "full"
+                },
+                "style_plugin": "default",
+                "row_plugin": "fields",
+                "relationships": {
+                    "og_membership_rel": {
+                        "id": "og_membership_rel",
+                        "table": "node",
+                        "field": "og_membership_rel"
+                    }
+                },
+                "fields": {
+                    "title": {
+                        "id": "title",
+                        "table": "node",
+                        "field": "title",
+                        "label": "",
+                        "element_label_colon": false,
+                        "link_to_node": false
+                    }
+                },
+                "sorts": {
+                    "created": {
+                        "id": "created",
+                        "table": "node",
+                        "field": "created",
+                        "order": "DESC"
+                    }
+                },
+                "arguments": {
+                    "gid": {
+                        "id": "gid",
+                        "table": "og_membership",
+                        "field": "gid",
+                        "relationship": "og_membership_rel",
+                        "default_action": "default",
+                        "default_argument_type": "og_context",
+                        "summary": {
+                            "number_of_records": "0",
+                            "format": "default_summary"
+                        },
+                        "summary_options": {
+                            "items_per_page": "25"
+                        }
+                    }
+                },
+                "filters": {
+                    "status": {
+                        "id": "status",
+                        "table": "node",
+                        "field": "status",
+                        "value": 1,
+                        "group": 1,
+                        "expose": {
+                            "operator": false
+                        }
+                    },
+                    "type": {
+                        "id": "type",
+                        "table": "node",
+                        "field": "type",
+                        "value": {
+                            "oa_team": "oa_team"
+                        }
+                    }
+                }
+            }
+        },
+        "entityreference_1": {
+            "display_title": "Section Page - Team",
+            "display_plugin": "entityreference",
+            "display_options": {
+                "query": {
+                    "type": "views_query",
+                    "options": []
+                },
+                "defaults": {
+                    "title": false,
+                    "hide_admin_links": false,
+                    "style_plugin": false,
+                    "style_options": false,
+                    "row_plugin": false,
+                    "row_options": false
+                },
+                "pager": {
+                    "type": "some"
+                },
+                "style_plugin": "entityreference_style",
+                "style_options": {
+                    "search_fields": {
+                        "title": "title"
+                    }
+                },
+                "row_plugin": "entityreference_fields"
+            }
+        }
+    }
+}

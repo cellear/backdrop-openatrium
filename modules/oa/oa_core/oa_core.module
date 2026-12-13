@@ -1658,7 +1658,8 @@ function oa_core_oa_core_space_type_options($term, $vocab_name) {
   $layout = field_get_items('taxonomy_term', $term, 'field_oa_section_layout', LANGUAGE_NONE);
 
   return array(
-    'layout' => $layout[0]['value'],
+    // A term created without a layout has none (PHP 8 warns on FALSE[0]).
+    'layout' => !empty($layout[0]['value']) ? $layout[0]['value'] : NULL,
   );
 }
 
@@ -2148,6 +2149,26 @@ function oa_core_default_page_manager_handlers_alter(&$data) {
   foreach ($data as $item) {
     if (isset($item->conf['display']) && is_object($item->conf['display'])) {
       _oa_core_panels_drop_missing_styles($item->conf['display']);
+    }
+  }
+}
+
+/**
+ * Implements hook_default_page_manager_pages_alter().
+ *
+ * Backdrop port: page manager pages (e.g. node/%/members, oa_users' user
+ * activity page) carry their handlers inside the page export, so
+ * hook_default_page_manager_handlers_alter() doesn't see them; drop their
+ * missing styles here too.
+ */
+function oa_core_default_page_manager_pages_alter(&$pages) {
+  foreach ($pages as $page) {
+    if (!empty($page->default_handlers)) {
+      foreach ($page->default_handlers as $handler) {
+        if (isset($handler->conf['display']) && is_object($handler->conf['display'])) {
+          _oa_core_panels_drop_missing_styles($handler->conf['display']);
+        }
+      }
     }
   }
 }

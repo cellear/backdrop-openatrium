@@ -1,0 +1,5 @@
+[OaDiffTestCase]
+name = Open Atrium Diff
+description = [node:oa-diff] tokens, the size limit and oa_html_to_text().
+group = OA
+file = tests/oa_diff.test
