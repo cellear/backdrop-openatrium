@@ -203,8 +203,16 @@ dependencies[] = oa_htmlmail
 ; P3 task 5: media.
 dependencies[] = oa_media
 
+; P3 task 1: discussion.
+dependencies[] = oa_discussion
+
 ; P3 task 3: documents (wiki).
 dependencies[] = oa_wiki
+
+; P3 task 4: the Files section (needs oa_wiki, P3 task 3). oa_angular is a
+; contrib-level port in modules/contrib/ (AngularJS 1.3.7, vendored as-is).
+dependencies[] = oa_angular
+dependencies[] = oa_files
 
 ; P3 task 11: toolbar and contextual tabs. contextual_tabs is a contrib port
 ; in modules/contrib/.

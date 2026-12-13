@@ -341,6 +341,18 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
 - 2026-12-13 (oa_toolbar): CTools role access rules in D7 exports use
   numeric rids (2 = authenticated); Backdrop's ported role plugin compares
   role machine names, so change them to `authenticated`.
+- 2026-12-13 (oa_files): Backdrop's `file_icon_url()` / `file_icon_path()`
+  require a `File` entity; D7 code passing a DB row needs
+  `entity_create('file', array('filemime' => ..., 'uri' => ...))`.
+- 2026-12-13 (oa_files): A SimpleTest following a URL built with `url()`
+  (base path + `?query`) must split it before `backdropGet()`: pass
+  `backdrop_parse_url()`'s path and `query` separately, or the query is
+  encoded into the path.
+- 2026-12-13 (oa_files): Section layouts come from the section form's JS.
+  To give an API-created section its type's layout, set
+  `$node->panelizer['page_manager']` to
+  `panelizer_entity_plugin_get_handler('node')->get_default_panelizer_object('oa_section.page_manager', $name)`
+  with `did = NULL`, then `node_save()`.
 - 2026-12-13 (oa_notifications): Backdrop's `SelectQuery::$alterMetaData` is
   protected (public in D7). `hook_query_TAG_alter()` code reading
   `$query->alterMetaData[...]` fatals; use `$query->getMetaData('...')`
@@ -388,3 +400,13 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   Backdrop cache classes have no D7 `clear()`.
 - 2026-12-13: Backdrop's `user_save($account)` takes no `$edit` array; D7
   `user_save($account, array('status' => 0))` silently does nothing.
+- 2026-12-13 (oa_discussion): CTools' comment form / comment wrapper panes
+  passed a stdClass comment; Backdrop's comment form needs a `Comment`
+  entity (fixed in backdrop-panopoly PR 71). Panelizer pages with "New
+  Reply" forms depend on it.
+- 2026-12-13 (oa_discussion): D7 Open Atrium apps got OG permissions
+  ("og permissions" in `*.app.inc`) from the Apps module on enable, and
+  site comment permissions from oa_worktracker's defaultconfig. Neither
+  exists on Backdrop: grant them in the app's hook_install().
+  oa_adminrole only reacts to `hook_node_info()` types, so config-installed
+  types need `oa_adminrole_update_permissions()`/`_og_permissions()` too.
