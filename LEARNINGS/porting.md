@@ -321,6 +321,22 @@ See also backdrop-panopoly's LEARNINGS/porting.md; everything there applies.
   node types may not reach `hook_node_type_insert()`), and idempotently.
 - 2026-12-13 (command_buttons): core link instances need
   `settings.attributes.configurable_class` or link.module warns on every form.
+- 2026-12-13 (oa_notifications): Backdrop's `SelectQuery::$alterMetaData` is
+  protected (public in D7). `hook_query_TAG_alter()` code reading
+  `$query->alterMetaData[...]` fatals; use `$query->getMetaData('...')`
+  (oa_sections' entityreference alter broke every node form with a section
+  select).
+- 2026-12-13 (oa_notifications): Backdrop's `node_form_submit_build_node()`
+  still runs form-level `#submit` handlers (D7 behaviour), so D7 modules that
+  add `$form['#submit'][]` on node forms keep working even though the Save
+  button has its own `#submit`.
+- 2026-12-13 (oa_notifications): In a SimpleTest, `backdropGetToken()` uses
+  the test runner's private key, which may not match the child site's;
+  follow a link the page rendered instead of building a token URL.
+- 2026-12-13 (oa_notifications): the profile's realname pattern is
+  `[user:field_user_display_name]`, so users without a display name have an
+  empty `{realname}` row; anything matching on real names (recipient
+  autocomplete) skips them, as in D7 OA.
 - 2026-12-13 (oa_wiki): Backdrop's `SelectQuery::$alterMetaData` is
   protected; D7 `hook_query_TAG_alter()` code reading
   `$query->alterMetaData[...]` fatals. Use `$query->getMetaData('...')`

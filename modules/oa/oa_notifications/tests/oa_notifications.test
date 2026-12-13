@@ -1,0 +1,391 @@
+<?php
+
+/**
+ * @file
+ * Tests for oa_notifications, oa_messages_digest and oa_htmlmail (Backdrop
+ * port, OA P3 task 7). Drupal 7 shipped no tests for these modules.
+ *
+ * testSpaceMembersEmailed() and testSkipNotifications() follow the two
+ * scenarios of tests/behat/features/notifications.feature step by step. The
+ * post is a stand-in type from oa_notifications_test, because oa_discussion
+ * is ported separately.
+ */
+
+require_once __DIR__ . '/../../oa_core/tests/oa_coreBase.test';
+
+class OaNotificationsWebTestCase extends oa_coreBaseWebTest {
+  // Also set in the base class; repeated so scripts/test-site.sh runs this
+  // class on the openatrium test site.
+  protected $profile = 'openatrium';
+
+  /** @var string The stand-in discussion type. */
+  protected $postType = 'oa_notify_test_post';
+
+  static function getInfo() {
+    return array(
+      'name' => 'Notifications',
+      'description' => 'Notification recipients, the node form widget, notifications.feature, the Follow flag, digests and HTML mail.',
+      'group' => 'OA',
+    );
+  }
+
+  protected function setUp() {
+    parent::setUp();
+    // oa_layouts_test renders a single pane (the node page pane sits in a
+    // mini panel that only real content types' layouts include).
+    module_enable(array('oa_notifications_test', 'oa_layouts_test'));
+    entity_info_cache_clear();
+    backdrop_static_reset('entity_get_controller');
+    backdrop_flush_all_caches();
+    // Capture every mail, including message_notify's (Mime Mail).
+    foreach (array_keys(config_get('system.mail')) as $key) {
+      config_set('system.mail', $key, 'oaTestingMailSystem');
+    }
+    state_set('test_email_collector', array());
+    // Plain members can post in their space (D7: oa_permissions grants the
+    // OG "create" permission for discussions).
+    $this->oaSetOGPermission('create ' . $this->postType . ' content');
+    // save_draft only offers "Publish" to authors who could edit the draft.
+    $this->oaSetOGPermission('update own ' . $this->postType . ' content');
+  }
+
+  protected function collectedMail() {
+    backdrop_static_reset('states');
+    return state_get('test_email_collector', array());
+  }
+
+  protected function mailTo($account, $subject_text = NULL) {
+    $found = array();
+    foreach ($this->collectedMail() as $mail) {
+      if (strpos($mail['to'], $account->mail) !== FALSE && (!isset($subject_text) || stripos($mail['subject'], $subject_text) !== FALSE)) {
+        $found[] = $mail;
+      }
+    }
+    return $found;
+  }
+
+  /**
+   * The feature's Background: users, a private space that notifies its
+   * members, two members.
+   */
+  protected function notifyClub() {
+    $users = array();
+    foreach (array('oa_poster', 'oa_follower', 'oa_stranger') as $name) {
+      $account = $this->backdropCreateUser(array('access content', 'post comments', 'skip comment approval'));
+      $account->name = $name;
+      $account->mail = $name . '@example.com';
+      $account->save();
+      $users[$name] = $account;
+    }
+    $space = $this->createOaSpace(array(
+      'title' => 'Notify Club',
+      'uid' => 1,
+      'group_access' => array(LANGUAGE_NONE => array(array('value' => 1))),
+    ));
+    // "the space notifies its members": what FeatureContext does.
+    oa_notifications_add($space->nid, 'group', $space->nid);
+    og_group('node', $space, array('entity' => $users['oa_poster']));
+    og_group('node', $space, array('entity' => $users['oa_follower']));
+    node_access_rebuild();
+    return array($space, $users);
+  }
+
+  /**
+   * Installed state: tables, the Follow flag, the Following page, HTML mail.
+   */
+  function testInstall() {
+    $this->assertTrue(db_table_exists('oa_notifications'), 'The oa_notifications table exists.');
+    $this->assertTrue(db_table_exists('oa_notifications_override'), 'The oa_notifications_override table exists.');
+    $flag = flag_get_flag('subscribe_section_content');
+    $this->assertTrue($flag, 'The subscribe_section_content flag exists.');
+    $this->assertEqual($flag->get_label('flag_short'), 'Follow', 'Its link says Follow.');
+    $this->assertEqual($flag->entity_type, 'node', 'It flags nodes.');
+    $this->assertFalse($flag->global, 'It is per user.');
+    ctools_include('export');
+    $this->assertTrue(ctools_export_crud_load('page_manager_pages', 'user_subscribed_content'), 'The "Following" page exists.');
+    $this->assertTrue(views_get_view('oa_recent_activity'), 'The river view (Subscribed Activity uses the flag) loads.');
+
+    // oa_htmlmail made HTMLMailSystem the default; the test base class then
+    // swapped in its collector, so set it again.
+    oa_htmlmail_set_default();
+    $this->assertEqual(config_get('system.mail', 'default-system'), 'HTMLMailSystem', 'oa_htmlmail sets HTMLMailSystem as the default mail system.');
+    $this->assertTrue(in_array('digest_day', array_map(function ($n) { return $n['id']; }, oa_message_notifiers())), 'oa_messages_digest adds the daily digest notifier.');
+    $this->assertTrue(in_array('digest_week', array_map(function ($n) { return $n['id']; }, oa_message_notifiers())), 'oa_messages_digest adds the weekly digest notifier.');
+  }
+
+  /**
+   * notifications.feature, scenario 1: space members are emailed about a new
+   * discussion.
+   */
+  function testSpaceMembersEmailed() {
+    list($space, $users) = $this->notifyClub();
+    $this->backdropLogin($users['oa_poster']);
+    $this->backdropGet('node/' . $space->nid);
+    $this->assertResponse(200);
+    $this->backdropGet('node/add/' . str_replace('_', '-', $this->postType));
+    $this->assertResponse(200);
+    $this->assertText('Do not send notifications for this update.', 'The node form has the skip checkbox.');
+    $this->assertText('Add groups, teams, or members to notifications', 'The node form has the recipients widget.');
+    $this->assertRaw('title="Space: Notify Club"', "The space's notification list is the default for new content.");
+    $this->backdropPost(NULL, array(
+      'title' => 'Big news',
+      'body[' . LANGUAGE_NONE . '][0][value]' => 'We shipped it.',
+    ), t('Publish'));
+    $this->assertText('Notifications sent to', 'Then I should see "Notifications sent to".');
+    $this->assertTrue($this->mailTo($users['oa_follower'], 'Big news'), 'An email was sent to oa_follower with "Big news" in the subject.');
+    $this->assertFalse($this->mailTo($users['oa_stranger']), 'No email was sent to oa_stranger.');
+
+    // The new node keeps the space's list as its own.
+    $node = $this->backdropGetNodeByTitle('Big news');
+    $notifications = oa_notifications_load_multiple($node);
+    $this->assertTrue(isset($notifications['group'][$space->nid]), 'The post notifies the space.');
+  }
+
+  /**
+   * notifications.feature, scenario 2: notifications can be skipped.
+   */
+  function testSkipNotifications() {
+    list($space, $users) = $this->notifyClub();
+    $this->backdropLogin($users['oa_poster']);
+    $this->backdropGet('node/' . $space->nid);
+    $this->backdropGet('node/add/' . str_replace('_', '-', $this->postType));
+    $this->backdropPost(NULL, array(
+      'title' => 'Quiet note',
+      'body[' . LANGUAGE_NONE . '][0][value]' => 'Nobody needs to know.',
+      'oa_notifications[skip_notify]' => TRUE,
+    ), t('Publish'));
+    $this->assertText('Quiet note', 'The post was created.');
+    $this->assertNoText('Notifications sent to', 'Then I should not see "Notifications sent to".');
+    $this->assertFalse($this->mailTo($users['oa_follower']), 'No email was sent to oa_follower.');
+
+    // The skip lasts for that one submission only.
+    $this->backdropGet('node/add/' . str_replace('_', '-', $this->postType));
+    $this->backdropPost(NULL, array(
+      'title' => 'Loud note',
+      'body[' . LANGUAGE_NONE . '][0][value]' => 'Everyone listen.',
+    ), t('Publish'));
+    $this->assertText('Notifications sent to', 'The next post notifies again.');
+    $this->assertTrue($this->mailTo($users['oa_follower'], 'Loud note'), 'oa_follower got the next post.');
+  }
+
+  /**
+   * Recipients come from spaces, teams, users and the Follow flag, limited
+   * to users who can see the node.
+   */
+  function testRecipients() {
+    list($space, $users) = $this->notifyClub();
+    $node = $this->createNodeInOaSpace($space, array('type' => $this->postType, 'uid' => $users['oa_poster']->uid, 'title' => 'Plan'));
+    node_access_rebuild();
+
+    backdrop_static_reset('oa_notifications_get_notifications');
+    $recipients = oa_notifications_get_notifications($node, array());
+    $this->assertFalse($recipients, 'No notifications, no recipients.');
+
+    // The space as recipient: its members.
+    oa_notifications_add($node->nid, 'group', $space->nid);
+    backdrop_static_reset('oa_notifications_get_notifications');
+    $recipients = oa_notifications_get_notifications($node);
+    $this->assertTrue(isset($recipients[$users['oa_poster']->uid]) && isset($recipients[$users['oa_follower']->uid]), 'Space notifications reach its members.');
+    $this->assertFalse(isset($recipients[$users['oa_stranger']->uid]), 'They do not reach non-members.');
+
+    // A user who can't see the private node is dropped.
+    oa_notifications_add($node->nid, 'user', $users['oa_stranger']->uid);
+    backdrop_static_reset('oa_notifications_get_notifications');
+    $this->assertTrue(isset(oa_notifications_load_multiple($node)['user'][$users['oa_stranger']->uid]), 'A user notification was saved.');
+    $recipients = oa_notifications_get_notifications($node);
+    $this->assertFalse(isset($recipients[$users['oa_stranger']->uid]), 'A listed user without access to the node is not notified.');
+
+    // Following (the flag) on the node, its section or its space.
+    $admin = user_load(1);
+    $flag = flag_get_flag('subscribe_section_content');
+    $flag->flag('flag', $space->nid, $admin, TRUE);
+    backdrop_static_reset('oa_notifications_get_notifications');
+    $recipients = oa_notifications_get_notifications($node);
+    $this->assertTrue(isset($recipients[1]), 'A user who follows the space is notified.');
+
+    // Teams.
+    if (module_exists('oa_teams')) {
+      $member = $this->createUserInOaSpace($space);
+      $team = $this->createNodeInOaSpace($space, array('type' => 'oa_team', 'uid' => 1, 'title' => 'Crew'));
+      og_group('node', $team, array('entity' => $member));
+      $team->field_oa_team_users[LANGUAGE_NONE][] = array('target_id' => $member->uid);
+      $team->save();
+      oa_notifications_save_for_source($node->nid, 'node', array(oa_notifications_make('team', $team->nid, 'node', $node->nid)));
+      backdrop_static_reset('oa_notifications_get_notifications');
+      $recipients = oa_notifications_get_notifications($node);
+      $this->assertTrue(isset($recipients[$member->uid]), 'Team notifications reach team members.');
+      $this->assertFalse(isset($recipients[$users['oa_follower']->uid]), 'Saving the list for a source replaces it.');
+      // Deleting the team removes notifications that target it.
+      node_delete($team->nid);
+      $this->assertFalse(oa_notifications_load_multiple($node, 'node', 'team'), 'Deleting a team removes its notifications.');
+    }
+
+    // Skipping.
+    oa_notification_skip(TRUE);
+    backdrop_static_reset('oa_notifications_get_notifications');
+    $this->assertFalse(oa_notifications_get_notifications($node), 'oa_notification_skip() empties the recipients.');
+    oa_notifications_reset();
+    $this->assertFalse(oa_notification_skip(), 'oa_notifications_reset() turns skipping off.');
+  }
+
+  /**
+   * Sections inherit their space's list unless they override it; new
+   * content takes its section's or space's list.
+   */
+  function testDefaults() {
+    list($space, $users) = $this->notifyClub();
+    $section = $this->createNodeInOaSpace($space, array('type' => 'oa_section', 'uid' => 1, 'title' => 'Updates'));
+    $defaults = oa_notifications_get_default_notifications($section->nid, $space->nid);
+    $this->assertTrue(isset($defaults['group'][$space->nid]), "A section that doesn't override uses the space's list.");
+    $this->assertFalse(oa_notifications_is_overriding('node', $section->nid), 'Sections do not override by default.');
+
+    oa_notifications_save_override('node', $section->nid, TRUE);
+    oa_notifications_add($section->nid, 'user', $users['oa_follower']->uid);
+    $this->assertEqual(oa_notifications_is_overriding('node', $section->nid), 1, 'The override was saved.');
+    $defaults = oa_notifications_get_default_notifications($section->nid, $space->nid);
+    $this->assertFalse(isset($defaults['group']), "An overriding section doesn't use the space's list.");
+    $this->assertTrue(isset($defaults['user'][$users['oa_follower']->uid]), 'It uses its own.');
+
+    // Parsing the widget's "type:id" values.
+    $notifications = array();
+    oa_notification_parse('user:5,team:7,bogus', 'node', 0, $notifications);
+    $this->assertEqual(array_keys($notifications), array('user', 'team'), 'Recipient values are parsed by type.');
+    oa_notification_parse('user:5', '', 0, $notifications);
+    $this->assertTrue(empty($notifications['user']), 'An empty source type removes recipients.');
+  }
+
+  /**
+   * The node page pane, the autocomplete and the remove link.
+   */
+  function testUserInterface() {
+    list($space, $users) = $this->notifyClub();
+    $node = $this->createNodeInOaSpace($space, array('type' => $this->postType, 'uid' => $users['oa_poster']->uid, 'title' => 'Plan', 'comment' => COMMENT_NODE_OPEN));
+    oa_notifications_add($node->nid, 'group', $space->nid);
+    oa_notifications_add($node->nid, 'user', $users['oa_follower']->uid);
+    node_access_rebuild();
+
+    // The recipient autocomplete matches real names, as in D7.
+    // (This process's field info predates the profile's user fields.)
+    field_info_cache_clear();
+    $follower = user_load($users['oa_follower']->uid, TRUE);
+    $follower->field_user_display_name[LANGUAGE_NONE][0]['value'] = 'Fiona Follower';
+    $follower->save();
+    $this->assertEqual(db_query('SELECT realname FROM {realname} WHERE uid = :uid', array(':uid' => $follower->uid))->fetchField(), 'Fiona Follower', 'The follower has a real name.');
+
+    $this->backdropLogin($users['oa_poster']);
+    $this->backdropGet('oa-layouts-test/pane/oa_notifications_pane', array('query' => array('nid' => $node->nid)));
+    $this->assertResponse(200);
+    $this->assertRaw('title="Space: Notify Club"', 'The Notifications pane lists the space as recipient.');
+    $this->assertRaw('title="Member: Fiona Follower"', 'It lists the user.');
+    $this->assertText('Add groups, teams, or members to notifications', 'Users who can comment can add recipients.');
+
+    // Autocomplete: plain JSON (no page appended).
+    $json = $this->backdropGet('oa_notifications/autocomplete/' . $node->nid . '/member');
+    $matches = backdrop_json_decode($json);
+    $this->assertTrue(is_array($matches), 'The autocomplete returns JSON.');
+    $this->assertTrue(isset($matches['user:' . $users['oa_follower']->uid]), 'It finds space members.');
+    $this->assertFalse(isset($matches['user:' . $users['oa_stranger']->uid]), 'It does not offer non-members.');
+    $json = $this->backdropGet('oa_notifications/autocomplete/' . $node->nid . '/Notify');
+    $matches = backdrop_json_decode($json);
+    $this->assertTrue(isset($matches['group:' . $space->nid]), 'It finds the space by name.');
+
+    // Removing needs the link's token.
+    $this->backdropGet('oa_notifications/nojs/remove/' . $node->nid . '/user/' . $users['oa_follower']->uid);
+    $this->assertResponse(403, 'Removing without a token is refused.');
+    $this->assertTrue(isset(oa_notifications_load_multiple($node)['user'][$users['oa_follower']->uid]), 'The recipient is still there.');
+    // Use the pane's own remove link (it carries the token).
+    $this->backdropGet('oa-layouts-test/pane/oa_notifications_pane', array('query' => array('nid' => $node->nid)));
+    $links = $this->xpath('//li[@data-remove=:data]//span[@class="remove-link"]/a', array(':data' => 'user:' . $users['oa_follower']->uid));
+    $this->assertTrue($links, 'The pane has a remove link for the user.');
+    $this->backdropGet($this->getAbsoluteUrl((string) $links[0]['href']));
+    $this->assertText('Removed notification');
+    $this->assertFalse(isset(oa_notifications_load_multiple($node)['user']), 'The remove link removes the recipient.');
+  }
+
+  /**
+   * The Follow flag and the "Following" page.
+   */
+  function testFollow() {
+    list($space, $users) = $this->notifyClub();
+    $node = $this->createNodeInOaSpace($space, array('type' => $this->postType, 'uid' => 1, 'title' => 'Followed post'));
+    $flag = flag_get_flag('subscribe_section_content');
+    $flag->flag('flag', $node->nid, $users['oa_follower'], TRUE);
+    backdrop_static_reset('oa_notifications_get_notifications');
+    $recipients = oa_notifications_get_notifications($node);
+    $this->assertTrue(isset($recipients[$users['oa_follower']->uid]), 'A follower of the node is notified.');
+
+    // As in D7, members have no flag permission, so they get no link.
+    $GLOBALS['user'] = $users['oa_follower'];
+    $button = oa_notifications_subscribe_button($node);
+    $GLOBALS['user'] = user_load(1);
+    $this->assertTrue(empty($button['#markup']), 'Plain members get no Follow link (D7 behaviour).');
+
+    $this->backdropLogin($users['oa_follower']);
+    $this->backdropGet('user/' . $users['oa_follower']->uid . '/subscribed');
+    $this->assertResponse(200, 'A user can open their own Following page.');
+    $this->assertText('Content you are following');
+    $this->assertText('Followed post', 'It lists followed content.');
+    $this->backdropGet('user/' . $users['oa_poster']->uid . '/subscribed');
+    $this->assertResponse(403, "Another user's Following page is denied.");
+  }
+
+  /**
+   * oa_messages_digest decides digest delivery per user and space.
+   */
+  function testDigest() {
+    list($space, $users) = $this->notifyClub();
+    $account = $users['oa_follower'];
+    $context = array(
+      'uid' => $account->uid,
+      'gid' => $space->nid,
+      'view_modes' => array(),
+      'deliver' => TRUE,
+      'plugin' => array('name' => 'digest_day', 'default' => FALSE),
+      'messages' => array(1),
+    );
+    $test = $context;
+    backdrop_alter('message_digest_view_mode', $test);
+    $this->assertEqual(array_keys($test['view_modes']), array('message_notify_email_body'), 'Digests use the email body view mode.');
+    $this->assertFalse($test['deliver'], 'No digest without the user choosing one for the space.');
+
+    $account->data['oa_messages']['message_notifications'][$space->nid] = array(
+      'messages' => array('oa_create' => 'oa_create'),
+      'methods' => array('digest_day' => 'digest_day'),
+    );
+    $account->save();
+    $test = $context;
+    backdrop_alter('message_digest_view_mode', $test);
+    $this->assertTrue($test['deliver'], 'A user who chose the daily digest for the space gets it.');
+
+    config_set('oa_messages.settings', 'oa_messages_notifications', FALSE);
+    $test = $context;
+    backdrop_alter('message_digest_view_mode', $test);
+    $this->assertFalse($test['deliver'], 'Turning notifications off site-wide stops digests.');
+    config_set('oa_messages.settings', 'oa_messages_notifications', TRUE);
+
+    // Grouping all spaces into one digest.
+    $account->data['digest_grouping'] = 'global';
+    $agg = array('account' => $account, 'gid' => $space->nid, 'data' => (object) array('mid' => 1));
+    backdrop_alter('message_digest_aggregate', $agg);
+    $this->assertEqual($agg['gid'], 0, 'Global grouping puts every space in one digest.');
+  }
+
+  /**
+   * oa_htmlmail wraps mail in its own HTML with the space name.
+   */
+  function testHtmlMail() {
+    list($space, $users) = $this->notifyClub();
+    backdrop_theme_rebuild();
+    $output = theme('htmlmail', array(
+      'body' => '<p>Hello there</p>',
+      'params' => array('gid' => $space->nid),
+      'module' => 'oa_messages_digest',
+      'key' => 'digest',
+      'message' => array(),
+      'theme' => '',
+    ));
+    $this->assertTrue(strpos($output, "<div class='htmlmail-body'>\n<p>Hello there</p>") !== FALSE, 'The body is wrapped.');
+    $this->assertTrue(strpos($output, '<h2>Digest for: Notify Club</h2>') !== FALSE, 'The space name heads the mail.');
+    $this->assertTrue(strpos($output, '<style type="text/css">') !== FALSE, 'The oa-diff styles are included.');
+  }
+}

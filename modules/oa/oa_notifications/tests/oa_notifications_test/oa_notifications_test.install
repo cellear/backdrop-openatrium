@@ -1,0 +1,40 @@
+<?php
+/**
+ * @file
+ * Creates a space content type with comments open, like oa_discussion_post.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function oa_notifications_test_install() {
+  $type = node_type_set_defaults(array(
+    'type' => 'oa_notify_test_post',
+    'name' => 'Notify test post',
+    'base' => 'node_content',
+    'module' => 'node',
+    'custom' => TRUE,
+    'modified' => TRUE,
+    'locked' => FALSE,
+  ));
+  $type->settings['comment_enabled'] = TRUE;
+  $type->settings['comment_default'] = COMMENT_NODE_OPEN;
+  $type->settings['draft_enabled'] = 1;
+  $type->settings['node_preview'] = FALSE;
+  node_type_save($type);
+  node_add_body_field($type);
+
+  // Space and section references, as on oa_discussion_post.
+  $instance = field_read_instance('node', OA_SPACE_FIELD, OA_SECTION_TYPE);
+  unset($instance['id']);
+  $instance['bundle'] = $type->type;
+  field_create_instance($instance);
+  field_create_instance(array(
+    'field_name' => OA_SECTION_FIELD,
+    'entity_type' => 'node',
+    'bundle' => $type->type,
+    'label' => 'Section',
+    'widget' => array('type' => 'options_select'),
+  ));
+  entity_property_info_cache_clear();
+}
