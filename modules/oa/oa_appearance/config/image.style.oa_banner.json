@@ -1,0 +1,16 @@
+{
+    "_config_name": "image.style.oa_banner",
+    "label": "oa_banner",
+    "name": "oa_banner",
+    "effects": [
+        {
+            "name": "image_scale",
+            "data": {
+                "width": 800,
+                "height": 200,
+                "upscale": 0
+            },
+            "weight": 1
+        }
+    ]
+}

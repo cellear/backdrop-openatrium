@@ -1,0 +1,18 @@
+name = Open Atrium Admin
+description = Adds space and section filters to Admin content view
+package = Open Atrium
+backdrop = 1.x
+type = module
+version = 1.x-2.3.0-dev
+
+; Backdrop port: the view is config (config/views.view.oa_admin_views_node.json);
+; the D7 export is in legacy/. It replaces core's node_admin_content view
+; (Drupal 7: admin_views' admin_views_node) and uses VBO, the trash flag and
+; OG's views integration, which D7 had through the profile.
+dependencies[] = oa_core
+dependencies[] = oa_sections
+dependencies[] = views
+dependencies[] = views_bulk_operations
+dependencies[] = flag
+dependencies[] = trash_flag
+dependencies[] = og

@@ -1,0 +1,25 @@
+<?php
+/**
+ * @file
+ * Provides install hooks for oa_admin
+ */
+
+/**
+ * Implements hook_install().
+ *
+ * Disable default Content view.
+ *
+ * Backdrop port: Drupal 7 disabled admin_views' admin_views_node; on Backdrop
+ * core's node_admin_content view owns admin/content/node (the default tab of
+ * admin/content), so disable that one.
+ */
+function oa_admin_install() {
+  _oa_admin_set_core_view_status(FALSE);
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function oa_admin_uninstall() {
+  _oa_admin_set_core_view_status(TRUE);
+}

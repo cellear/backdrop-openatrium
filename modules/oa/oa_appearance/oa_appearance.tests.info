@@ -1,0 +1,5 @@
+[OaAppearanceTestCase]
+name = Open Atrium appearance
+description = Banner fields on spaces, site and space banners (oa_space_banner pane), the banner settings, per-space Colorizer colors on group/node/%/admin/appearance.
+group = OA
+file = tests/oa_appearance.test

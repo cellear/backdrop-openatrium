@@ -1,0 +1,22 @@
+{
+    "_config_name": "field.field.field_oa_banner",
+    "active": 1,
+    "cardinality": 1,
+    "deleted": 0,
+    "field_name": "field_oa_banner",
+    "locked": 0,
+    "module": "image",
+    "settings": {
+        "default_image": 0,
+        "uri_scheme": "private"
+    },
+    "translatable": 0,
+    "type": "image",
+    "entity_types": [],
+    "storage": {
+        "type": "field_sql_storage",
+        "settings": [],
+        "module": "field_sql_storage",
+        "active": 1
+    }
+}
